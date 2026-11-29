@@ -24,7 +24,8 @@ TrustedSender replaces traditional subscription management practices with a gove
                 - Landing page for new Senders who were invited by a TrustedSender.
             visiting-sender.html
                 - Landing page for new Senders who know nothing about the TrustedSender Governance program.
-		/templates
+
+        /templates
 			TrustedSender_Decision-Factors_Template.html 
 				- explains how automated decisions are made about Senders.
 			trustedsender_request_response_template.html
