@@ -11,7 +11,7 @@ TrustedSender replaces traditional subscription management practices with a gove
             trustedsender-registration.html
                 - aka "Trusted Sender Preferences"
                 -> related to trustedsender-preferences-api.yaml
-                -> Static webpage that explains the TrustedSender Program and registers them via a Paubox form if desired
+                -> Static webpage that explains the TrustedSender Program and registers them via a web form if desired
             unsubscribe.html 
 		- website footer link serving a static page explaining unsubscribe options for ANYONE.
 
