@@ -1,71 +1,67 @@
-# TrustedSender Repository File Structure
+# What is TrustedSender?
+TrustedSender replaces traditional subscription management practices with a governance program that is better integrated with automated business processes.
+
+
+## TrustedSender Repository File Structure
 ```
 /TrustedSender
     README.md
-        - TrustedSender Repository File Structure
-    TrustedSender.md
-        - Explainer document
     /artifacts
         /forms
-        /landing_pages
-            trusted-sender.html
-                - Landing page for Senders who want to learn more about registering as a TrustedSender.
-                -> Senders who receive a link to the Secure Notification Center AND click on the
-                PrivacyPortfolio logo lands here:
-                https://www.yo-ai.ai/trusted-sender.html
-                This page assumes the Sender is Untrusted, and sends no-reply emails to PrivacyPortfolio, Yo-ai, or Craig Erickson with or without my consent.
             trustedsender-registration.html
                 - aka "Trusted Sender Preferences"
                 -> related to trustedsender-preferences-api.yaml
                 -> Static webpage that explains the TrustedSender Program and registers them via a Paubox form if desired
             unsubscribe.html 
 		- website footer link serving a static page explaining unsubscribe options for ANYONE.
-	/subscription
-		Template_Placeholder_DataDictionary.md
-                - This data dictionary maintains placeholders for Paubox Dynamic Email Templates
-	/templates
-		TrustedSender_Decision-Factors_Template.html 
-			- explains how automated decisions are made about Senders.
-		External_Counsel_Notification_template.html
-			- sent by proxy to external law firms when Organizations block or ignore communications 	
-		trustedsender_request_response_template.html
-			- sent to UnTrustedSenders at yo-ai.ai 
-		sender_email_analysis_template.html
-			- transparent disclosure of why a message was quarantined, triggered on quarantine, via Lambda
-		CCPA_LIMIT_Request_Template.html
-			- sent to Intermediary Parties when First-Party blocks or ignores communications
-		Clinical_Lab_Results_template.html
-			- sent to medical providers when a new event is generated for a patient.
-			<h3>{{CP_OBO}}'s lab results are ready</h3> or 
-			<h3>Re: {{CP_OBO}}'s scheduled appointment</h3>
+
+        /landing_pages
+            trusted-sender.html
+                - Landing page for TrustedSenders who getting oriented and want to learn more.
+            untrusted-sender.html
+                - Landing page for UnTrustedSenders who chose NOT to register as a TrustedSender.
+            sponsored-sender.html
+                - Landing page for new Senders who were invited by a TrustedSender.
+            visiting-sender.html
+                - Landing page for new Senders who know nothing about the TrustedSender Governance program.
+		/templates
+			TrustedSender_Decision-Factors_Template.html 
+				- explains how automated decisions are made about Senders.
+			trustedsender_request_response_template.html
+				- sent to UnTrustedSenders at yo-ai.ai 
+			sender_email_analysis_template.html
+				- transparent disclosure of why a message was quarantined, triggered on quarantine, via Lambda
+
     /code
+		/data_dictionary
+			Template_Placeholder_DataDictionary.md
+                - This data dictionary maintains placeholders for Dynamic Email Templates
     	/EmailAnalysis
-                mbox_sender_analysis.py
-                  - Parses exported mbox files and builds a sender_report.csv,
-			  	  used as decision-factors for sending ChangeOfAddress notifications.
-                sender_org_inference.py
-				  - Uses a sender_report.csv from mbox_sender_analysis.py to produce a
+            mbox_sender_analysis.py
+                - Parses exported mbox files and builds a sender_report.csv,
+			  	  used as decision-factors for selecting which Senders to invite.
+            sender_org_inference.py
+				- Uses a sender_report.csv from mbox_sender_analysis.py to produce a
 			  	  suggested organization name and an "is this domain the actual
 			  	  organization, or just an intermediary/ESP relaying on their behalf"
 			  	  guess for each sender. Every row is a SUGGESTION with a
 			  	  confidence flag, not a final answer.
-                WorkMailForwarder_lambda.py
+			WorkMailForwarder_lambda.py
 				  - Pulls the raw MIME message from WorkMail
 				  - Parses subject, sender, and body
-				  - Sends a new email through Paubox to the solicitor-general
+				  - Sends a new email to [YOUR DESIGNATED ENDPOINT]
 				  - Preserves HTML formatting
-				  - Works with encrypted inbound mail (Paubox handles encryption on send)
     	/MailboxMigration
 			eml_dir_to_mbox.py
 				- Converts a directory of individual .eml files into a single mbox file
 			imap_to_mbox.py
 				- Cross-platform (Windows/Mac/Linux) IMAP export to mbox
-		/RingCentral
+		/Administration
 			delete_call_log.py
    			get_call_logs.py
    			update_message_store_configuration.py
 		/AI
-			analyze_sentiment.py
+				analyze_sentiment.py
      			detect_intent.py
      			extract_topics.py
       			keyword_spotting.py
@@ -79,22 +75,20 @@
 		/Voice
           		place_voice_call.py
         		update_caller_blocking.py
+
     	/TrustedSenderPreferences
-		trustedsender_preferences_api.yaml
-			- my API that wraps: 
-			  Paubox Marketing API, Paubox Email API, Paubox Forms API, RingCentral API, Yo-API.
+			/API
+				trustedsender_preferences_api.yaml
+					- my API that wraps: 
+			  			Email, Forms, Voice, SMS, AI, Administration.
 		/AccessControls
-			tool_registry.py  (data_steward_tool_registry.py used as stub example)
+			tool_registry.py  
 				- which tools and configurations agents can use
 		/Monitoring
 		/Registration
 			unsubscribe_lambda.py
-			- TrustedSender action Lambda for API Gateway routes.
-	/config
-		paubox.env.txt (stub)
-	/private
-		<!-- real content NOT PUBLIC -->
-		PrivacyPortfolio
-			tree-files.txt 
+				- TrustedSender action Lambda for API Gateway routes.
+		/config
+			trusted-sender.env.txt (stub)
 				- used as metadata for representing sensitive content that doesn't belong in a public repo.
 ```
