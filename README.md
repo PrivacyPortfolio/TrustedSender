@@ -37,6 +37,7 @@ TrustedSender replaces traditional subscription management practices with a gove
 		/data_dictionary
 			Template_Placeholder_DataDictionary.md
                 - This data dictionary maintains placeholders for Dynamic Email Templates
+
     	/EmailAnalysis
             mbox_sender_analysis.py
                 - Parses exported mbox files and builds a sender_report.csv,
@@ -52,27 +53,32 @@ TrustedSender replaces traditional subscription management practices with a gove
 				  - Parses subject, sender, and body
 				  - Sends a new email to [YOUR DESIGNATED ENDPOINT]
 				  - Preserves HTML formatting
+
     	/MailboxMigration
 			eml_dir_to_mbox.py
 				- Converts a directory of individual .eml files into a single mbox file
 			imap_to_mbox.py
 				- Cross-platform (Windows/Mac/Linux) IMAP export to mbox
+
 		/Administration
 			delete_call_log.py
    			get_call_logs.py
    			update_message_store_configuration.py
+
 		/AI
 				analyze_sentiment.py
      			detect_intent.py
      			extract_topics.py
       			keyword_spotting.py
       			transcribe_call.py
+
 		/SMS
       			delete_sms_message.py
       			get_sms_messages.py
      			send_sms_message.py
       			subscribe_sms_events.py
       			unsubscribe_sms_events.py
+
 		/Voice
           		place_voice_call.py
         		update_caller_blocking.py
@@ -82,13 +88,16 @@ TrustedSender replaces traditional subscription management practices with a gove
 				trustedsender_preferences_api.yaml
 					- my API that wraps: 
 			  			Email, Forms, Voice, SMS, AI, Administration.
-		/AccessControls
-			tool_registry.py  
-				- which tools and configurations agents can use
+			/AccessControls
+				tool_registry.py  
+					- which tools and configurations agents can use
+
 		/Monitoring
+
 		/Registration
 			unsubscribe_lambda.py
 				- TrustedSender action Lambda for API Gateway routes.
+
 		/config
 			trusted-sender.env.txt (stub)
 				- used as metadata for representing sensitive content that doesn't belong in a public repo.
