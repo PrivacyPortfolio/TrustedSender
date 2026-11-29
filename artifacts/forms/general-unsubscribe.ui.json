@@ -1,0 +1,157 @@
+{
+  "$comment": "UI hints for general-unsubscribe.schema.json. 'maps' ties each field to dictionary v2.",
+  "form": "general-unsubscribe",
+  "formVersion": "1.0.0",
+  "schema": "general-unsubscribe.schema.json",
+  "submitterRole": "CTP",
+  "controllingPartyRole": "CP",
+  "sections": [
+    {
+      "id": "identify",
+      "title": "Who are you?",
+      "help": "Enter your email address or your telephone number. We will verify it before anything takes effect.",
+      "fields": [
+        "unsubscribeToken",
+        "submitterEmail",
+        "submitterPhone"
+      ],
+      "combine": {
+        "widget": "emailOrPhone",
+        "label": "Email address or telephone number",
+        "routes": {
+          "email": "submitterEmail",
+          "phone": "submitterPhone"
+        },
+        "hideWhenPrefilled": "unsubscribeToken"
+      }
+    },
+    {
+      "id": "reason",
+      "title": "Reason (optional)",
+      "fields": [
+        "reasons"
+      ]
+    },
+    {
+      "id": "signature",
+      "title": "Organization representative (optional)",
+      "fields": [
+        "representativeSignature"
+      ]
+    },
+    {
+      "id": "system",
+      "title": "System",
+      "hidden": true,
+      "fields": [
+        "formVersion",
+        "submittedAt"
+      ]
+    }
+  ],
+  "fields": {
+    "unsubscribeToken": {
+      "widget": "text",
+      "autocomplete": "off",
+      "prefillFrom": "query:token",
+      "readOnlyWhenPrefilled": true,
+      "sensitivity": "secret",
+      "maps": {
+        "identifier": {
+          "kind": "unsubscribe_token",
+          "role": "CTP"
+        }
+      }
+    },
+    "submitterEmail": {
+      "widget": "email",
+      "autocomplete": "email",
+      "sensitivity": "identifier",
+      "maps": {
+        "placeholder": "CTP_contact_email"
+      }
+    },
+    "submitterPhone": {
+      "widget": "tel",
+      "autocomplete": "tel",
+      "placeholderText": "+14085550123",
+      "sensitivity": "identifier",
+      "maps": {
+        "placeholder": "CTP_contact_phone"
+      }
+    },
+    "reasons": {
+      "widget": "checkboxGroup",
+      "maps": {
+        "event": "FormSubmitted",
+        "evidence": "reasons"
+      }
+    },
+    "representativeSignature": {
+      "widget": "text",
+      "maps": {
+        "event": "FormSubmitted",
+        "evidence": "representativeSignature"
+      }
+    },
+    "formVersion": {
+      "widget": "hidden",
+      "maps": {
+        "placeholder": "M_message_type",
+        "valueTemplate": "form:general-unsubscribe@{{value}}"
+      }
+    },
+    "submittedAt": {
+      "widget": "hidden",
+      "serverSet": true,
+      "maps": {
+        "placeholder": "M_sent_date"
+      }
+    }
+  },
+  "serverGenerated": {
+    "submissionId": {
+      "maps": {
+        "placeholder": "M_message_uuid"
+      }
+    },
+    "senderTag": {
+      "maps": {
+        "placeholder": "CTP_trusted_sender_tag"
+      }
+    }
+  },
+  "events": {
+    "onSubmit": "FormSubmitted"
+  },
+  "impliedActions": [
+    {
+      "action": "Unsubscribe",
+      "params": {
+        "everything": true
+      },
+      "scope": "submitted identifier only"
+    }
+  ],
+  "receiptPdf": {
+    "title": "Your unsubscribe receipt",
+    "include": "submittedValuesOnly",
+    "mask": [
+      "identifier",
+      "secret"
+    ],
+    "footer": "Form version {{M_message_type}} | Submission {{M_message_uuid}} | {{M_sent_date}}"
+  },
+  "guards": [
+    {
+      "when": {
+        "identifierTag": "TrustedSender",
+        "campaign": "trusted-sender"
+      },
+      "action": "reject-and-redirect",
+      "redirectTo": "form:universal-unsubscribe@1.0.0",
+      "outcome": "redirected",
+      "note": "Everything else in the request is accepted; only the trusted-sender campaign is redirected."
+    }
+  ]
+}

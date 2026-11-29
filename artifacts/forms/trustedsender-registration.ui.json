@@ -1,0 +1,221 @@
+{
+  "$comment": "UI hints for trustedsender-registration.schema.json. 'maps' ties each field to dictionary v2.",
+  "form": "trustedsender-registration",
+  "formVersion": "1.0.0",
+  "schema": "trustedsender-registration.schema.json",
+  "submitterRole": "CTP",
+  "controllingPartyRole": "CP",
+  "sections": [
+    {
+      "id": "contact",
+      "title": "TrustedSender Contact Information",
+      "fields": [
+        "contactName",
+        "contactEmail",
+        "contactDisplayName",
+        "contactPhone"
+      ]
+    },
+    {
+      "id": "org",
+      "title": "Affiliated Organization Information",
+      "fields": [
+        "organizationName",
+        "emailSendingDomains"
+      ]
+    },
+    {
+      "id": "attributes",
+      "title": "General TrustedSender Attributes",
+      "fields": [
+        "trustedSenderType",
+        "jurisdiction",
+        "obo"
+      ]
+    },
+    {
+      "id": "comms",
+      "title": "Communication Preferences & Flows",
+      "fields": [
+        "channelPreferences",
+        "intermediaries",
+        "otherIntermediaries",
+        "campaigns"
+      ]
+    },
+    {
+      "id": "agreement",
+      "title": "Mutual Agreement",
+      "fields": [
+        "wantsTrustedSender",
+        "providesFrictionlessControls",
+        "willSignDpa"
+      ]
+    },
+    {
+      "id": "system",
+      "title": "System",
+      "hidden": true,
+      "fields": [
+        "formVersion",
+        "submittedAt"
+      ]
+    }
+  ],
+  "fields": {
+    "contactName": {
+      "widget": "text",
+      "autocomplete": "name",
+      "maps": {
+        "placeholder": "CTP_contact_name"
+      }
+    },
+    "contactEmail": {
+      "widget": "email",
+      "autocomplete": "email",
+      "sensitivity": "identifier",
+      "maps": {
+        "placeholder": "CTP_contact_email"
+      }
+    },
+    "contactDisplayName": {
+      "widget": "text",
+      "maps": {
+        "placeholder": "CTP_contact_email_display_name"
+      }
+    },
+    "contactPhone": {
+      "widget": "tel",
+      "autocomplete": "tel",
+      "sensitivity": "identifier",
+      "placeholderText": "+14085550123",
+      "maps": {
+        "placeholder": "CTP_contact_phone"
+      }
+    },
+    "organizationName": {
+      "widget": "text",
+      "autocomplete": "organization",
+      "maps": {
+        "placeholder": "CTP_org_name"
+      }
+    },
+    "emailSendingDomains": {
+      "widget": "tagInput",
+      "repeat": true,
+      "maps": {
+        "placeholder": "CTP_domain"
+      }
+    },
+    "trustedSenderType": {
+      "widget": "select",
+      "maps": {
+        "placeholder": "CTP_type"
+      }
+    },
+    "jurisdiction": {
+      "widget": "text",
+      "maps": {
+        "placeholder": "CTP_jurisdiction"
+      }
+    },
+    "obo": {
+      "widget": "text",
+      "maps": {
+        "placeholder": "CTP_OBO"
+      }
+    },
+    "channelPreferences": {
+      "widget": "checkboxGroup",
+      "maps": {
+        "placeholder": "CTP_channel_preferences"
+      }
+    },
+    "intermediaries": {
+      "widget": "checkboxGroup",
+      "repeat": true,
+      "maps": {
+        "action": "RegisterParty",
+        "param": "intermediaries",
+        "placeholder": "IP_org_name"
+      }
+    },
+    "otherIntermediaries": {
+      "widget": "tagInput",
+      "repeat": true,
+      "maps": {
+        "action": "RegisterParty",
+        "param": "intermediaries",
+        "placeholder": "IP_org_name"
+      }
+    },
+    "campaigns": {
+      "widget": "checkboxGroup",
+      "maps": {
+        "action": "SubscribeCampaigns",
+        "param": "campaigns"
+      }
+    },
+    "wantsTrustedSender": {
+      "widget": "radio",
+      "maps": {
+        "placeholder": "CTP_decision_factor_reciprocity"
+      }
+    },
+    "providesFrictionlessControls": {
+      "widget": "radio",
+      "maps": {
+        "placeholder": "CTP_decision_factor_friction"
+      }
+    },
+    "willSignDpa": {
+      "widget": "radio",
+      "maps": {
+        "placeholder": "CTP_decision_factor_dpa"
+      }
+    },
+    "formVersion": {
+      "widget": "hidden",
+      "maps": {
+        "placeholder": "M_message_type",
+        "valueTemplate": "form:trustedsender-registration@{{value}}"
+      }
+    },
+    "submittedAt": {
+      "widget": "hidden",
+      "serverSet": true,
+      "maps": {
+        "placeholder": "M_sent_date"
+      }
+    }
+  },
+  "serverGenerated": {
+    "submissionId": {
+      "maps": {
+        "placeholder": "M_message_uuid"
+      }
+    },
+    "senderTag": {
+      "maps": {
+        "placeholder": "CTP_trusted_sender_tag"
+      }
+    }
+  },
+  "events": {
+    "onSubmit": "FormSubmitted"
+  },
+  "actionsOnSubmit": [
+    "RegisterParty",
+    "SubscribeCampaigns",
+    "ProposeAgreement"
+  ],
+  "receiptPdf": {
+    "title": "Your registration receipt",
+    "include": "submittedValuesOnly",
+    "mask": [
+      "identifier",
+      "secret"
+    ],
+    "footer": "Form version {{M_message_type}} | Submission {{M_message_uuid}} | {{M_sent_date}}"
+  }
+}

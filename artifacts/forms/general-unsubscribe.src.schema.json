@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.com/schemas/general-unsubscribe/1.0.0.json",
+  "title": "General Unsubscribe Form",
+  "description": "Unsubscribe from emails, phone calls, or SMS text messages sent by {{CP_org_name}} to the telephone number or email address you submit on your own behalf. This request applies only to the single email address or telephone number you provide.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "formVersion"
+  ],
+  "anyOf": [
+    {
+      "required": [
+        "unsubscribeToken"
+      ]
+    },
+    {
+      "required": [
+        "submitterEmail"
+      ]
+    },
+    {
+      "required": [
+        "submitterPhone"
+      ]
+    }
+  ],
+  "properties": {
+    "formVersion": {
+      "const": "1.0.0",
+      "readOnly": true,
+      "title": "Form version"
+    },
+    "unsubscribeToken": {
+      "$ref": "common.defs.schema.json#/$defs/unsubscribeToken",
+      "title": "Unsubscribe token",
+      "description": "Filled in automatically when you arrive from an unsubscribe link. Leave blank if you are entering your email address or phone number instead."
+    },
+    "submitterEmail": {
+      "$ref": "common.defs.schema.json#/$defs/emailAddress",
+      "title": "Email address"
+    },
+    "submitterPhone": {
+      "$ref": "common.defs.schema.json#/$defs/e164Phone",
+      "title": "Telephone number",
+      "description": "Include country code, for example +14085550123."
+    },
+    "reasons": {
+      "$ref": "common.defs.schema.json#/$defs/unsubscribeReasonList",
+      "title": "Reason for unsubscribing (optional)"
+    },
+    "representativeSignature": {
+      "type": "string",
+      "maxLength": 200,
+      "title": "Organization representative's signature (optional)",
+      "description": "Type your full name if you are answering for an organization. Not required."
+    },
+    "submittedAt": {
+      "type": "string",
+      "format": "date-time",
+      "readOnly": true,
+      "title": "Submitted at"
+    }
+  }
+}

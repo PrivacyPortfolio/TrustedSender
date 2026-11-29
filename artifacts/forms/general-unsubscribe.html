@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer"><title>General Unsubscribe Form</title>
+<style>body{font:16px/1.5 system-ui,sans-serif;margin:0;color:#1a1a1a;background:#fff}@media(prefers-color-scheme:dark){body{color:#eee;background:#121212}input{background:#1e1e1e;color:#eee;border-color:#555}}main{max-width:40rem;margin:2rem auto;padding:0 1rem}fieldset{border:1px solid #8885;margin:1rem 0;padding:1rem}.field{margin:.75rem 0}.help{margin:.25rem 0;font-size:.9rem;opacity:.8}input[type=text],input[type=email],input[type=tel]{width:100%;box-sizing:border-box;padding:.5rem;font:inherit;border:1px solid #888;border-radius:4px}.opt{display:block;margin:.4rem 0}button{font:inherit;padding:.6rem 1.2rem}[hidden]{display:none!important}</style></head><body><main>
+<h1>General Unsubscribe Form</h1>
+<p class="lede">Unsubscribe from emails, phone calls, or SMS text messages sent by Yo-AI to the telephone number or email address you submit on your own behalf. This request applies only to the single email address or telephone number you provide.</p>
+<noscript><p role="alert">This form needs JavaScript enabled to submit.</p></noscript>
+<form id="yoai-form" novalidate>
+<fieldset data-section="identify"><legend>Who are you?</legend>
+<p class="help">Enter your email address or your telephone number.</p>
+<div class="field" data-combine="emailOrPhone"><label for="f-combined">Email address or telephone number</label><input id="f-combined" type="text" inputmode="email" autocomplete="username" data-route-email="submitterEmail" data-route-phone="submitterPhone"></div>
+<div class="field" hidden data-reveal-when-prefilled="1"><label for="f-unsubscribeToken">Unsubscribe token</label><p class="help">Filled in automatically when you arrive from an unsubscribe link. Leave blank if you are entering your email address or phone number instead.</p><input id="f-unsubscribeToken" name="unsubscribeToken" type="text" autocomplete="off" maxlength="128" minlength="16" pattern="[A-Za-z0-9_-]+" data-prefill="query:token" data-readonly-when-prefilled="1" spellcheck="false"></div>
+</fieldset>
+<fieldset data-section="reason"><legend>Reason (optional)</legend>
+<fieldset class="field" data-group="reasons"><legend>Reason for unsubscribing (optional)</legend>
+<label class="opt"><input type="checkbox" name="reasons" value="no-ai-agents"> I do not want my information shared with AI Agents</label>
+<label class="opt"><input type="checkbox" name="reasons" value="no-longer-affiliated"> TrustedSender contact is no longer affiliated with organization</label>
+<label class="opt"><input type="checkbox" name="reasons" value="org-declines"> Our organization doesn&#x27;t want to engage with you</label>
+</fieldset>
+</fieldset>
+<fieldset data-section="signature"><legend>Organization representative (optional)</legend>
+<div class="field"><label for="f-representativeSignature">Organization representative&#x27;s signature (optional)</label><p class="help">Type your full name if you are answering for an organization. Not required.</p><input id="f-representativeSignature" name="representativeSignature" type="text" maxlength="200"></div>
+</fieldset>
+<input type="hidden" name="formVersion" value="1.0.0">
+<button type="submit">Submit</button>
+<p id="yoai-status" role="status" aria-live="polite"></p>
+</form></main>
+<script>(function(){
+var ACTION="https://api.example.invalid/unsubscribe",S={"submitted": "Submitted.", "failed": "Could not submit. Please try again.", "submit": "Submit"},FORM="general-unsubscribe",f=document.getElementById('yoai-form'),st=document.getElementById('yoai-status');
+var q=new URLSearchParams(location.search),pre=false;
+f.querySelectorAll('[data-prefill]').forEach(function(i){var k=i.getAttribute('data-prefill').split(':')[1],v=q.get(k);
+ if(v){i.value=v;if(i.hasAttribute('data-readonly-when-prefilled'))i.readOnly=true;i.closest('.field').hidden=false;pre=true;}});
+var cmb=f.querySelector('[data-combine]');if(cmb&&pre)cmb.hidden=true;
+f.addEventListener('submit',function(ev){ev.preventDefault();
+ var b={};f.querySelectorAll('input[type=hidden]').forEach(function(i){b[i.name]=i.value;});
+ f.querySelectorAll('input[name]:not([type=hidden]):not([type=checkbox])').forEach(function(i){if(i.value.trim())b[i.name]=i.value.trim();});
+ var c=f.querySelector('#f-combined');if(c&&!cmb.hidden&&c.value.trim()){var v=c.value.trim();b[c.getAttribute(v.indexOf('@')>=0?'data-route-email':'data-route-phone')]=v;}
+ f.querySelectorAll('input[type=checkbox]:checked').forEach(function(i){(b[i.name]=b[i.name]||[]).push(i.value);});
+ st.textContent='';
+ fetch(ACTION,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b),credentials:'omit',referrerPolicy:'no-referrer'})
+  .then(function(r){st.textContent=r.ok?S.submitted:S.failed;}).catch(function(){st.textContent=S.failed;});});
+})();</script></body></html>
