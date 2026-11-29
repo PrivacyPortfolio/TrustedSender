@@ -61,9 +61,6 @@ TrustedSender replaces traditional subscription management practices with a gove
 				- Cross-platform (Windows/Mac/Linux) IMAP export to mbox
 
 		/Administration
-			delete_call_log.py
-   			get_call_logs.py
-   			update_message_store_configuration.py
 
 		/AI
 				analyze_sentiment.py
@@ -79,9 +76,11 @@ TrustedSender replaces traditional subscription management practices with a gove
       			subscribe_sms_events.py
       			unsubscribe_sms_events.py
 
-		/Voice
+		/Telephony
           		place_voice_call.py
         		update_caller_blocking.py
+				delete_call_log.py
+   				get_call_logs.py
 
     	/TrustedSenderPreferences
 			/API
@@ -98,6 +97,20 @@ TrustedSender replaces traditional subscription management practices with a gove
 			unsubscribe_lambda.py
 				- TrustedSender action Lambda for API Gateway routes.
 
-		/config
+		/Configuration
 			trusted-sender.env.txt (stub)
+   			update_message_store_configuration.py
+
+	/ImplementationGuides
+		RingCentral
+		Twilio
+		Zoom Phone
+		Amazon Connect
+		Teams Phone
+		Google Phone
+		AWS
+		Google Compute Cloud
+		Google Workspace
+
+
 ```
