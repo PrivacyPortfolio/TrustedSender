@@ -100,5 +100,4 @@ TrustedSender replaces traditional subscription management practices with a gove
 
 		/config
 			trusted-sender.env.txt (stub)
-				- used as metadata for representing sensitive content that doesn't belong in a public repo.
 ```
