@@ -43,24 +43,12 @@ TrustedSender replaces traditional subscription management practices with a gove
                 - Parses exported mbox files and builds a sender_report.csv,
 			  	  used as decision-factors for selecting which Senders to invite.
             sender_org_inference.py
-				- Uses a sender_report.csv from mbox_sender_analysis.py to produce a
-			  	  suggested organization name and an "is this domain the actual
-			  	  organization, or just an intermediary/ESP relaying on their behalf"
-			  	  guess for each sender. Every row is a SUGGESTION with a
-			  	  confidence flag, not a final answer.
-			WorkMailForwarder_lambda.py
-				  - Pulls the raw MIME message from WorkMail
-				  - Parses subject, sender, and body
-				  - Sends a new email to [YOUR DESIGNATED ENDPOINT]
-				  - Preserves HTML formatting
-
-    	/MailboxMigration
+				- Uses a sender_report.csv from mbox_sender_analysis.py to produce a suggested organization name and a determination of whether the domain appears to represent the originating organization or an intermediary/ESP. Every row is a suggestion with an associated confidence score and should be reviewed before use.
 			eml_dir_to_mbox.py
 				- Converts a directory of individual .eml files into a single mbox file
 			imap_to_mbox.py
 				- Cross-platform (Windows/Mac/Linux) IMAP export to mbox
 
-		/Administration
 
 		/AI
 				analyze_sentiment.py
@@ -85,17 +73,8 @@ TrustedSender replaces traditional subscription management practices with a gove
     	/TrustedSenderPreferences
 			/API
 				trustedsender_preferences_api.yaml
-					- my API that wraps: 
-			  			Email, Forms, Voice, SMS, AI, Administration.
-			/AccessControls
-				tool_registry.py  
-					- which tools and configurations agents can use
-
-		/Monitoring
-
-		/Registration
-			unsubscribe_lambda.py
-				- TrustedSender action Lambda for API Gateway routes.
+					- Unified API surface that orchestrates:
+  						Email, Forms, Telephony, SMS, AI, and Configuration services.
 
 		/Configuration
 			trusted-sender.env.txt (stub)
