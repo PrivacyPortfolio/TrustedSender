@@ -1,0 +1,46 @@
+# /code/TrustedSenderPreferences/map-TrustedSender-to-LuxSci.txt
+# these TrustedSender events map to one or more LuxSci API calls
+#
+# legend:
+#   [no mapping]  no LuxSci call and none needed
+#   [GAP]         no LuxSci API found; manual step or workaround required
+#   [VERIFY]      likely exists, confirm with LuxSci before building
+#   (name TBD)    capability confirmed in LuxSci change list; exact endpoint name not yet seen
+#
+# prerequisites:
+#   - Secure Marketing v3 only (these endpoints do not apply to v2)
+#   - API Integration enabled by LuxSci Support; auth: getOAuthAccessToken (OAuth 2.0) or "LuxSci Secure"
+#   - Secure Forms -> Secure Marketing integration needs a license upgrade + Support linking the API configuration
+
+trusted_sender.message_received         Webhook (automated report: delivery status)   getEmailSMTPDeliveryStatusReportUser   [VERIFY inbound: no inbound-message event found]
+
+trusted_sender.registered               Secure Forms->Secure Marketing integration (UI config)   getLists   getList   [GAP: form metadata / submissions via API]
+trusted_sender.invited                  [no mapping]   (optional: sendEmail with template)
+trusted_sender.subscribed               addList   Add contacts in bulk (name TBD)   updateContacts   getLists
+trusted_sender.trust_changed            Add contact to TrustedSender segment (name TBD)   updateContacts (custom field)   [GAP: ALLOW rule, inbound filtering portal, no API found]
+trusted_sender.relationship_established [no mapping]
+trusted_sender.preference_changed       updateContacts (custom fields)   updateList   getCustomFields   [GAP: form-side change detection, see registered]
+
+trusted_sender.unsubscribed             Webhook (automated report: unsubscribes)   getReportUnsubscribes (name VERIFY)   createUserSuppression   getUserSuppressionList
+trusted_sender.relationship_terminated  Add contact to UnTrustedSender segment (name TBD)   createUserSuppression   [GAP: BLOCK rule is inbound, suppression only blocks outbound sending]
+
+trusted_sender.message_analyzed         [no mapping]
+trusted_sender.accountability_changed   [no mapping]
+trusted_sender.policy_changed           [no mapping]
+
+# supporting calls (no TrustedSender event of their own)
+#   sending:        sendEmail (use sandbox=true while testing; sendSecureEmailOrSecureText is deprecated)
+#   pre-send check: getDomainSmtpTlsCapability   retrieveSecureLineRecipientListEncryptionData
+#   delivery:       getEmailSMTPSentReportUser   getEmailSMTPDeliveryStatusSummaryReportUser
+#   engagement:     getReportOpened   getReportClicked   getReportBounces   getReportComplaints
+#   suppression:    getUserSuppression   deleteUserSuppression   getUserSuppressionReport   getAccountSuppressionReport
+#
+# behavior differences:
+#   - webhooks are batched digests at a set interval, not one POST per event; retried automatically if your endpoint is down
+#   - tags become custom fields or segments (scriptable; no manual tagging)
+#
+# open questions for LuxSci:
+#   1. API or webhook for form submissions and metadata?
+#   2. Any API or event for inbound mail, filtering decisions, allow/block lists?
+#   3. Do delivery reports and webhooks include the original Message-ID?
+#   4. Shortest webhook digest interval?
