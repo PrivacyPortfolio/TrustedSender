@@ -1,0 +1,3 @@
+boto3
+moto          # mocked DynamoDB for the store tests
+jsonschema    # validates projections against the generated contract

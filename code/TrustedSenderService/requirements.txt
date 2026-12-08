@@ -1,0 +1,2 @@
+boto3
+confluent-kafka   # only the forwarder's Kafka producer (build_from_env) needs it
