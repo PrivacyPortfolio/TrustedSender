@@ -1,0 +1,1777 @@
+{
+  "$comment": "Source of truth. Placeholder keys are GENERATED from this file by dictlint.py; never hand-edit a generated list. Semver: MINOR = additions, MAJOR = removal/rename/meaning change, PATCH = wording. Released keys are deprecated, never repurposed.",
+  "dictionaryVersion": "2.0.0-draft",
+  "budget": {
+    "maxPlaceholderKeys": 96,
+    "maxEventTypes": 32,
+    "maxActionTypes": 24
+  },
+  "roles": {
+    "CP": "Controlling Party (You)",
+    "CTP": "Counter Party (Them)",
+    "IP": "Intermediary Party (Via)",
+    "SP": "Stakeholder Party (referenced entities)"
+  },
+  "placeholderEntities": {
+    "Party": {
+      "prefix": "{ROLE}_",
+      "$comment": "One entity, four roles. 'roles' lists which roles get the key; omitted = all four. Restrictions marked ASSUMPTION are proposals to hit the key budget, change them freely.",
+      "attributes": {
+        "sender_email": {
+          "description": "Mailbox sent from (current Identifier: kind=email, use=sent-from)"
+        },
+        "sender_email_display_name": {
+          "description": "Display name sent from"
+        },
+        "caller_phone": {
+          "description": "Phone number called from (current Identifier: kind=phone, use=called-from)"
+        },
+        "caller_phone_display_name": {
+          "description": "Phone display name called from"
+        },
+        "contact_email": {
+          "description": "Mailbox to contact (current Identifier: kind=email, use=contact)"
+        },
+        "contact_email_display_name": {
+          "description": "Display name to contact"
+        },
+        "contact_phone": {
+          "description": "Phone number to contact (current Identifier: kind=phone, use=contact)"
+        },
+        "contact_phone_display_name": {
+          "description": "Phone display name to contact"
+        },
+        "sender_prior_email": {
+          "description": "Prior mailbox sent from (expired Identifier)",
+          "roles": [
+            "CP",
+            "CTP"
+          ],
+          "assumption": true
+        },
+        "sender_prior_email_display_name": {
+          "description": "Prior display name sent from",
+          "roles": [
+            "CP",
+            "CTP"
+          ],
+          "assumption": true
+        },
+        "caller_prior_phone": {
+          "description": "Prior phone number called from",
+          "roles": [
+            "CP",
+            "CTP"
+          ],
+          "assumption": true
+        },
+        "caller_prior_phone_display_name": {
+          "description": "Prior phone display name called from",
+          "roles": [
+            "CP",
+            "CTP"
+          ],
+          "assumption": true
+        },
+        "location": {
+          "description": "Street address, city, state, postal code, country"
+        },
+        "domain": {
+          "description": "TLD affiliated with, or registered to"
+        },
+        "org_name": {
+          "description": "Organization name; falls back to {ROLE}_OBO if no organization"
+        },
+        "OBO": {
+          "description": "Person or organization represented"
+        },
+        "type": {
+          "description": "Entity type: Person|Organization (same meaning for every role)",
+          "values": [
+            "Person",
+            "Organization"
+          ]
+        },
+        "trusted_sender_tag": {
+          "description": "Trust tag of the Identifier this Party used in the current Message. Tags belong to channel Identifiers, never to a Party."
+        },
+        "channel_preferences": {
+          "description": "Allowed/preferred channels",
+          "values": [
+            "email",
+            "sms",
+            "voice",
+            "video",
+            "chat",
+            "social",
+            "usps",
+            "api"
+          ]
+        },
+        "campaign_preferences": {
+          "description": "Notify, Report"
+        },
+        "decision_factor_reciprocity": {
+          "description": "yes|no|maybe (tri-state). DRAFT CHANGE from true|false; if released, treat as MAJOR.",
+          "roles": [
+            "CP",
+            "CTP"
+          ],
+          "assumption": true,
+          "values": [
+            "yes",
+            "no",
+            "maybe"
+          ]
+        },
+        "decision_factor_friction": {
+          "description": "yes|no|maybe (tri-state). DRAFT CHANGE from true|false; if released, treat as MAJOR.",
+          "roles": [
+            "CP",
+            "CTP"
+          ],
+          "assumption": true,
+          "values": [
+            "yes",
+            "no",
+            "maybe"
+          ]
+        },
+        "decision_factor_dpa": {
+          "description": "yes|no|maybe (tri-state). DRAFT CHANGE from true|false; if released, treat as MAJOR.",
+          "roles": [
+            "CP",
+            "CTP"
+          ],
+          "assumption": true,
+          "values": [
+            "yes",
+            "no",
+            "maybe"
+          ]
+        },
+        "contact_name": {
+          "description": "Contact's name (person)",
+          "roles": [
+            "CP",
+            "CTP"
+          ],
+          "assumption": true
+        },
+        "jurisdiction": {
+          "description": "Jurisdiction, free text (country, or country and state/region)",
+          "roles": [
+            "CP",
+            "CTP"
+          ],
+          "assumption": true
+        }
+      }
+    },
+    "Message": {
+      "prefix": "M_",
+      "attributes": {
+        "message_uuid": {
+          "description": "Our message-id (UUIDv7; the submission's ID for a form). The RFC Message-ID header is written by the sending system and is a different value, recorded as an alias."
+        },
+        "message_type": {
+          "description": "Lookup key for the versioned template or form, e.g. form:universal-unsubscribe@1.0.0"
+        },
+        "sent_date": {
+          "description": "Date sent (or submitted)"
+        },
+        "event_date": {
+          "description": "Date referenced"
+        },
+        "message_content": {
+          "description": "HTML content snippet"
+        },
+        "correlation_id": {
+          "description": "Workflow ID linking related messages across domains",
+          "status": "new"
+        },
+        "unsubscribe_url": {
+          "description": "One-click URL bound to (recipient Party, this Message). Never print or log the raw token elsewhere.",
+          "status": "new"
+        }
+      },
+      "route": {
+        "$comment": "Not a placeholder. Ordered hops a message passed through.",
+        "fields": [
+          "hop",
+          "identifier",
+          "role",
+          "observed_at",
+          "evidence"
+        ]
+      }
+    },
+    "Resource": {
+      "prefix": "R_",
+      "attributes": {
+        "resource_uuid": {
+          "description": "Identifier"
+        },
+        "resource_type": {
+          "description": "Data|Tool|Service|Product"
+        },
+        "resource_label": {
+          "description": "Governance tag"
+        },
+        "resource_url": {
+          "description": "Location"
+        },
+        "resource_owner": {
+          "description": "Person|Organization"
+        },
+        "resource_consumer": {
+          "description": "Person|Organization"
+        }
+      }
+    }
+  },
+  "identifier": {
+    "$comment": "Not placeholders. One Party has many Identifiers.",
+    "kinds": [
+      "email",
+      "phone",
+      "usps_address",
+      "trusted_sender_id",
+      "unsubscribe_token",
+      "hash_drop",
+      "hash_internal"
+    ],
+    "uses": [
+      "sent-from",
+      "called-from",
+      "contact",
+      "auth"
+    ],
+    "scopes": {
+      "unsubscribe_token": [
+        "party",
+        "message"
+      ]
+    },
+    "fields": [
+      "kind",
+      "use",
+      "value_or_hash",
+      "display_name",
+      "tag",
+      "valid_from",
+      "valid_to",
+      "scope",
+      "supersedes",
+      "superseded_by",
+      "control_proof"
+    ]
+  },
+  "logEnvelope": {
+    "$comment": "Every Event is one append-only platform log entry with these fields. decided_by, decision_factors, outcome and impact record who or what made a decision, what it used, what resulted, and its effect.",
+    "fields": [
+      "event_id",
+      "event_type",
+      "occurred_at",
+      "received_at",
+      "channel",
+      "identifier_used",
+      "parties[{party_id,role}]",
+      "message_uuid",
+      "message_type",
+      "correlation_id",
+      "evidence",
+      "dictionary_version",
+      "source",
+      "decided_by",
+      "decision_factors[]",
+      "outcome",
+      "impact",
+      "actor{type:human|agent,agent_protocol,agent_id}"
+    ]
+  },
+  "events": {
+    "FormSubmitted": {
+      "logType": "form.submitted",
+      "evidence": [
+        "sponsorshipAck",
+        "reasons",
+        "reasonText",
+        "noticesAck",
+        "representativeSignature"
+      ]
+    },
+    "UnsubscribeTokenPosted": {
+      "logType": "unsubscribe.token_posted",
+      "evidence": []
+    },
+    "UnsubscribeLinkOpened": {
+      "logType": "unsubscribe.link_opened",
+      "evidence": []
+    },
+    "EmailReceived": {
+      "logType": "email.received",
+      "evidence": [
+        "tlsVersion",
+        "tlsAuditRef",
+        "source",
+        "providerMessageId",
+        "rfcMessageId",
+        "inReplyTo",
+        "references",
+        "xTaskId",
+        "xContextId",
+        "spfVerdict",
+        "dkimVerdict",
+        "dmarcVerdict",
+        "spamVerdict",
+        "virusVerdict",
+        "recipientCount",
+        "headersTruncated",
+        "s3Bucket",
+        "s3Key",
+        "s3VersionId",
+        "s3ObjectCount",
+        "sha256",
+        "sizeBytes",
+        "pointerStatus"
+      ],
+      "meaning": "An inbound message was accepted by the gate. tlsVersion = TLS version on the hop into our MX, parsed from the topmost Received header (recorded, not verified). tlsAuditRef = latest TlsAuditCompleted for that MX: context, not proof. The other fields come from Mail Manager's notification and the stored object: verdicts are the gate's SPF, DKIM, DMARC, spam and virus results; s3* and sha256 point at the immutable raw copy (pointerStatus ok or missing); xTaskId, xContextId, inReplyTo and references are alias candidates for idAliases. No addresses or subject are recorded: those belong to identifier-ids, resolved elsewhere."
+    },
+    "EmailSent": {
+      "logType": "email.sent",
+      "evidence": [
+        "tlsVersion",
+        "tlsAuditRef"
+      ],
+      "meaning": "tlsVersion = version on the hop into the recipient's MX, only if our provider's delivery log exposes it. Recorded, not verified. tlsAuditRef = latest TlsAuditCompleted for that MX: context only."
+    },
+    "BounceReceived": {
+      "logType": "email.bounce",
+      "evidence": [
+        "reason"
+      ]
+    },
+    "ComplaintReceived": {
+      "logType": "email.complaint",
+      "evidence": []
+    },
+    "VerificationSent": {
+      "logType": "verification.sent",
+      "evidence": []
+    },
+    "VerificationConfirmed": {
+      "logType": "verification.confirmed",
+      "evidence": []
+    },
+    "ContactNotified": {
+      "logType": "contact.notified",
+      "evidence": []
+    },
+    "ContactReacted": {
+      "logType": "contact.reacted",
+      "evidence": [
+        "reaction"
+      ]
+    },
+    "WorkflowTimedOut": {
+      "logType": "workflow.timed_out",
+      "evidence": []
+    },
+    "TlsAuditCompleted": {
+      "logType": "tls.audit_completed",
+      "evidence": [
+        "host",
+        "port",
+        "minimumTls",
+        "protocolResults",
+        "certificateVerified",
+        "verdict",
+        "violations",
+        "reportSha256",
+        "evidenceUri"
+      ],
+      "meaning": "A mail server's TLS acceptance was measured and the report saved. Subject is a Resource (the MX host). verdict = pass | violation | inconclusive (could not audit). reportSha256 and evidenceUri point at the hashed report; the event carries only the summary.",
+      "publicEvidence": [
+        "minimumTls",
+        "verdict"
+      ]
+    },
+    "RegistrationStatusChanged": {
+      "logType": "registration.status_changed",
+      "evidence": [
+        "fromStatus",
+        "toStatus",
+        "reason",
+        "policy"
+      ],
+      "meaning": "A Registration moved between statuses defined in registration.statuses. Actor and acted-for are recorded as on every event.",
+      "publicEvidence": [
+        "fromStatus",
+        "toStatus",
+        "policy"
+      ]
+    },
+    "SenderDeclared": {
+      "logType": "sender.declared",
+      "evidence": [
+        "identifierKind",
+        "controlProof"
+      ],
+      "meaning": "A representative declared a Sender Identifier (relation: identifier) as accountable to the Entity acted for. The effect, a binding, is applied by the module that handles the event."
+    },
+    "SenderRemoved": {
+      "logType": "sender.removed",
+      "evidence": [
+        "identifierKind",
+        "reason"
+      ],
+      "meaning": "A representative withdrew a Sender Identifier (relation: identifier)."
+    },
+    "PreferencesChanged": {
+      "logType": "preferences.changed",
+      "evidence": [
+        "preference",
+        "fromValue",
+        "toValue"
+      ],
+      "meaning": "A representative changed a program preference of the Entity acted for."
+    },
+    "RepresentativeChanged": {
+      "logType": "representative.changed",
+      "evidence": [
+        "role",
+        "change"
+      ],
+      "meaning": "A representative (relation: subject) was added, removed or given another role. change = added | removed | role-changed."
+    },
+    "RegistrationClosed": {
+      "logType": "registration.closed",
+      "evidence": [
+        "reason"
+      ],
+      "meaning": "A representative asked to end the Registration. The system then logs RegistrationStatusChanged to revoked."
+    }
+  },
+  "actions": {
+    "ProvisionSender": {
+      "params": [
+        "address",
+        "tag"
+      ],
+      "api": {
+        "operationId": null
+      }
+    },
+    "Unsubscribe": {
+      "params": [
+        "everything",
+        "channels",
+        "campaigns"
+      ],
+      "api": {
+        "method": "POST",
+        "path": "/trusted-sender/action",
+        "discriminator": {
+          "action": "unsubscribe"
+        }
+      }
+    },
+    "LimitProcessing": {
+      "params": [
+        "channels",
+        "allIntermediaries",
+        "intermediaries"
+      ],
+      "api": {
+        "method": "POST",
+        "path": "/trusted-sender/action",
+        "discriminator": {
+          "action": "limit"
+        }
+      }
+    },
+    "SponsorAddress": {
+      "params": [
+        "address",
+        "note"
+      ],
+      "api": {
+        "operationId": null
+      }
+    },
+    "AllowAddress": {
+      "params": [
+        "address",
+        "permissions"
+      ],
+      "api": {
+        "operationId": null
+      }
+    },
+    "BlockAddress": {
+      "params": [
+        "address",
+        "permissions"
+      ],
+      "api": {
+        "method": "POST",
+        "path": "/trusted-sender/action",
+        "discriminator": {
+          "action": "block"
+        }
+      }
+    },
+    "NotifyContact": {
+      "params": [
+        "change",
+        "template"
+      ],
+      "api": {
+        "operationId": null
+      }
+    },
+    "SendMessage": {
+      "params": [
+        "template",
+        "channel"
+      ],
+      "api": {
+        "operationId": null
+      }
+    },
+    "RegisterParty": {
+      "params": [
+        "contact",
+        "organization",
+        "domains",
+        "type",
+        "jurisdiction",
+        "obo",
+        "channels",
+        "intermediaries"
+      ],
+      "api": {
+        "operationId": null
+      }
+    },
+    "SubscribeCampaigns": {
+      "params": [
+        "campaigns"
+      ],
+      "api": {
+        "operationId": null
+      }
+    },
+    "ProposeAgreement": {
+      "params": [
+        "terms"
+      ],
+      "api": {
+        "operationId": null
+      }
+    },
+    "Resubscribe": {
+      "params": [
+        "scope",
+        "campaigns"
+      ],
+      "api": {
+        "method": "POST",
+        "path": "/trusted-sender/action",
+        "discriminator": {
+          "action": "resubscribe"
+        }
+      }
+    },
+    "AnalyzeMessage": {
+      "params": [
+        "checks"
+      ],
+      "api": {
+        "operationId": null
+      }
+    },
+    "QuarantineMessage": {
+      "params": [
+        "reason"
+      ],
+      "api": {
+        "operationId": null
+      }
+    },
+    "RequestAddressChange": {
+      "params": [
+        "from_identifier",
+        "to_identifier",
+        "channel",
+        "effective_date",
+        "recipients"
+      ],
+      "api": {
+        "operationId": null
+      },
+      "description": "Ask a Sender to change the address they hold for me, or to start using my new address. Available to any TrustedSender for their own identifiers."
+    }
+  },
+  "outcomes": [
+    "applied",
+    "pending",
+    "rejected",
+    "failed",
+    "no_channel",
+    "superseded",
+    "redirected"
+  ],
+  "relationship": {
+    "$comment": "Not placeholders. Relation only has meaning between parties, so it lives on a link, not on a Party.",
+    "fields": [
+      "from_party",
+      "to_party",
+      "type",
+      "valid_from",
+      "valid_to"
+    ],
+    "types": [
+      "Consumer",
+      "Customer",
+      "Sponsor",
+      "Regulator",
+      "Investor",
+      "Processor",
+      "Representative",
+      "Researcher",
+      "Provider"
+    ]
+  },
+  "principles": [
+    "STANDARDS: Where a standard defines a wire interface (e.g. RFC 8058 one-click unsubscribe), the wire behavior is exactly what the standard requires and nothing more. No enhancements, no side uses of the request. Outcomes and evidence are recorded only in the event log, where they can be retrieved on request.",
+    "ONE-CLICK SCOPE: an UnsubscribeTokenPosted event produces one Unsubscribe action limited to the campaign of the Message the token is bound to. No scope extension.",
+    "RELATIONS: a relation type is stored on a Relationship between parties, never as an attribute of a single Party.",
+    "CAMPAIGNS: one catalog (common.defs campaignList). Every campaign can be subscribed to or unsubscribed from by any party with standing, on every form. A campaign is a project with tasks, not a tactic; a Message belongs to a Campaign and carries a Task-ID.",
+    "IDENTIFIER: trust tags, subscriptions and standing attach to the channel Identifier (an email address or phone number), never to a Party. An email is Trusted or UnTrusted, not the person.",
+    "TRUSTEDSENDER GUARD: a Trusted Identifier can leave the trusted-sender campaign only through the TrustedSender Universal Unsubscribe. The same request on any other form is not accepted: the response redirects to that form and the log records Outcome 'redirected'. Messages in the trusted-sender campaign carry no RFC 8058 one-click headers.",
+    "NO CASCADE: standing is per Identifier. An unsubscribe or limit by one Identifier never unsubscribes or limits another (a TrustedSender's unsubscribe does not unsubscribe its ESP or other intermediaries) unless that Identifier's holder acts separately or a recorded delegation exists.",
+    "CHAIN LIMIT: any Identifier in a Message's route may limit its own processing of any message it handles, for any reason, with no justification required. The log records it and the affected TrustedSender's contact is notified; notification only, nothing is enforced on the intermediary.",
+    "RECEIVED BASIS: standing on the 'received' basis requires that the Identifier appears in the Message's route or holds a token bound to that Message.",
+    "CHANNEL SUCCESSION: when an Identifier unsubscribes, the campaign may continue through other Identifiers that have their own standing (for example an intermediary or counsel). It never continues by re-adding the unsubscribed Identifier or by cascade.",
+    "SEND-TIME SUPPRESSION: before any message is sent, every To, CC and BCC Identifier is checked against its subscription for the Message's campaign. A suppressed Identifier is removed from the recipient list (the message still goes to the others) and the log records the removal.",
+    "RELATIVE ROLES: CP, CTP, IP and SP are roles within a Message or Action. Whoever initiates an Action takes the CP role in it, so a TrustedSender asking others to use their new address is the CP of that request.",
+    "ADDRESS CHANGE: (a) any Trusted Identifier may request a change for its own Party's identifiers; (b) the request must come from an authenticated current Identifier (SPF/DKIM/DMARC aligned) and the new Identifier must separately prove control; (c) the new Identifier gets only the tag Provisioning assigns until both proofs exist; (d) the recipient may decline and nothing is enforced on them; (e) the old Identifier stays valid until its valid_to; (f) the organization's contact is notified. The old and new Identifiers are linked by supersedes/superseded_by.",
+    "META TAGS: a page is not a message. Tags that describe one message (M_ and CTP_ keys, the trust tag of the Identifier used) belong only to the message and interaction-page profiles. The page profile describes the operator and the resource using CP_ and R_ keys, so a fork changes one site config and every tag follows.",
+    "CONTROLS: a control attaches at the layer where it governs and its evidence where it was observed. Cooperative controls (enforced by the counterparty's server) need a reviewed backstop. Controls decided at connection time cannot live at message scope; there they are recorded as evidence. A party's capability, flexibility and controller are recorded as evidence, never in the catalog.",
+    "IDS: a primary ID locates one object and is minted only by the module named in idKinds, from a random source, never derived from PII. A composite ID resolves to a tuple of primary IDs and is never a key; it is at least as restricted as its most restricted component. Visibility is public, private or secret."
+  ],
+  "changelog": [
+    {
+      "version": "2.0.0-draft",
+      "changes": [
+        "Removed {ROLE}_relation (moved to Relationship entity).",
+        "Added CP/CTP contact_name and jurisdiction (assumption: roles).",
+        "decision_factor_* values widened to yes|no|maybe.",
+        "Added actions RegisterParty, SubscribeCampaigns, ProposeAgreement."
+      ]
+    },
+    {
+      "version": "2.0.0-draft",
+      "changes": [
+        "Campaign catalog is symmetric across all forms.",
+        "Added campaign/subscription entities and decision fields to the log envelope.",
+        "Added NO CASCADE, CHAIN LIMIT and RECEIVED BASIS principles and Message.route.",
+        "Added RequestAddressChange action (trusted_sender.invited), Identifier supersedes/superseded_by/control_proof, RELATIVE ROLES and ADDRESS CHANGE principles."
+      ]
+    },
+    {
+      "version": "2.0.0-draft",
+      "changes": [
+        "Added metaTags: x- tag registry with message, interaction-page and page profiles (no new placeholder keys).",
+        "Added META TAGS principle.",
+        "Manifests may declare tagProfile; kind 'page' added for static site pages."
+      ]
+    },
+    {
+      "version": "2.0.0-draft",
+      "changes": [
+        "Added event TlsAuditCompleted (tls.audit_completed) for TLS audits of mail servers."
+      ]
+    },
+    {
+      "version": "2.0.0-draft",
+      "changes": [
+        "Added scopes, controlTerms and controls (16 controls, inbound and outbound).",
+        "Added tlsVersion and tlsAuditRef evidence, with meaning notes, to EmailReceived and EmailSent.",
+        "Added CONTROLS principle."
+      ]
+    },
+    {
+      "version": "2.0.0-draft",
+      "changes": [
+        "Added idKinds (classes primary/composite, visibility public/private/secret, random sources) with entity-id and event-id.",
+        "Added IDS principle."
+      ]
+    },
+    {
+      "version": "2.0.0-draft",
+      "changes": [
+        "Added idKinds.identifier-id (covers email, phone, usps_address) with normalization rules, blind-index lookup and binding model.",
+        "event-id gains optional from-identifier and to-identifier relations."
+      ]
+    },
+    {
+      "version": "2.0.0-draft",
+      "changes": [
+        "Added idKinds message-id, correlation-id, resource-id, each tied to its existing placeholder.",
+        "Added idAliases (rfc-message-id, provider-message-id, a2a-context-id, a2a-task-id).",
+        "event-id gains optional message and workflow relations."
+      ]
+    },
+    {
+      "version": "2.0.0-draft",
+      "changes": [
+        "message_uuid now means our message-id; the RFC Message-ID header is left to the sending system and kept as an alias.",
+        "rfc-message-id alias keeps unmatched values as orphans.",
+        "A Message-ID meta tag in a template or page is now a lint error."
+      ]
+    },
+    {
+      "version": "2.0.0-draft",
+      "changes": [
+        "Added aliasProvenance: source, method, state and precedence for rfc-message-id aliases, so late or conflicting arrivals are explainable."
+      ]
+    },
+    {
+      "version": "2.0.0-draft",
+      "changes": [
+        "Added idKinds.trusted-sender-id, the registration block (statuses, eligibility, unsubscribe scope) and a draft representation block (roles and decisions).",
+        "Added event RegistrationStatusChanged.",
+        "event-id and message-id gain an optional program relation."
+      ]
+    },
+    {
+      "version": "2.0.0-draft",
+      "changes": [
+        "Registration status 'verified' renamed 'accepted'; admission is now a configurable policy (open, proof-required) recorded as admitted_under.",
+        "RegistrationStatusChanged evidence gains policy."
+      ]
+    },
+    {
+      "version": "2.0.0-draft",
+      "changes": [
+        "Events may list publicEvidence, the evidence fields allowed in the public projection; set for TlsAuditCompleted and RegistrationStatusChanged.",
+        "event-id documents the public projection."
+      ]
+    },
+    {
+      "version": "2.0.0-draft",
+      "changes": [
+        "Added eventAuthorization (system or role, per event); representation gains selfRole and readDecisions and its roles become the default policy.",
+        "Added events SenderDeclared, SenderRemoved, PreferencesChanged, RepresentativeChanged, RegistrationClosed.",
+        "event-id gains optional identifier and subject relations."
+      ]
+    },
+    {
+      "version": "2.0.0-draft",
+      "changes": [
+        "EmailReceived evidence extended with the gate's verdicts, alias candidates and the S3 pointer (sns_intake.py)."
+      ]
+    }
+  ],
+  "campaign": {
+    "$comment": "Not placeholders. Source of the catalog is artifacts/forms/common.defs.schema.json#/$defs/campaignList.",
+    "fields": [
+      "campaign_id",
+      "title",
+      "owner_party",
+      "status"
+    ],
+    "subscription": [
+      "identifier",
+      "campaign_id",
+      "basis",
+      "valid_from",
+      "valid_to"
+    ],
+    "standing": "An Identifier has standing for a campaign if it (a) subscribed, (b) consented to a purpose, or (c) received campaign messages without consent. Standing belongs to the channel Identifier, not the Party. Basis (subscribed|consented|received) is recorded on the subscription."
+  },
+  "domainEvents": {
+    "$comment": "Your existing trusted_sender.* event names (config/conversion_guides/paubox/map-TS-to-Paubox.txt) crosswalked to this model. status: candidate = my guess, confirm; unmapped = no mapping yet.",
+    "trusted_sender.message_received": {
+      "from": "event:EmailReceived",
+      "status": "candidate"
+    },
+    "trusted_sender.registered": {
+      "from": "outcome:RegisterParty",
+      "status": "candidate"
+    },
+    "trusted_sender.invited": {
+      "from": "outcome:RequestAddressChange",
+      "status": "candidate",
+      "meaning": "Asked a Sender to change my email address or to start using my new email address. Any TrustedSender may do this."
+    },
+    "trusted_sender.subscribed": {
+      "from": "outcome:SubscribeCampaigns",
+      "status": "candidate"
+    },
+    "trusted_sender.trust_changed": {
+      "from": "outcome:ProvisionSender",
+      "status": "candidate"
+    },
+    "trusted_sender.relationship_established": {
+      "from": "outcome:ProposeAgreement",
+      "status": "unmapped"
+    },
+    "trusted_sender.preference_changed": {
+      "from": "outcome:LimitProcessing",
+      "status": "candidate"
+    },
+    "trusted_sender.unsubscribed": {
+      "from": "outcome:Unsubscribe",
+      "status": "candidate"
+    },
+    "trusted_sender.relationship_terminated": {
+      "from": "outcome:BlockAddress",
+      "status": "candidate"
+    },
+    "trusted_sender.message_analyzed": {
+      "from": "outcome:AnalyzeMessage",
+      "status": "candidate"
+    },
+    "trusted_sender.accountability_changed": {
+      "from": null,
+      "status": "unmapped"
+    },
+    "trusted_sender.policy_changed": {
+      "from": null,
+      "status": "unmapped"
+    }
+  },
+  "metaTags": {
+    "$comment": "Not placeholders. x- <meta> tags tell AI agents and people who, what, and how to interact. The vocabulary is defined once here; each carrier uses a PROFILE. A tag with 'binds' carries one placeholder key and its source content is exactly {{KEY}}, resolved when the message or page is rendered. A tag without 'binds' is literal. A page is not a message, so the page profile never uses M_ or CTP_ keys. Adds no placeholder keys. The RFC Message-ID is a header written by the sending system; it is never duplicated as a meta tag.",
+    "profiles": {
+      "message": {
+        "carrier": "email template",
+        "keyPrefixes": [
+          "CP_",
+          "CTP_",
+          "IP_",
+          "SP_",
+          "M_",
+          "R_"
+        ],
+        "required": []
+      },
+      "interaction-page": {
+        "carrier": "web page reached from a message (e.g. universal unsubscribe)",
+        "keyPrefixes": [
+          "CP_",
+          "CTP_",
+          "IP_",
+          "SP_",
+          "M_",
+          "R_"
+        ],
+        "required": []
+      },
+      "page": {
+        "carrier": "static site page",
+        "keyPrefixes": [
+          "CP_",
+          "R_"
+        ],
+        "required": [
+          "x-tag-profile",
+          "x-dictionary-version",
+          "x-origin-domain",
+          "x-operator"
+        ]
+      }
+    },
+    "tags": {
+      "x-tag-profile": {
+        "profiles": [
+          "message",
+          "interaction-page",
+          "page"
+        ],
+        "format": "profile-name",
+        "description": "Which profile this carrier follows. Must equal the manifest's tagProfile."
+      },
+      "x-dictionary-version": {
+        "profiles": [
+          "message",
+          "interaction-page",
+          "page"
+        ],
+        "format": "semver",
+        "description": "Dictionary version the tags were written against. Same MAJOR as dictionaryVersion."
+      },
+      "x-origin-domain": {
+        "binds": "CP_domain",
+        "profiles": [
+          "message",
+          "interaction-page",
+          "page"
+        ],
+        "description": "Domain the message or page originates from."
+      },
+      "x-operator": {
+        "binds": "CP_org_name",
+        "profiles": [
+          "page"
+        ],
+        "description": "Organization accountable for the site."
+      },
+      "x-sender-system": {
+        "binds": "CP_org_name",
+        "profiles": [
+          "message",
+          "interaction-page"
+        ],
+        "description": "Organization sending the message. Pages use x-operator."
+      },
+      "x-contact": {
+        "binds": "CP_contact_email",
+        "profiles": [
+          "page"
+        ],
+        "description": "Where to reach the accountable party."
+      },
+      "x-resource-type": {
+        "binds": "R_resource_type",
+        "profiles": [
+          "page"
+        ],
+        "description": "What the site is: Data|Tool|Service|Product."
+      },
+      "x-message-uuid": {
+        "binds": "M_message_uuid",
+        "profiles": [
+          "message",
+          "interaction-page"
+        ],
+        "description": "Our message-id for the message this carrier belongs to. Not the RFC Message-ID header."
+      },
+      "x-template-id": {
+        "binds": "M_message_type",
+        "profiles": [
+          "message",
+          "interaction-page"
+        ],
+        "description": "Template or form identifier."
+      },
+      "x-trusted-sender-tag": {
+        "binds": "CP_trusted_sender_tag",
+        "profiles": [
+          "message",
+          "interaction-page"
+        ],
+        "description": "Trust tag of the Identifier used in this message (IDENTIFIER principle)."
+      },
+      "x-endpoint": {
+        "profiles": [
+          "message",
+          "interaction-page",
+          "page"
+        ],
+        "format": "absolute-https-url",
+        "description": "Full-schema action endpoint."
+      },
+      "x-legacy-endpoint": {
+        "profiles": [
+          "message",
+          "interaction-page"
+        ],
+        "format": "absolute-https-url",
+        "description": "Paubox-compatible alias; not advertised on general pages."
+      },
+      "x-schema-ref": {
+        "profiles": [
+          "message",
+          "interaction-page",
+          "page"
+        ],
+        "format": "absolute-https-url",
+        "description": "API schema an agent should read."
+      },
+      "x-agent-card": {
+        "profiles": [
+          "page"
+        ],
+        "format": "absolute-https-url",
+        "description": "Agent card for the platform's own agents."
+      }
+    }
+  },
+  "scopes": {
+    "$comment": "Not placeholders. Layers a rule or setting can attach to, outermost first. A control attaches where it governs; its evidence attaches where it was observed. A Sender Identifier is not a layer: rules use it, with campaign and template, to select what a control applies to. parent = the layer that contains it. Outbound messages are scoped through the sending mailbox/account.",
+    "domain": {
+      "keyedBy": "domain name",
+      "parent": null,
+      "description": "DNS zone: records and published policies."
+    },
+    "mxHost": {
+      "keyedBy": "MX host name",
+      "parent": "domain",
+      "description": "The name mail is routed to. Inbound: my MX. Outbound: the recipient's MX (counterparty)."
+    },
+    "endpoint": {
+      "keyedBy": "host:port connection",
+      "parent": "mxHost",
+      "description": "A live SMTP endpoint: STARTTLS, TLS version, cipher, certificate."
+    },
+    "provider": {
+      "keyedBy": "tenant or account (e.g. Workspace org, SES account/region)",
+      "parent": "domain",
+      "description": "The mail service run for the domain, as the party configures it."
+    },
+    "mailbox": {
+      "keyedBy": "user, group or sending account",
+      "parent": "provider",
+      "description": "A mailbox or sending account inside a provider."
+    },
+    "message": {
+      "keyedBy": "M_message_uuid",
+      "parent": "mailbox",
+      "description": "One message during or after handling."
+    }
+  },
+  "controlTerms": {
+    "$comment": "Not placeholders. Vocabulary for controls. The catalog never says who can change a control or whether they will: each party's POSITION is recorded as evidence (positionFields). Example: yo-ai.ai on inbound-tls-minimum = capability observe, flexibility fixed, controller provider, because the MX is Google's. A control marked negotiable is a candidate clause in a digital-exchange-agreement. Absent 'backstop' = not yet reviewed; null = deliberately none.",
+    "directions": {
+      "inbound": "governs mail to me",
+      "outbound": "governs mail from me",
+      "both": "governs either direction"
+    },
+    "timings": {
+      "publication": "takes effect when published",
+      "connection": "decided during the SMTP connection",
+      "delivery": "decided when the message is routed",
+      "post-receipt": "applies after the message arrived or left",
+      "periodic": "measured on a schedule"
+    },
+    "enforcers": {
+      "ownServer": "my own server binds it",
+      "provider": "my mail provider binds it",
+      "counterpartyServer": "the other party's server honors it, cooperatively",
+      "ownRule": "my rules or Lambdas act after the fact",
+      "none": "observation or reporting only"
+    },
+    "evidenceKinds": {
+      "dns-record": "a published DNS record",
+      "policy-file": "a published policy document",
+      "tls-audit": "a TlsAuditCompleted report",
+      "tls-rpt": "an SMTP TLS report from a sender",
+      "received-header": "a Received header added by my own server",
+      "provider-config-export": "an export or screenshot of provider settings",
+      "delivery-log": "a send or delivery log",
+      "agreement-clause": "a clause in a digital-exchange-agreement"
+    },
+    "capabilities": {
+      "enforce": "the party can make it bind",
+      "observe": "the party can only measure it",
+      "declare": "the party can only attest to it",
+      "none": "the party has no way to do it"
+    },
+    "flexibility": {
+      "fixed": "the party cannot change it",
+      "negotiable": "the party can agree to change it"
+    },
+    "controllers": {
+      "self": "the party itself",
+      "provider": "its provider",
+      "counterparty": "the other party"
+    },
+    "positionFields": [
+      "control",
+      "party",
+      "capability",
+      "flexibility",
+      "controller",
+      "value",
+      "asOf",
+      "source"
+    ]
+  },
+  "controls": {
+    "$comment": "Not placeholders. Optional field 'frameworks' (list of 'framework:reference') records which audit frameworks a control helps satisfy; none are mapped yet. 'events' names dictionary events that carry the control's evidence.",
+    "mx-routing": {
+      "scope": "domain",
+      "direction": "inbound",
+      "timing": "publication",
+      "enforcer": "counterpartyServer",
+      "evidence": [
+        "dns-record"
+      ],
+      "negotiable": false,
+      "backstop": null,
+      "description": "MX records that route mail for the domain."
+    },
+    "mta-sts-policy": {
+      "scope": "domain",
+      "direction": "inbound",
+      "timing": "publication",
+      "enforcer": "counterpartyServer",
+      "evidence": [
+        "dns-record",
+        "policy-file",
+        "tls-rpt"
+      ],
+      "negotiable": true,
+      "backstop": "tls-required-listed-senders",
+      "description": "MTA-STS record and policy file. Publishing is unilateral; a sender's support for validating it is the negotiable part. Enforce mode gives a TLS 1.2+ floor with supporting senders."
+    },
+    "tls-rpt-record": {
+      "scope": "domain",
+      "direction": "inbound",
+      "timing": "publication",
+      "enforcer": "none",
+      "evidence": [
+        "dns-record",
+        "tls-rpt"
+      ],
+      "negotiable": true,
+      "backstop": null,
+      "description": "Where senders should send TLS reports about mail to the domain. Only supporting senders report; silence is not success."
+    },
+    "sender-authentication": {
+      "scope": "domain",
+      "direction": "outbound",
+      "timing": "publication",
+      "enforcer": "counterpartyServer",
+      "evidence": [
+        "dns-record"
+      ],
+      "negotiable": true,
+      "backstop": null,
+      "description": "SPF, DKIM and DMARC records and signing that let recipients authenticate my mail."
+    },
+    "dane-tlsa": {
+      "scope": "mxHost",
+      "direction": "inbound",
+      "timing": "publication",
+      "enforcer": "counterpartyServer",
+      "evidence": [
+        "dns-record"
+      ],
+      "negotiable": true,
+      "backstop": "tls-required-listed-senders",
+      "description": "TLSA records for the MX host. Need a DNSSEC-signed zone and control of the MX host name."
+    },
+    "inbound-tls-minimum": {
+      "scope": "endpoint",
+      "direction": "inbound",
+      "timing": "connection",
+      "enforcer": "ownServer",
+      "evidence": [
+        "tls-audit",
+        "tls-rpt",
+        "received-header"
+      ],
+      "negotiable": true,
+      "backstop": null,
+      "events": [
+        "TlsAuditCompleted"
+      ],
+      "description": "Lowest TLS version the receiving server will negotiate."
+    },
+    "server-certificate-valid": {
+      "scope": "endpoint",
+      "direction": "inbound",
+      "timing": "connection",
+      "enforcer": "counterpartyServer",
+      "evidence": [
+        "tls-audit",
+        "tls-rpt"
+      ],
+      "negotiable": false,
+      "backstop": null,
+      "events": [
+        "TlsAuditCompleted"
+      ],
+      "description": "The receiving server presents a CA-signed certificate matching its host name; senders validate it."
+    },
+    "tls-audit-schedule": {
+      "scope": "endpoint",
+      "direction": "both",
+      "timing": "periodic",
+      "enforcer": "none",
+      "evidence": [
+        "tls-audit"
+      ],
+      "negotiable": true,
+      "backstop": null,
+      "events": [
+        "TlsAuditCompleted"
+      ],
+      "description": "Scheduled measurement of what a mail server will accept, saved as hashed evidence. Parties can agree to share results."
+    },
+    "tls-required-listed-senders": {
+      "scope": "provider",
+      "direction": "inbound",
+      "timing": "connection",
+      "enforcer": "provider",
+      "evidence": [
+        "provider-config-export",
+        "received-header"
+      ],
+      "negotiable": true,
+      "backstop": null,
+      "description": "Provider rule requiring TLS from named sender addresses or domains; non-TLS mail from them is rejected. Enforces TLS, not necessarily a version: check the provider."
+    },
+    "outbound-tls-required": {
+      "scope": "provider",
+      "direction": "outbound",
+      "timing": "connection",
+      "enforcer": "provider",
+      "evidence": [
+        "provider-config-export",
+        "delivery-log",
+        "tls-audit"
+      ],
+      "negotiable": true,
+      "backstop": null,
+      "events": [
+        "TlsAuditCompleted"
+      ],
+      "description": "Provider rule requiring TLS, and optionally certificate and hostname validation, when sending to listed recipients. Failure bounces."
+    },
+    "routing-rules": {
+      "scope": "provider",
+      "direction": "both",
+      "timing": "delivery",
+      "enforcer": "provider",
+      "evidence": [
+        "provider-config-export"
+      ],
+      "negotiable": false,
+      "backstop": null,
+      "description": "Provider routing, allow/deny and gateway rules."
+    },
+    "mailbox-filtering": {
+      "scope": "mailbox",
+      "direction": "inbound",
+      "timing": "post-receipt",
+      "enforcer": "provider",
+      "evidence": [
+        "provider-config-export"
+      ],
+      "negotiable": false,
+      "backstop": null,
+      "description": "Filters, delegation and labels applied inside a mailbox."
+    },
+    "mail-retention": {
+      "scope": "mailbox",
+      "direction": "both",
+      "timing": "post-receipt",
+      "enforcer": "provider",
+      "evidence": [
+        "provider-config-export",
+        "agreement-clause"
+      ],
+      "negotiable": true,
+      "backstop": null,
+      "description": "How long mail is kept. Retention periods are a typical agreement point."
+    },
+    "message-tls-observation": {
+      "scope": "message",
+      "direction": "both",
+      "timing": "post-receipt",
+      "enforcer": "none",
+      "evidence": [
+        "received-header",
+        "delivery-log"
+      ],
+      "negotiable": true,
+      "backstop": null,
+      "events": [
+        "EmailReceived",
+        "EmailSent"
+      ],
+      "description": "Records the TLS version on the hop into the receiving MX. Observation only: it cannot enforce, and it covers one hop."
+    },
+    "violation-flagging": {
+      "scope": "message",
+      "direction": "both",
+      "timing": "post-receipt",
+      "enforcer": "ownRule",
+      "evidence": [
+        "delivery-log"
+      ],
+      "negotiable": false,
+      "backstop": null,
+      "description": "Rules or Lambdas that flag a message that breached a preference when the control could not enforce it at connection time."
+    },
+    "event-logging": {
+      "scope": "message",
+      "direction": "both",
+      "timing": "post-receipt",
+      "enforcer": "ownRule",
+      "evidence": [
+        "delivery-log",
+        "agreement-clause"
+      ],
+      "negotiable": true,
+      "backstop": null,
+      "description": "What each party logs about an exchange and what it agrees to share."
+    }
+  },
+  "idKinds": {
+    "$comment": "Not placeholders. Keys of OBJECTS (entities, events, ...), published here with the code module that mints each one. Different from the 'identifier' block, which describes a Party's channel handles (email, phone). A primary ID locates one object. A composite resolves to a tuple of primary IDs and is never a key. IDs are random and never derived from PII, so no kind may name a derivation as its source.",
+    "classes": {
+      "primary": "locates one object; records are stored under it",
+      "composite": "resolves to a tuple of primary IDs for an instance (e.g. a message) and the class of an object (e.g. subscriber, subscription); never a primary key"
+    },
+    "visibility": {
+      "public": "safe in URLs, templates, headers and third-party systems; knowing it reveals and grants nothing",
+      "private": "internal only; never leaves our systems",
+      "secret": "a credential sent to one recipient; stored hashed; never logged"
+    },
+    "sources": {
+      "csprng": "128 or more bits from the operating system CSPRNG",
+      "uuidv7": "RFC 9562 UUIDv7: 48-bit Unix millisecond timestamp, then random bits"
+    },
+    "entity-id": {
+      "class": "primary",
+      "visibility": "private",
+      "locates": "Entity: a Person or an Organization; the durable thing that registers, subscribes and holds roles",
+      "format": "ent_ followed by 128 random bits as Crockford base32 (26 characters)",
+      "mint": {
+        "module": "entity-registry",
+        "source": "csprng",
+        "idempotent": "resolve-or-create looks up the blind index first, then writes with a conditional put"
+      },
+      "lookup": "keyed HMAC of the normalized email or phone -> Identifier record -> entity-id",
+      "lifecycle": "immutable; a duplicate is merged with superseded_by, never deleted; erasure removes the PII and leaves a tombstone",
+      "exposure": "never in URLs, templates or third-party systems"
+    },
+    "event-id": {
+      "class": "primary",
+      "visibility": "public",
+      "locates": "One occurrence of a dictionary event type",
+      "format": "UUIDv7 (RFC 9562)",
+      "mint": {
+        "module": "event-log",
+        "source": "uuidv7",
+        "idempotent": "minted before any side effect and reused on retry; conditional write"
+      },
+      "supersedes": "audit_log_id",
+      "lifecycle": "immutable and append-only; a correction is a new event with a corrects reference",
+      "relations": [
+        {
+          "role": "actor",
+          "kind": "entity-id"
+        },
+        {
+          "role": "acted-for",
+          "kind": "entity-id"
+        },
+        {
+          "role": "from-identifier",
+          "kind": "identifier-id",
+          "optional": true
+        },
+        {
+          "role": "to-identifier",
+          "kind": "identifier-id",
+          "optional": true
+        },
+        {
+          "role": "message",
+          "kind": "message-id",
+          "optional": true
+        },
+        {
+          "role": "workflow",
+          "kind": "correlation-id",
+          "optional": true
+        },
+        {
+          "role": "program",
+          "kind": "trusted-sender-id",
+          "optional": true
+        },
+        {
+          "role": "identifier",
+          "kind": "identifier-id",
+          "optional": true
+        },
+        {
+          "role": "subject",
+          "kind": "entity-id",
+          "optional": true
+        }
+      ],
+      "integrity": "The embedded timestamp must equal recordedAt (the clock is read once). A mismatch flags a bug or tampering; it does not prove forgery, because IDs are server-minted and an ID absent from the log is simply invalid.",
+      "projection": "The public projection of an event carries only public IDs and the evidence fields the event lists in publicEvidence (default: none). Everything else stays in the internal record, which is never shared."
+    },
+    "identifier-id": {
+      "class": "primary",
+      "visibility": "private",
+      "locates": "Identifier: one channel handle (an email address, phone number or postal address). Per the IDENTIFIER principle the trust tag, subscriptions and standing attach to it, never to a Party.",
+      "format": "idn_ followed by 128 random bits as Crockford base32 (26 characters)",
+      "covers": [
+        "email",
+        "phone",
+        "usps_address"
+      ],
+      "normalization": {
+        "email": "trim; Unicode NFC; lowercase the whole address; domain to IDNA ASCII; keep +tags (they are distinct handles); reject anything that is not an RFC 5322 addr-spec",
+        "phone": "parse to E.164 using the recorded country; reject invalid numbers",
+        "usps_address": "USPS-standardized (CASS-certified tool), uppercase, ZIP+4 when known, unit kept"
+      },
+      "mint": {
+        "module": "identifier-registry",
+        "source": "csprng",
+        "idempotent": "one record per (kind, normalized value): resolve-or-create looks up the blind index, then writes the record and a lookup item keyed by the index with a conditional put; the loser of a race re-reads"
+      },
+      "lookup": "blind index = HMAC-SHA256(key version kid, kind + 0x00 + normalized value); the key lives in KMS or Secrets Manager; store kid with the index so a key rotation can re-index",
+      "bindings": "An Entity binds to an Identifier by (entity-id, identifier-id, use). The binding carries use, display_name, valid_from, valid_to, control_proof and supersedes/superseded_by, and has no ID of its own. An Identifier may exist with no binding (a sender we have never met) or have several (a shared mailbox), so a lookup by value alone must never silently pick one Entity.",
+      "lifecycle": "the Identifier is immutable; when an address or number changes hands the old binding is closed (valid_to) and a new one opened; history is never rewritten",
+      "exposure": "never in URLs, templates or third-party systems. What leaves our systems is the trust tag (a label, not an ID) and, in mail headers, the address itself."
+    },
+    "message-id": {
+      "class": "primary",
+      "visibility": "public",
+      "placeholder": "M_message_uuid",
+      "locates": "One message or form submission handled by the platform: an email, an A2A message, or a submission. Per recipient standing it is the 'instance' half of an unsubscribe token.",
+      "format": "UUIDv7 (RFC 9562), rendered bare",
+      "mint": {
+        "module": "message-registry",
+        "source": "uuidv7",
+        "idempotent": "minted server-side when a message is composed (outbound) or first seen (inbound, form submission), never taken from a client or sender; a retry reuses the ID; the same external alias always resolves to the same message-id"
+      },
+      "relations": [
+        {
+          "role": "from-identifier",
+          "kind": "identifier-id",
+          "optional": true
+        },
+        {
+          "role": "to-identifier",
+          "kind": "identifier-id",
+          "optional": true
+        },
+        {
+          "role": "workflow",
+          "kind": "correlation-id",
+          "optional": true
+        },
+        {
+          "role": "in-reply-to",
+          "kind": "message-id",
+          "optional": true
+        },
+        {
+          "role": "program",
+          "kind": "trusted-sender-id",
+          "optional": true
+        }
+      ],
+      "stores": "campaign-id and template-id (vocabulary IDs), so a per-send campaign is recorded on the message; the trusted-sender-id accountable at send time, because bindings change over time",
+      "lifecycle": "immutable. The platform does not write or depend on the RFC Message-ID header: the sending system writes it and may rewrite it, and whatever is observed is kept as an alias (see idAliases) for audit and troubleshooting."
+    },
+    "correlation-id": {
+      "class": "primary",
+      "visibility": "public",
+      "placeholder": "M_correlation_id",
+      "locates": "One workflow: the set of related messages and events across parties, such as a request and its responses",
+      "format": "UUIDv7 (RFC 9562)",
+      "mint": {
+        "module": "workflow-registry",
+        "source": "uuidv7",
+        "idempotent": "created by the first message or request of a workflow; later messages inherit it (In-Reply-To or References resolved through rfc-message-id aliases, or an A2A context or task alias); a retry reuses it"
+      },
+      "lifecycle": "immutable. Never derived from an Entity, Identifier or message. If two workflows turn out to be one, record superseded_by; never rewrite history.",
+      "exposure": "shared with the other parties in the workflow, so it must identify the workflow only, never a person"
+    },
+    "resource-id": {
+      "class": "primary",
+      "visibility": "public",
+      "placeholder": "R_resource_uuid",
+      "locates": "One asset in the inventory (Data, Tool, Service or Product). It reveals nothing about the asset; access to the asset needs a separate token.",
+      "format": "UUIDv7 (RFC 9562)",
+      "mint": {
+        "module": "resource-registry",
+        "source": "uuidv7",
+        "idempotent": "assigned once when the asset enters the inventory"
+      },
+      "lifecycle": "stable across renames, moves and new versions; the URL, label and version are attributes, not part of the ID"
+    },
+    "trusted-sender-id": {
+      "class": "primary",
+      "visibility": "public",
+      "locates": "Registration: an Entity's enrolment in the TrustedSender Program, and so every Sender Identifier and all activity the registrant is accountable for. One value serves as the program ID and as the key for Universal Unsubscribe; there is no separate registration id.",
+      "format": "128 random bits as Crockford base32 (26 characters), no prefix",
+      "mint": {
+        "module": "registration-registry",
+        "source": "csprng",
+        "idempotent": "one per Entity: a conditional write keyed on the registrant's entity-id, so a retry returns the existing value"
+      },
+      "relations": [
+        {
+          "role": "registrant",
+          "kind": "entity-id"
+        }
+      ],
+      "lifecycle": "immutable and never reused; revoking the Registration changes its status, not its ID",
+      "exposure": "a name, not a credential: it says whose program is meant and grants nothing. Reading a registration's activity needs authentication. A Person can be the registrant, so it carries no embedded time and is used for nothing else (never a login or session value). Links embed it through M_unsubscribe_url, so it needs no placeholder of its own."
+    }
+  },
+  "idAliases": {
+    "$comment": "Not placeholders. Values issued by other systems that we map to our own IDs. An alias is looked up by exact match, is many-to-one, and is never used as a key. External values are untrusted input.",
+    "rfc-message-id": {
+      "for": "message-id",
+      "cardinality": "many-to-one",
+      "origin": "RFC 5322 Message-ID header as written by the sending system: ours as observed, or the sender's on mail we receive. In-Reply-To and References values resolve through this alias to find the parent message and its workflow.",
+      "unmatched": "A value we cannot match (for example an In-Reply-To with no known parent) is kept as an orphan with no message-id, matched later if the sending side's value is learned, and otherwise reported as a correlation gap.",
+      "provenance": true
+    },
+    "provider-message-id": {
+      "for": "message-id",
+      "cardinality": "many-to-one",
+      "origin": "the id the sending provider returns for a submission"
+    },
+    "a2a-context-id": {
+      "for": "correlation-id",
+      "cardinality": "many-to-one",
+      "origin": "A2A contextId grouping related messages and tasks"
+    },
+    "a2a-task-id": {
+      "for": "correlation-id",
+      "cardinality": "many-to-one",
+      "origin": "A2A taskId; several tasks may belong to one workflow"
+    }
+  },
+  "aliasProvenance": {
+    "$comment": "Not placeholders. Every rfc-message-id alias records where its value came from and how it was bound to a message-id, so a late or conflicting arrival is explainable. Bindings are append-only: a better binding supersedes an earlier one and the earlier one is kept.",
+    "fields": [
+      "alias",
+      "value",
+      "message-id",
+      "source",
+      "method",
+      "state",
+      "first_seen_at",
+      "bound_at",
+      "supersedes"
+    ],
+    "sources": {
+      "journal": "the journaled copy of a message we sent",
+      "reply": "a recipient's reply, via In-Reply-To or References",
+      "provider-event": "a delivery event from the sending provider"
+    },
+    "methods": {
+      "body-tag": {
+        "authoritative": true,
+        "meaning": "x-message-uuid read from the journaled body"
+      },
+      "custom-header": {
+        "authoritative": true,
+        "meaning": "a header we add that carries our message-id"
+      },
+      "provider-id-join": {
+        "authoritative": true,
+        "meaning": "the provider's message id from a delivery event equals the provider-message-id recorded at submission"
+      },
+      "heuristic": {
+        "authoritative": false,
+        "meaning": "matched by recipient Identifier and send window; a guess"
+      }
+    },
+    "precedence": [
+      "body-tag",
+      "custom-header",
+      "provider-id-join",
+      "heuristic"
+    ],
+    "states": {
+      "orphan": "seen, but not yet bound to any message-id",
+      "provisional": "bound by a heuristic only",
+      "bound": "bound by an authoritative method",
+      "conflict": "two authoritative methods bound the value to different messages"
+    },
+    "rules": [
+      "The arrival of any authoritative alias re-checks orphans and provisional bindings with the same value.",
+      "A provisional binding that disagrees with an authoritative one is superseded and flagged, never deleted.",
+      "Two disagreeing authoritative bindings set the state to conflict.",
+      "A report of correlation gaps carries an as-of time and counts an orphan only after a grace period, because a reply can arrive before the journal copy. The period is configuration."
+    ]
+  },
+  "registration": {
+    "$comment": "Not placeholders. A Registration is an Entity's enrolment in the TrustedSender Program, keyed by trusted-sender-id. One Entity holds at most one Registration; a Person who acts for several Entities does so through Representation, not through several Registrations. A Person registering for themselves is their own representative.",
+    "idKind": "trusted-sender-id",
+    "heldBy": "entity-id",
+    "statuses": {
+      "pending": {
+        "meaning": "submitted; the admission policy requires proofs not yet present",
+        "next": [
+          "accepted",
+          "revoked"
+        ]
+      },
+      "accepted": {
+        "meaning": "the program has taken the submission under its admission policy",
+        "next": [
+          "suspended",
+          "revoked"
+        ]
+      },
+      "suspended": {
+        "meaning": "temporarily not eligible",
+        "next": [
+          "accepted",
+          "revoked"
+        ]
+      },
+      "revoked": {
+        "meaning": "ended; terminal",
+        "next": []
+      }
+    },
+    "eligibility": "A Sender Identifier may hold the TrustedSender classification only while the Registration is accepted and the proofs required by its admission policy are present on the binding. The open policy requires none, so classification there follows monitored behavior. Suspending or revoking the Registration withdraws the classification from every linked Identifier at once.",
+    "senders": "Each Sender Identifier the registrant vouches for is an identifier-id bound to the registrant's Entity with use sent-from and OBO set.",
+    "unsubscribeScope": "program = (identifier-id, trusted-sender-id): stops all mail from Sender Identifiers bound to the Registration, whatever the campaign.",
+    "admission": {
+      "$comment": "Admission is configuration: each deployment of the TrustedSender Program picks its own policy. A Registration records the policy it was admitted under. Under a policy that requires nothing, a Registration is created pending and accepted in the same step, so both transitions are logged. Admission is not trust: classification is a separate decision.",
+      "default": "open",
+      "recordedAs": "admitted_under",
+      "proofs": {
+        "identity-proof": "evidence of who the registrant is",
+        "control-proof": "evidence that the registrant controls a declared Sender Identifier (the binding's control_proof)"
+      },
+      "policies": {
+        "open": {
+          "requires": [],
+          "meaning": "accept every submission; monitored behavior decides what follows"
+        },
+        "proof-required": {
+          "requires": [
+            "identity-proof",
+            "control-proof"
+          ],
+          "meaning": "accept only when the listed proofs are present"
+        }
+      }
+    },
+    "fields": [
+      "trusted-sender-id",
+      "registrant",
+      "status",
+      "admitted_under",
+      "submitted_at",
+      "status_changed_at"
+    ]
+  },
+  "representation": {
+    "$comment": "Not placeholders. DRAFT vocabulary. A Person or agent acts for an Entity through a Representation that carries roles; roles gate decisions. 'roles' is the DEFAULT policy: a deployment may supply its own role-to-decisions policy, which may use only the decisions listed here. The processor enforces it for events whose eventAuthorization rule is 'role'. Each event records the actor and the Entity acted for.",
+    "fields": [
+      "person",
+      "entity",
+      "role",
+      "valid_from",
+      "valid_to"
+    ],
+    "decisions": {
+      "declare-sender": "add a Sender Identifier with its control proof",
+      "remove-sender": "withdraw a Sender Identifier",
+      "set-preferences": "change the Registration's program preferences",
+      "view-activity": "read the events accountable to the Registration",
+      "manage-representatives": "add or remove representatives and their roles",
+      "close-registration": "revoke the Registration"
+    },
+    "roles": {
+      "owner": [
+        "declare-sender",
+        "remove-sender",
+        "set-preferences",
+        "view-activity",
+        "manage-representatives",
+        "close-registration"
+      ],
+      "manager": [
+        "declare-sender",
+        "remove-sender",
+        "set-preferences",
+        "view-activity"
+      ],
+      "viewer": [
+        "view-activity"
+      ]
+    },
+    "selfRole": "owner",
+    "readDecisions": [
+      "view-activity"
+    ]
+  },
+  "eventAuthorization": {
+    "$comment": "Not placeholders. Who may log each event. By convention a system event carries the same Entity id as actor and acted_for until system actors are defined. A person who presents an unsubscribe token acts through the system, which validates the token and logs the event.",
+    "by": {
+      "system": "only the platform itself may log it (actor_type system)",
+      "role": "a human or agent acting for an Entity under a role whose policy grants the decision; a Person acting for themselves holds the selfRole"
+    },
+    "events": {
+      "FormSubmitted": {
+        "by": "system"
+      },
+      "UnsubscribeTokenPosted": {
+        "by": "system"
+      },
+      "UnsubscribeLinkOpened": {
+        "by": "system"
+      },
+      "EmailReceived": {
+        "by": "system"
+      },
+      "EmailSent": {
+        "by": "system"
+      },
+      "BounceReceived": {
+        "by": "system"
+      },
+      "ComplaintReceived": {
+        "by": "system"
+      },
+      "VerificationSent": {
+        "by": "system"
+      },
+      "VerificationConfirmed": {
+        "by": "system"
+      },
+      "ContactNotified": {
+        "by": "system"
+      },
+      "ContactReacted": {
+        "by": "system"
+      },
+      "WorkflowTimedOut": {
+        "by": "system"
+      },
+      "TlsAuditCompleted": {
+        "by": "system"
+      },
+      "RegistrationStatusChanged": {
+        "by": "system"
+      },
+      "SenderDeclared": {
+        "by": "role",
+        "decision": "declare-sender"
+      },
+      "SenderRemoved": {
+        "by": "role",
+        "decision": "remove-sender"
+      },
+      "PreferencesChanged": {
+        "by": "role",
+        "decision": "set-preferences"
+      },
+      "RepresentativeChanged": {
+        "by": "role",
+        "decision": "manage-representatives"
+      },
+      "RegistrationClosed": {
+        "by": "role",
+        "decision": "close-registration"
+      }
+    }
+  }
+}
