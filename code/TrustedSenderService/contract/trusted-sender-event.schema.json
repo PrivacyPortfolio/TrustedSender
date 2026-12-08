@@ -1,0 +1,1109 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "TrustedSender event (public projection)",
+  "x-dictionary-version": "2.0.0-draft",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/FormSubmitted"
+    },
+    {
+      "$ref": "#/$defs/UnsubscribeTokenPosted"
+    },
+    {
+      "$ref": "#/$defs/UnsubscribeLinkOpened"
+    },
+    {
+      "$ref": "#/$defs/EmailReceived"
+    },
+    {
+      "$ref": "#/$defs/EmailSent"
+    },
+    {
+      "$ref": "#/$defs/BounceReceived"
+    },
+    {
+      "$ref": "#/$defs/ComplaintReceived"
+    },
+    {
+      "$ref": "#/$defs/VerificationSent"
+    },
+    {
+      "$ref": "#/$defs/VerificationConfirmed"
+    },
+    {
+      "$ref": "#/$defs/ContactNotified"
+    },
+    {
+      "$ref": "#/$defs/ContactReacted"
+    },
+    {
+      "$ref": "#/$defs/WorkflowTimedOut"
+    },
+    {
+      "$ref": "#/$defs/TlsAuditCompleted"
+    },
+    {
+      "$ref": "#/$defs/RegistrationStatusChanged"
+    },
+    {
+      "$ref": "#/$defs/SenderDeclared"
+    },
+    {
+      "$ref": "#/$defs/SenderRemoved"
+    },
+    {
+      "$ref": "#/$defs/PreferencesChanged"
+    },
+    {
+      "$ref": "#/$defs/RepresentativeChanged"
+    },
+    {
+      "$ref": "#/$defs/RegistrationClosed"
+    }
+  ],
+  "$defs": {
+    "FormSubmitted": {
+      "type": "object",
+      "properties": {
+        "event_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+        },
+        "recorded_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "occurred_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "actor_type": {
+          "enum": [
+            "human",
+            "agent",
+            "system"
+          ]
+        },
+        "dictionary_version": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+        },
+        "workflow": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+        },
+        "program": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$"
+        },
+        "type": {
+          "const": "FormSubmitted"
+        },
+        "log_type": {
+          "const": "form.submitted"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "event_id",
+        "type",
+        "log_type",
+        "recorded_at",
+        "actor_type",
+        "dictionary_version"
+      ]
+    },
+    "UnsubscribeTokenPosted": {
+      "type": "object",
+      "properties": {
+        "event_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+        },
+        "recorded_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "occurred_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "actor_type": {
+          "enum": [
+            "human",
+            "agent",
+            "system"
+          ]
+        },
+        "dictionary_version": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+        },
+        "workflow": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+        },
+        "program": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$"
+        },
+        "type": {
+          "const": "UnsubscribeTokenPosted"
+        },
+        "log_type": {
+          "const": "unsubscribe.token_posted"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "event_id",
+        "type",
+        "log_type",
+        "recorded_at",
+        "actor_type",
+        "dictionary_version"
+      ]
+    },
+    "UnsubscribeLinkOpened": {
+      "type": "object",
+      "properties": {
+        "event_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+        },
+        "recorded_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "occurred_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "actor_type": {
+          "enum": [
+            "human",
+            "agent",
+            "system"
+          ]
+        },
+        "dictionary_version": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+        },
+        "workflow": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+        },
+        "program": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$"
+        },
+        "type": {
+          "const": "UnsubscribeLinkOpened"
+        },
+        "log_type": {
+          "const": "unsubscribe.link_opened"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "event_id",
+        "type",
+        "log_type",
+        "recorded_at",
+        "actor_type",
+        "dictionary_version"
+      ]
+    },
+    "EmailReceived": {
+      "type": "object",
+      "properties": {
+        "event_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+        },
+        "recorded_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "occurred_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "actor_type": {
+          "enum": [
+            "human",
+            "agent",
+            "system"
+          ]
+        },
+        "dictionary_version": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+        },
+        "workflow": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+        },
+        "program": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$"
+        },
+        "type": {
+          "const": "EmailReceived"
+        },
+        "log_type": {
+          "const": "email.received"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "event_id",
+        "type",
+        "log_type",
+        "recorded_at",
+        "actor_type",
+        "dictionary_version"
+      ]
+    },
+    "EmailSent": {
+      "type": "object",
+      "properties": {
+        "event_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+        },
+        "recorded_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "occurred_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "actor_type": {
+          "enum": [
+            "human",
+            "agent",
+            "system"
+          ]
+        },
+        "dictionary_version": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+        },
+        "workflow": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+        },
+        "program": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$"
+        },
+        "type": {
+          "const": "EmailSent"
+        },
+        "log_type": {
+          "const": "email.sent"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "event_id",
+        "type",
+        "log_type",
+        "recorded_at",
+        "actor_type",
+        "dictionary_version"
+      ]
+    },
+    "BounceReceived": {
+      "type": "object",
+      "properties": {
+        "event_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+        },
+        "recorded_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "occurred_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "actor_type": {
+          "enum": [
+            "human",
+            "agent",
+            "system"
+          ]
+        },
+        "dictionary_version": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+        },
+        "workflow": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+        },
+        "program": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$"
+        },
+        "type": {
+          "const": "BounceReceived"
+        },
+        "log_type": {
+          "const": "email.bounce"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "event_id",
+        "type",
+        "log_type",
+        "recorded_at",
+        "actor_type",
+        "dictionary_version"
+      ]
+    },
+    "ComplaintReceived": {
+      "type": "object",
+      "properties": {
+        "event_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+        },
+        "recorded_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "occurred_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "actor_type": {
+          "enum": [
+            "human",
+            "agent",
+            "system"
+          ]
+        },
+        "dictionary_version": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+        },
+        "workflow": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+        },
+        "program": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$"
+        },
+        "type": {
+          "const": "ComplaintReceived"
+        },
+        "log_type": {
+          "const": "email.complaint"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "event_id",
+        "type",
+        "log_type",
+        "recorded_at",
+        "actor_type",
+        "dictionary_version"
+      ]
+    },
+    "VerificationSent": {
+      "type": "object",
+      "properties": {
+        "event_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+        },
+        "recorded_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "occurred_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "actor_type": {
+          "enum": [
+            "human",
+            "agent",
+            "system"
+          ]
+        },
+        "dictionary_version": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+        },
+        "workflow": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+        },
+        "program": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$"
+        },
+        "type": {
+          "const": "VerificationSent"
+        },
+        "log_type": {
+          "const": "verification.sent"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "event_id",
+        "type",
+        "log_type",
+        "recorded_at",
+        "actor_type",
+        "dictionary_version"
+      ]
+    },
+    "VerificationConfirmed": {
+      "type": "object",
+      "properties": {
+        "event_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+        },
+        "recorded_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "occurred_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "actor_type": {
+          "enum": [
+            "human",
+            "agent",
+            "system"
+          ]
+        },
+        "dictionary_version": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+        },
+        "workflow": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+        },
+        "program": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$"
+        },
+        "type": {
+          "const": "VerificationConfirmed"
+        },
+        "log_type": {
+          "const": "verification.confirmed"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "event_id",
+        "type",
+        "log_type",
+        "recorded_at",
+        "actor_type",
+        "dictionary_version"
+      ]
+    },
+    "ContactNotified": {
+      "type": "object",
+      "properties": {
+        "event_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+        },
+        "recorded_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "occurred_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "actor_type": {
+          "enum": [
+            "human",
+            "agent",
+            "system"
+          ]
+        },
+        "dictionary_version": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+        },
+        "workflow": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+        },
+        "program": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$"
+        },
+        "type": {
+          "const": "ContactNotified"
+        },
+        "log_type": {
+          "const": "contact.notified"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "event_id",
+        "type",
+        "log_type",
+        "recorded_at",
+        "actor_type",
+        "dictionary_version"
+      ]
+    },
+    "ContactReacted": {
+      "type": "object",
+      "properties": {
+        "event_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+        },
+        "recorded_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "occurred_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "actor_type": {
+          "enum": [
+            "human",
+            "agent",
+            "system"
+          ]
+        },
+        "dictionary_version": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+        },
+        "workflow": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+        },
+        "program": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$"
+        },
+        "type": {
+          "const": "ContactReacted"
+        },
+        "log_type": {
+          "const": "contact.reacted"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "event_id",
+        "type",
+        "log_type",
+        "recorded_at",
+        "actor_type",
+        "dictionary_version"
+      ]
+    },
+    "WorkflowTimedOut": {
+      "type": "object",
+      "properties": {
+        "event_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+        },
+        "recorded_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "occurred_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "actor_type": {
+          "enum": [
+            "human",
+            "agent",
+            "system"
+          ]
+        },
+        "dictionary_version": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+        },
+        "workflow": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+        },
+        "program": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$"
+        },
+        "type": {
+          "const": "WorkflowTimedOut"
+        },
+        "log_type": {
+          "const": "workflow.timed_out"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "event_id",
+        "type",
+        "log_type",
+        "recorded_at",
+        "actor_type",
+        "dictionary_version"
+      ]
+    },
+    "TlsAuditCompleted": {
+      "type": "object",
+      "properties": {
+        "event_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+        },
+        "recorded_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "occurred_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "actor_type": {
+          "enum": [
+            "human",
+            "agent",
+            "system"
+          ]
+        },
+        "dictionary_version": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+        },
+        "workflow": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+        },
+        "program": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$"
+        },
+        "type": {
+          "const": "TlsAuditCompleted"
+        },
+        "log_type": {
+          "const": "tls.audit_completed"
+        },
+        "evidence": {
+          "type": "object",
+          "properties": {
+            "minimumTls": {},
+            "verdict": {}
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "event_id",
+        "type",
+        "log_type",
+        "recorded_at",
+        "actor_type",
+        "dictionary_version"
+      ]
+    },
+    "RegistrationStatusChanged": {
+      "type": "object",
+      "properties": {
+        "event_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+        },
+        "recorded_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "occurred_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "actor_type": {
+          "enum": [
+            "human",
+            "agent",
+            "system"
+          ]
+        },
+        "dictionary_version": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+        },
+        "workflow": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+        },
+        "program": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$"
+        },
+        "type": {
+          "const": "RegistrationStatusChanged"
+        },
+        "log_type": {
+          "const": "registration.status_changed"
+        },
+        "evidence": {
+          "type": "object",
+          "properties": {
+            "fromStatus": {},
+            "toStatus": {},
+            "policy": {}
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "event_id",
+        "type",
+        "log_type",
+        "recorded_at",
+        "actor_type",
+        "dictionary_version"
+      ]
+    },
+    "SenderDeclared": {
+      "type": "object",
+      "properties": {
+        "event_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+        },
+        "recorded_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "occurred_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "actor_type": {
+          "enum": [
+            "human",
+            "agent",
+            "system"
+          ]
+        },
+        "dictionary_version": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+        },
+        "workflow": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+        },
+        "program": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$"
+        },
+        "type": {
+          "const": "SenderDeclared"
+        },
+        "log_type": {
+          "const": "sender.declared"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "event_id",
+        "type",
+        "log_type",
+        "recorded_at",
+        "actor_type",
+        "dictionary_version"
+      ]
+    },
+    "SenderRemoved": {
+      "type": "object",
+      "properties": {
+        "event_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+        },
+        "recorded_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "occurred_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "actor_type": {
+          "enum": [
+            "human",
+            "agent",
+            "system"
+          ]
+        },
+        "dictionary_version": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+        },
+        "workflow": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+        },
+        "program": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$"
+        },
+        "type": {
+          "const": "SenderRemoved"
+        },
+        "log_type": {
+          "const": "sender.removed"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "event_id",
+        "type",
+        "log_type",
+        "recorded_at",
+        "actor_type",
+        "dictionary_version"
+      ]
+    },
+    "PreferencesChanged": {
+      "type": "object",
+      "properties": {
+        "event_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+        },
+        "recorded_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "occurred_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "actor_type": {
+          "enum": [
+            "human",
+            "agent",
+            "system"
+          ]
+        },
+        "dictionary_version": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+        },
+        "workflow": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+        },
+        "program": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$"
+        },
+        "type": {
+          "const": "PreferencesChanged"
+        },
+        "log_type": {
+          "const": "preferences.changed"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "event_id",
+        "type",
+        "log_type",
+        "recorded_at",
+        "actor_type",
+        "dictionary_version"
+      ]
+    },
+    "RepresentativeChanged": {
+      "type": "object",
+      "properties": {
+        "event_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+        },
+        "recorded_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "occurred_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "actor_type": {
+          "enum": [
+            "human",
+            "agent",
+            "system"
+          ]
+        },
+        "dictionary_version": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+        },
+        "workflow": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+        },
+        "program": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$"
+        },
+        "type": {
+          "const": "RepresentativeChanged"
+        },
+        "log_type": {
+          "const": "representative.changed"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "event_id",
+        "type",
+        "log_type",
+        "recorded_at",
+        "actor_type",
+        "dictionary_version"
+      ]
+    },
+    "RegistrationClosed": {
+      "type": "object",
+      "properties": {
+        "event_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+        },
+        "recorded_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "occurred_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "actor_type": {
+          "enum": [
+            "human",
+            "agent",
+            "system"
+          ]
+        },
+        "dictionary_version": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+        },
+        "workflow": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+        },
+        "program": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$"
+        },
+        "type": {
+          "const": "RegistrationClosed"
+        },
+        "log_type": {
+          "const": "registration.closed"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "event_id",
+        "type",
+        "log_type",
+        "recorded_at",
+        "actor_type",
+        "dictionary_version"
+      ]
+    }
+  }
+}
