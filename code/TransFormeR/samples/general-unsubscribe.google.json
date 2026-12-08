@@ -1,0 +1,105 @@
+{
+  "create": {
+    "info": {
+      "title": "General Unsubscribe Form",
+      "documentTitle": "General Unsubscribe Form"
+    }
+  },
+  "batchUpdate": {
+    "requests": [
+      {
+        "updateFormInfo": {
+          "info": {
+            "description": "Unsubscribe from emails, phone calls, or SMS text messages sent by Example Sender Org to the telephone number or email address you submit on your own behalf. This request applies only to the single email address or telephone number you provide."
+          },
+          "updateMask": "description"
+        }
+      },
+      {
+        "createItem": {
+          "item": {
+            "title": "Email address",
+            "questionItem": {
+              "question": {
+                "required": false,
+                "textQuestion": {
+                  "paragraph": false
+                }
+              }
+            }
+          },
+          "location": {
+            "index": 0
+          }
+        }
+      },
+      {
+        "createItem": {
+          "item": {
+            "title": "Telephone number",
+            "questionItem": {
+              "question": {
+                "required": false,
+                "textQuestion": {
+                  "paragraph": false
+                }
+              }
+            },
+            "description": "Include country code, for example +14085550123."
+          },
+          "location": {
+            "index": 1
+          }
+        }
+      },
+      {
+        "createItem": {
+          "item": {
+            "title": "Reason for unsubscribing (optional)",
+            "questionItem": {
+              "question": {
+                "required": false,
+                "choiceQuestion": {
+                  "type": "CHECKBOX",
+                  "options": [
+                    {
+                      "value": "I do not want my information shared with AI Agents"
+                    },
+                    {
+                      "value": "TrustedSender contact is no longer affiliated with organization"
+                    },
+                    {
+                      "value": "Our organization doesn't want to engage with you"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "location": {
+            "index": 2
+          }
+        }
+      },
+      {
+        "createItem": {
+          "item": {
+            "title": "Organization representative's signature (optional)",
+            "questionItem": {
+              "question": {
+                "required": false,
+                "textQuestion": {
+                  "paragraph": false
+                }
+              }
+            },
+            "description": "Type your full name if you are answering for an organization. Not required."
+          },
+          "location": {
+            "index": 3
+          }
+        }
+      }
+    ]
+  }
+}

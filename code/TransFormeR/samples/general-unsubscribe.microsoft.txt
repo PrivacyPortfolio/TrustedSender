@@ -1,0 +1,12 @@
+General Unsubscribe Form
+Unsubscribe from emails, phone calls, or SMS text messages sent by Example Sender Org to the telephone number or email address you submit on your own behalf. This request applies only to the single email address or telephone number you provide.
+
+1. Email address (optional)
+2. Telephone number (optional)
+   Include country code, for example +14085550123.
+3. Reason for unsubscribing (optional)
+   - I do not want my information shared with AI Agents
+   - TrustedSender contact is no longer affiliated with organization
+   - Our organization doesn't want to engage with you
+4. Organization representative's signature (optional)
+   Type your full name if you are answering for an organization. Not required.

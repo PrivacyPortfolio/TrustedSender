@@ -1,0 +1,18 @@
+{
+  "trace": [
+    {
+      "key": "CP_org_name",
+      "source": "ctx",
+      "where": "schema.description"
+    }
+  ],
+  "warnings": [
+    "constraint not expressible in a question list: at least one of ['submitterEmail', 'submitterPhone'] (or ['unsubscribeToken']) is required",
+    "section 'identify': combined input 'emailOrPhone' split into separate questions ['submitterEmail', 'submitterPhone']",
+    "excluded from question list (secret or prefilled): ['unsubscribeToken']"
+  ],
+  "meta": {
+    "message_type": "form:general-unsubscribe@1.0.0",
+    "dictionary": "2.0.0-draft"
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "questions": [
+    {
+      "id": "submitterEmail",
+      "type": "email",
+      "title": "Email address",
+      "description": "",
+      "required": false,
+      "section": "identify"
+    },
+    {
+      "id": "submitterPhone",
+      "type": "tel",
+      "title": "Telephone number",
+      "description": "Include country code, for example +14085550123.",
+      "required": false,
+      "section": "identify"
+    },
+    {
+      "id": "reasons",
+      "type": "checkboxes",
+      "title": "Reason for unsubscribing (optional)",
+      "description": "",
+      "required": false,
+      "section": "reason",
+      "choices": [
+        {
+          "value": "no-ai-agents",
+          "title": "I do not want my information shared with AI Agents"
+        },
+        {
+          "value": "no-longer-affiliated",
+          "title": "TrustedSender contact is no longer affiliated with organization"
+        },
+        {
+          "value": "org-declines",
+          "title": "Our organization doesn't want to engage with you"
+        }
+      ]
+    },
+    {
+      "id": "representativeSignature",
+      "type": "text",
+      "title": "Organization representative's signature (optional)",
+      "description": "Type your full name if you are answering for an organization. Not required.",
+      "required": false,
+      "section": "signature"
+    }
+  ]
+}

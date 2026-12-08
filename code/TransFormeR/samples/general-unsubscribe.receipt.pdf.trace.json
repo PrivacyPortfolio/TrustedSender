@@ -1,0 +1,25 @@
+{
+  "trace": [
+    {
+      "key": "M_message_type",
+      "source": "field:formVersion",
+      "where": "ui.receiptPdf.footer"
+    },
+    {
+      "key": "M_message_uuid",
+      "source": "ctx:serverGenerated.submissionId",
+      "where": "ui.receiptPdf.footer"
+    },
+    {
+      "key": "M_sent_date",
+      "source": "field:submittedAt",
+      "where": "ui.receiptPdf.footer"
+    }
+  ],
+  "warnings": [],
+  "meta": {
+    "message_type": "form:general-unsubscribe@1.0.0",
+    "dictionary": "2.0.0-draft",
+    "footer": "Form version form:general-unsubscribe@1.0.0 | Submission 7b0c1f0e-3d52-4c53-9a53-0f6d1d6f6a11 | 2026-11-21T20:15:00Z"
+  }
+}
