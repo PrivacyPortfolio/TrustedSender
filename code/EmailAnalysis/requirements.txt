@@ -1,0 +1,3 @@
+boto3
+dnspython     # only for tls_audit.py --domain
+# also needed: the `openssl` command (tls_audit.py); testssl.sh is optional
