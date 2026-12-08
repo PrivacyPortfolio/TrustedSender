@@ -1,0 +1,5 @@
+{
+  "private": true,
+  "description": "Only for dom_test.js: run `npm install` here, then `node dom_test.js`.",
+  "devDependencies": { "jsdom": "*" }
+}
