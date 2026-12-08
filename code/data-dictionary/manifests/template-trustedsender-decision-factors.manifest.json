@@ -1,0 +1,11 @@
+{
+  "message_type": "template:trustedsender-decision-factors@1",
+  "kind": "template",
+  "requires": {
+    "dictionary": "^2.0.0"
+  },
+  "files": {
+    "template": "../../../artifacts/templates/trustedsender-decision-factors.html"
+  },
+  "campaign": "trusted-sender"
+}

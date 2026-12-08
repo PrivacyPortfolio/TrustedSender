@@ -1,0 +1,11 @@
+{
+  "message_type": "template:sender-email-analysis@2",
+  "kind": "template",
+  "requires": {
+    "dictionary": "^2.0.0"
+  },
+  "files": {
+    "template": "../../../artifacts/templates/sender-email-analysis.html"
+  },
+  "campaign": "trusted-sender"
+}

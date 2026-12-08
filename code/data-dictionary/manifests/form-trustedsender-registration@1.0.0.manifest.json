@@ -1,0 +1,9 @@
+{
+  "message_type": "form:trustedsender-registration@1.0.0",
+  "kind": "form",
+  "requires": { "dictionary": "^2.0.0" },
+  "files": {
+    "schema": "../../../artifacts/forms/trustedsender-registration.schema.json",
+    "ui": "../../../artifacts/forms/trustedsender-registration.ui.json"
+  }
+}

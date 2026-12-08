@@ -1,0 +1,11 @@
+{
+  "message_type": "form:general-unsubscribe@1.0.0",
+  "kind": "form",
+  "requires": {
+    "dictionary": "^2.0.0"
+  },
+  "files": {
+    "schema": "../../../artifacts/forms/general-unsubscribe.schema.json",
+    "ui": "../../../artifacts/forms/general-unsubscribe.ui.json"
+  }
+}

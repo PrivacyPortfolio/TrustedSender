@@ -1,0 +1,11 @@
+{
+  "message_type": "page:yo-ai-index@1",
+  "kind": "page",
+  "requires": {
+    "dictionary": "^2.0.0"
+  },
+  "tagProfile": "page",
+  "files": {
+    "page": "../../../artifacts/landing_pages/yo-ai.ai/index.x-tags.html"
+  }
+}

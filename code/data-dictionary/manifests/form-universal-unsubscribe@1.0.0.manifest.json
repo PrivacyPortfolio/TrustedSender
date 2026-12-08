@@ -1,0 +1,9 @@
+{
+  "message_type": "form:universal-unsubscribe@1.0.0",
+  "kind": "form",
+  "requires": { "dictionary": "^2.0.0" },
+  "files": {
+    "schema": "../../../artifacts/forms/trustedsender-universal-unsubscribe.schema.json",
+    "ui": "../../../artifacts/forms/trustedsender-universal-unsubscribe.ui.json"
+  }
+}

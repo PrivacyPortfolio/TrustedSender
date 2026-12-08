@@ -1,0 +1,11 @@
+{
+  "message_type": "template:universal-unsubscribe-page@1",
+  "kind": "template",
+  "requires": {
+    "dictionary": "^2.0.0"
+  },
+  "files": {
+    "template": "../../../artifacts/templates/universal-unsubscribe-page.html"
+  },
+  "tagProfile": "interaction-page"
+}

@@ -1,0 +1,12 @@
+{
+  "message_type": "template:external-counsel-notification@1",
+  "kind": "template",
+  "requires": {
+    "dictionary": "^2.0.0"
+  },
+  "files": {
+    "template": "../../../artifacts/templates/external-counsel-notification.html"
+  },
+  "campaign": "per-send",
+  "$comment": "One template serves several campaigns (e.g. block-communications, logs-dont-lie, am-i-a-threat, termination-protection). The campaign is supplied at send time. Note: block-communications is not in the campaign catalog."
+}
