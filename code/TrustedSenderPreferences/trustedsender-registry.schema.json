@@ -1,0 +1,850 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://yo-ai.ai/schemas/trustedsender-registry.schema.json",
+  "title": "TrustedSender Registry",
+  "description": "Data model for the TrustedSender Registry: Parties, their channel Identifiers, and the registration/unsubscribe events that link back to them.",
+  "x-schemaVersion": "0.1.0",
+  "x-status": "DRAFT. The Identifier entity and the Registration/UnsubscribeEvent entities are proposals; only Party comes from the data dictionary.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "parties": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Party"
+      }
+    },
+    "identifiers": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Identifier"
+      }
+    },
+    "registrations": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Registration"
+      }
+    },
+    "unsubscribeEvents": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/UnsubscribeEvent"
+      }
+    }
+  },
+  "x-constraints": [
+    "Three disjoint ID spaces: trustedSenderId (ts_), identifierId (id_), and UUIDv7 tokens (registrationId, unsubscribeId). A token is never used as, or derived into, a trustedSenderId.",
+    "registrationId and unsubscribeId are each unique across the registry; the server issues its own authoritative values and keeps any client-supplied ones only in Registration.submitted.",
+    "Registration.trustedSenderId must reference an existing Party; Identifier.partyId likewise.",
+    "UnsubscribeEvent.registrationId references a Registration when matched is true; unmatched events are kept for abuse monitoring and never reveal that to the requester.",
+    "At most one 'current' Identifier per (partyId, kind, use). Replacing one sets the old to 'expired' with validTo.",
+    "Unsubscribing sets Registration.status to 'unsubscribed' (scope 'all') and keeps the Party and its history. A channel-scoped event only affects that channel's preferences.",
+    "Placeholders are never stored. x-placeholders says how each {ROLE}_<key> is derived at render time."
+  ],
+  "x-placeholders": {
+    "keyFormat": "{ROLE}_<attribute>",
+    "roles": {
+      "known": [
+        "CP",
+        "CTP"
+      ],
+      "$comment": "The dictionary has four roles; only CP and CTP are known. Add the other two codes here."
+    },
+    "attributes": {
+      "sender_email": {
+        "roles": "all",
+        "from": "Identifier",
+        "where": {
+          "kind": "email",
+          "use": "sent-from",
+          "status": "current"
+        },
+        "field": "value"
+      },
+      "sender_email_display_name": {
+        "roles": "all",
+        "from": "Identifier",
+        "where": {
+          "kind": "email",
+          "use": "sent-from",
+          "status": "current"
+        },
+        "field": "displayName"
+      },
+      "caller_phone": {
+        "roles": "all",
+        "from": "Identifier",
+        "where": {
+          "kind": "phone",
+          "use": "called-from",
+          "status": "current"
+        },
+        "field": "value"
+      },
+      "caller_phone_display_name": {
+        "roles": "all",
+        "from": "Identifier",
+        "where": {
+          "kind": "phone",
+          "use": "called-from",
+          "status": "current"
+        },
+        "field": "displayName"
+      },
+      "contact_email": {
+        "roles": "all",
+        "from": "Identifier",
+        "where": {
+          "kind": "email",
+          "use": "contact",
+          "status": "current"
+        },
+        "field": "value"
+      },
+      "contact_email_display_name": {
+        "roles": "all",
+        "from": "Identifier",
+        "where": {
+          "kind": "email",
+          "use": "contact",
+          "status": "current"
+        },
+        "field": "displayName"
+      },
+      "contact_phone": {
+        "roles": "all",
+        "from": "Identifier",
+        "where": {
+          "kind": "phone",
+          "use": "contact",
+          "status": "current"
+        },
+        "field": "value"
+      },
+      "contact_phone_display_name": {
+        "roles": "all",
+        "from": "Identifier",
+        "where": {
+          "kind": "phone",
+          "use": "contact",
+          "status": "current"
+        },
+        "field": "displayName"
+      },
+      "sender_prior_email": {
+        "roles": [
+          "CP",
+          "CTP"
+        ],
+        "from": "Identifier",
+        "where": {
+          "kind": "email",
+          "use": "sent-from",
+          "status": "expired"
+        },
+        "field": "value",
+        "pick": "most recent validTo"
+      },
+      "sender_prior_email_display_name": {
+        "roles": [
+          "CP",
+          "CTP"
+        ],
+        "from": "Identifier",
+        "where": {
+          "kind": "email",
+          "use": "sent-from",
+          "status": "expired"
+        },
+        "field": "displayName",
+        "pick": "most recent validTo"
+      },
+      "caller_prior_phone": {
+        "roles": [
+          "CP",
+          "CTP"
+        ],
+        "from": "Identifier",
+        "where": {
+          "kind": "phone",
+          "use": "called-from",
+          "status": "expired"
+        },
+        "field": "value",
+        "pick": "most recent validTo"
+      },
+      "caller_prior_phone_display_name": {
+        "roles": [
+          "CP",
+          "CTP"
+        ],
+        "from": "Identifier",
+        "where": {
+          "kind": "phone",
+          "use": "called-from",
+          "status": "expired"
+        },
+        "field": "displayName",
+        "pick": "most recent validTo"
+      },
+      "location": {
+        "roles": "all",
+        "from": "Party",
+        "field": "location"
+      },
+      "domain": {
+        "roles": "all",
+        "from": "Party",
+        "field": "domain"
+      },
+      "org_name": {
+        "roles": "all",
+        "from": "Party",
+        "field": "orgName",
+        "fallback": "{ROLE}_OBO"
+      },
+      "OBO": {
+        "roles": "all",
+        "from": "Party",
+        "field": "obo"
+      },
+      "type": {
+        "roles": "all",
+        "from": "Party",
+        "field": "type"
+      },
+      "channel_preferences": {
+        "roles": "all",
+        "from": "Party",
+        "field": "channelPreferences"
+      },
+      "campaign_preferences": {
+        "roles": "all",
+        "from": "Party",
+        "field": "campaignPreferences"
+      },
+      "decision_factor_reciprocity": {
+        "roles": [
+          "CP",
+          "CTP"
+        ],
+        "from": "Party",
+        "field": "decisionFactors.reciprocity"
+      },
+      "decision_factor_friction": {
+        "roles": [
+          "CP",
+          "CTP"
+        ],
+        "from": "Party",
+        "field": "decisionFactors.friction"
+      },
+      "decision_factor_dpa": {
+        "roles": [
+          "CP",
+          "CTP"
+        ],
+        "from": "Party",
+        "field": "decisionFactors.dpa"
+      },
+      "contact_name": {
+        "roles": [
+          "CP",
+          "CTP"
+        ],
+        "from": "Party",
+        "field": "contactName"
+      },
+      "jurisdiction": {
+        "roles": [
+          "CP",
+          "CTP"
+        ],
+        "from": "Party",
+        "field": "jurisdiction"
+      },
+      "trusted_sender_tag": {
+        "roles": "all",
+        "from": "Identifier",
+        "field": "tag",
+        "where": "the Identifier this Party used in the current Message",
+        "$comment": "Resolved per Message at render time. Tags belong to Identifiers, never to a Party."
+      }
+    }
+  },
+  "$defs": {
+    "UUIDv7": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+      "description": "Lowercase UUID version 7 (RFC 9562)."
+    },
+    "Timestamp": {
+      "type": "string",
+      "format": "date-time",
+      "description": "ISO 8601, UTC."
+    },
+    "RoleCode": {
+      "type": "string",
+      "pattern": "^[A-Z]{2,4}$",
+      "examples": [
+        "CP",
+        "CTP"
+      ],
+      "$comment": "Open pattern until all four role codes are known."
+    },
+    "Party": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "trustedSenderId",
+        "type",
+        "createdAt"
+      ],
+      "properties": {
+        "trustedSenderId": {
+          "type": "string",
+          "pattern": "^ts_[a-z2-7]{26}$",
+          "description": "Opaque, registry-issued, random (130 bits). Never derived from a registrationId, unsubscribeId, or time."
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "Person",
+            "Organization"
+          ]
+        },
+        "orgName": {
+          "type": "string",
+          "description": "Renders as {ROLE}_OBO when absent."
+        },
+        "obo": {
+          "type": "string",
+          "description": "Person or organization represented."
+        },
+        "location": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "street": {
+              "type": "string"
+            },
+            "city": {
+              "type": "string"
+            },
+            "region": {
+              "type": "string"
+            },
+            "postalCode": {
+              "type": "string"
+            },
+            "country": {
+              "type": "string"
+            }
+          }
+        },
+        "domain": {
+          "type": "string",
+          "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$",
+          "description": "Domain affiliated with, or registered to, the Party."
+        },
+        "channelPreferences": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "email",
+              "sms",
+              "voice",
+              "video",
+              "chat",
+              "social",
+              "usps",
+              "api"
+            ]
+          }
+        },
+        "campaignPreferences": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "Notify",
+              "Report"
+            ]
+          }
+        },
+        "decisionFactors": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "reciprocity": {
+              "type": "string",
+              "enum": [
+                "yes",
+                "no",
+                "maybe"
+              ],
+              "description": "Tri-state. Absent means 'not asked'. Draft change from true/false; treat as MAJOR if released."
+            },
+            "friction": {
+              "type": "string",
+              "enum": [
+                "yes",
+                "no",
+                "maybe"
+              ],
+              "description": "Tri-state. Absent means 'not asked'. Draft change from true/false; treat as MAJOR if released."
+            },
+            "dpa": {
+              "type": "string",
+              "enum": [
+                "yes",
+                "no",
+                "maybe"
+              ],
+              "description": "Tri-state. Absent means 'not asked'. Draft change from true/false; treat as MAJOR if released."
+            }
+          }
+        },
+        "contactName": {
+          "type": "string"
+        },
+        "jurisdiction": {
+          "type": "string",
+          "description": "Free text: country, or country and state/region."
+        },
+        "createdAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "updatedAt": {
+          "$ref": "#/$defs/Timestamp"
+        }
+      }
+    },
+    "Identifier": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "identifierId",
+        "partyId",
+        "kind",
+        "use",
+        "value",
+        "status"
+      ],
+      "properties": {
+        "identifierId": {
+          "type": "string",
+          "pattern": "^id_[a-z2-7]{26}$"
+        },
+        "partyId": {
+          "type": "string",
+          "pattern": "^ts_[a-z2-7]{26}$"
+        },
+        "kind": {
+          "enum": [
+            "email",
+            "phone",
+            "api"
+          ],
+          "$comment": "api holds an agent/webhook endpoint. Extend to the other channels as needed."
+        },
+        "use": {
+          "enum": [
+            "sent-from",
+            "called-from",
+            "contact"
+          ]
+        },
+        "value": {
+          "type": "string"
+        },
+        "displayName": {
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "current",
+            "expired"
+          ]
+        },
+        "tag": {
+          "type": "string",
+          "description": "Trust tag. Belongs to the Identifier, not the Party."
+        },
+        "verifiedAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "validFrom": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "validTo": {
+          "$ref": "#/$defs/Timestamp"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "use": {
+                "const": "sent-from"
+              }
+            },
+            "required": [
+              "use"
+            ]
+          },
+          "then": {
+            "properties": {
+              "kind": {
+                "const": "email"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "use": {
+                "const": "called-from"
+              }
+            },
+            "required": [
+              "use"
+            ]
+          },
+          "then": {
+            "properties": {
+              "kind": {
+                "const": "phone"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "email"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "format": "email"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "phone"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "pattern": "^\\+[1-9][0-9]{1,14}$"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "api"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "pattern": "^https://\\S+$"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "expired"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "required": [
+              "validTo"
+            ]
+          }
+        }
+      ]
+    },
+    "Registration": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "registrationId",
+        "trustedSenderId",
+        "formVersion",
+        "receivedAt",
+        "respondent",
+        "entityRepresented",
+        "verification",
+        "status"
+      ],
+      "description": "One onboarding event. registrationId doubles as the unsubscribe token for the linked subscription.",
+      "properties": {
+        "registrationId": {
+          "$ref": "#/$defs/UUIDv7"
+        },
+        "trustedSenderId": {
+          "type": "string",
+          "pattern": "^ts_[a-z2-7]{26}$"
+        },
+        "formType": {
+          "const": "trusted-sender-registration"
+        },
+        "formVersion": {
+          "type": "string"
+        },
+        "submittedAt": {
+          "$ref": "#/$defs/Timestamp",
+          "description": "Client-reported; advisory only."
+        },
+        "receivedAt": {
+          "$ref": "#/$defs/Timestamp",
+          "description": "Server clock; authoritative."
+        },
+        "respondent": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "contactName",
+            "contactEmail"
+          ],
+          "description": "Who filled in the form, who may be acting for someone else.",
+          "properties": {
+            "type": {
+              "enum": [
+                "human",
+                "agent"
+              ]
+            },
+            "contactName": {
+              "type": "string"
+            },
+            "contactEmail": {
+              "type": "string",
+              "format": "email"
+            }
+          }
+        },
+        "entityRepresented": {
+          "enum": [
+            "person",
+            "organization"
+          ]
+        },
+        "verification": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "status"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "unverified",
+                "verified",
+                "failed"
+              ]
+            },
+            "method": {
+              "type": "string"
+            },
+            "verifiedAt": {
+              "$ref": "#/$defs/Timestamp"
+            }
+          }
+        },
+        "status": {
+          "enum": [
+            "active",
+            "unsubscribed"
+          ]
+        },
+        "submitted": {
+          "type": "object",
+          "description": "Raw form payload, kept unchanged for audit."
+        }
+      }
+    },
+    "UnsubscribeEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "unsubscribeId",
+        "registrationId",
+        "receivedAt",
+        "matched",
+        "scope"
+      ],
+      "properties": {
+        "unsubscribeId": {
+          "$ref": "#/$defs/UUIDv7"
+        },
+        "registrationId": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+          "description": "Token as presented, whether or not it matched."
+        },
+        "formType": {
+          "const": "universal-unsubscribe"
+        },
+        "requestedAt": {
+          "$ref": "#/$defs/Timestamp",
+          "description": "Client-reported; advisory only."
+        },
+        "receivedAt": {
+          "$ref": "#/$defs/Timestamp",
+          "description": "Server clock; authoritative."
+        },
+        "matched": {
+          "type": "boolean"
+        },
+        "scope": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "kind"
+              ],
+              "properties": {
+                "kind": {
+                  "const": "all"
+                }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "kind",
+                "channel"
+              ],
+              "properties": {
+                "kind": {
+                  "const": "channel"
+                },
+                "channel": {
+                  "enum": [
+                    "email",
+                    "sms",
+                    "voice",
+                    "video",
+                    "chat",
+                    "social",
+                    "usps",
+                    "api"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      }
+    }
+  },
+  "examples": [
+    {
+      "parties": [
+        {
+          "trustedSenderId": "ts_k4v7q2m5x3d5h6j2n7b4c3w5e2",
+          "type": "Organization",
+          "orgName": "Example Co",
+          "obo": "Example Co",
+          "domain": "example.com",
+          "channelPreferences": [
+            "email",
+            "api"
+          ],
+          "campaignPreferences": [
+            "Notify"
+          ],
+          "createdAt": "2026-12-09T18:00:00Z"
+        }
+      ],
+      "identifiers": [
+        {
+          "identifierId": "id_p2r7s4t3u5v6w2x7y4z3a5b6c2",
+          "partyId": "ts_k4v7q2m5x3d5h6j2n7b4c3w5e2",
+          "kind": "email",
+          "use": "sent-from",
+          "value": "agent@example.com",
+          "displayName": "Example Agent",
+          "status": "current"
+        },
+        {
+          "identifierId": "id_q3s6t5u2v7w4x3y5z2a7b4c6d3",
+          "partyId": "ts_k4v7q2m5x3d5h6j2n7b4c3w5e2",
+          "kind": "api",
+          "use": "contact",
+          "value": "https://example.com/agent",
+          "status": "current"
+        }
+      ],
+      "registrations": [
+        {
+          "registrationId": "0192f3a4-5b6c-7d8e-9f01-23456789abcd",
+          "trustedSenderId": "ts_k4v7q2m5x3d5h6j2n7b4c3w5e2",
+          "formType": "trusted-sender-registration",
+          "formVersion": "1.0",
+          "receivedAt": "2026-12-09T18:00:01Z",
+          "respondent": {
+            "type": "agent",
+            "contactName": "Solicitor-General",
+            "contactEmail": "sg@yo-ai.ai"
+          },
+          "entityRepresented": "organization",
+          "verification": {
+            "status": "unverified"
+          },
+          "status": "active"
+        }
+      ],
+      "unsubscribeEvents": [
+        {
+          "unsubscribeId": "0192f3a9-1c2d-7e3f-8a4b-56789abcdef0",
+          "registrationId": "0192f3a4-5b6c-7d8e-9f01-23456789abcd",
+          "formType": "universal-unsubscribe",
+          "receivedAt": "2026-12-09T19:00:00Z",
+          "matched": true,
+          "scope": {
+            "kind": "all"
+          }
+        }
+      ]
+    }
+  ]
+}
