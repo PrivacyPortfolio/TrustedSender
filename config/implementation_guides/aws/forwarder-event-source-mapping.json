@@ -1,0 +1,18 @@
+{
+  "FunctionName": "<forwarder function name or ARN>",
+  "EventSourceArn": "<events table stream ARN>",
+  "StartingPosition": "TRIM_HORIZON",
+  "BatchSize": 25,
+  "MaximumBatchingWindowInSeconds": 0,
+  "ParallelizationFactor": 1,
+  "MaximumRetryAttempts": 5,
+  "MaximumRecordAgeInSeconds": 3600,
+  "BisectBatchOnFunctionError": true,
+  "FunctionResponseTypes": ["ReportBatchItemFailures"],
+  "DestinationConfig": { "OnFailure": { "Destination": "<standard SQS queue ARN>" } },
+  "FilterCriteria": {
+    "Filters": [
+      { "Pattern": "{\"eventName\":[\"INSERT\"],\"dynamodb\":{\"NewImage\":{\"kind\":{\"S\":[\"event\"]}}}}" }
+    ]
+  }
+}
