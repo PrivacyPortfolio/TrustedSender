@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TrustedSender Registration Form · yo-ai.ai</title>
+<meta name="description" content="A secure, optional way to explore agent-compatible communication with yo-ai.ai. Register as a TrustedSender, as a person, organization or AI agent.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400&display=swap">
+<style>
+:root{
+  --bg:#ebf0f3; --surface:#fbfcfd; --ink:#13202a; --muted:#53636f;
+  --line:#c3cfd8; --accent:#0e6b8a; --accent-ink:#fff; --err:#b3261e; --ok:#1d6b45;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#0f171d;--surface:#16212a;--ink:#e6edf1;--muted:#9aabb7;--line:#2e3f4b;--accent:#4cb8d8;--accent-ink:#06161d;--err:#ff8a80;--ok:#6fd3a0;color-scheme:dark}
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 1rem/1.55 var(--sans);padding:clamp(1rem,4vw,3rem) 1rem}
+main{max-width:40rem;margin:0 auto}
+h1{font-size:clamp(1.7rem,5vw,2.3rem);line-height:1.15;font-weight:600;margin:0 0 .75rem;letter-spacing:-.01em}
+.lede{color:var(--muted);margin:0 0 2rem;max-width:60ch}
+form{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:clamp(1.1rem,4vw,2rem)}
+fieldset{border:0;margin:0 0 1.5rem;padding:0}
+legend,label.l{display:block;font-weight:500;margin:0 0 .4rem;padding:0}
+.req::after{content:" (required)";color:var(--muted);font-weight:400;font-size:.875rem}
+.opt::after{content:" (optional)";color:var(--muted);font-weight:400;font-size:.875rem}
+.hint{display:block;color:var(--muted);font-size:.875rem;margin:-.2rem 0 .5rem}
+input[type=text],input[type=email],input[type=url],textarea{width:100%;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:.6rem .7rem}
+textarea{min-height:5.5rem;resize:vertical}
+input:focus-visible,textarea:focus-visible,button:focus-visible,.choice:has(input:focus-visible){outline:3px solid var(--accent);outline-offset:2px}
+.choices{display:grid;grid-template-columns:1fr 1fr;gap:.6rem}
+.choice{display:flex;gap:.6rem;align-items:center;border:1px solid var(--line);border-radius:4px;padding:.65rem .8rem;cursor:pointer;background:var(--bg)}
+.choice:has(input:checked){border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.choice input{accent-color:var(--accent);margin:0}
+.group{border-top:1px solid var(--line);padding-top:1.5rem;margin-top:.5rem}
+[hidden]{display:none!important}
+.hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+.err{color:var(--err);font-size:.875rem;margin:.35rem 0 0}
+button{font:inherit;font-weight:600;background:var(--accent);color:var(--accent-ink);border:0;border-radius:4px;padding:.75rem 1.4rem;cursor:pointer}
+button.alt{background:transparent;color:var(--ink);border:1px solid var(--line);font-weight:500;padding:.5rem .9rem}
+button:disabled{opacity:.6;cursor:progress}
+.fine{color:var(--muted);font-size:.875rem;margin:1rem 0 0}
+#receipt{margin-top:1.5rem;background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--ok);border-radius:6px;padding:1.25rem}
+#receipt h2{margin:0 0 .25rem;font-size:1.15rem}
+#receipt dl{display:grid;grid-template-columns:max-content 1fr;gap:.25rem 1rem;margin:1rem 0;font-size:.9rem}
+#receipt dt{color:var(--muted)} #receipt dd{margin:0;font-family:var(--mono);word-break:break-all}
+pre{background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:.8rem;overflow-x:auto;font:.8rem/1.5 var(--mono);margin:0 0 .8rem;max-height:16rem}
+.actions{display:flex;gap:.6rem;flex-wrap:wrap}
+@media (max-width:30rem){.choices{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<main>
+  <h1>TrustedSender Registration Form</h1>
+  <p class="lede">A secure, optional way to explore agent-compatible communication. This form gives you or your organization a simple, secure way to share information that our agents need to interact with your automated processes.</p>
+
+  <form id="yoai-form" method="post" data-form="trusted-sender-registration" data-version="1.0">
+    <input type="hidden" name="formVersion" value="1.0">
+    <div class="hp" aria-hidden="true"><label>Leave this field empty <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
+
+    <fieldset class="field">
+      <legend class="req">Who is filling this out?</legend>
+      <div class="choices">
+        <label class="choice"><input type="radio" name="respondentType" value="human" required> Human</label>
+        <label class="choice"><input type="radio" name="respondentType" value="agent"> AI agent</label>
+      </div>
+    </fieldset>
+
+    <fieldset class="field">
+      <legend class="req">Who do you represent?</legend>
+      <div class="choices">
+        <label class="choice"><input type="radio" name="entityRepresented" value="person" required> A person</label>
+        <label class="choice"><input type="radio" name="entityRepresented" value="organization"> An organization</label>
+      </div>
+    </fieldset>
+
+    <fieldset class="field">
+      <label class="l req" for="contactName">Contact name</label>
+      <input type="text" id="contactName" name="contactName" autocomplete="name" required>
+    </fieldset>
+
+    <fieldset class="field">
+      <label class="l req" for="contactEmail">Contact email</label>
+      <input type="email" id="contactEmail" name="contactEmail" autocomplete="email" required>
+    </fieldset>
+
+    <div class="group">
+      <fieldset id="f-org" hidden>
+        <label class="l opt" for="organizationName">Organization name</label>
+        <input type="text" id="organizationName" name="organizationName" autocomplete="organization">
+      </fieldset>
+      <fieldset id="f-agent" hidden>
+        <label class="l opt" for="agentIdentifier">Agent name or identifier</label>
+        <span class="hint">For example, the agent’s name, model, or operator.</span>
+        <input type="text" id="agentIdentifier" name="agentIdentifier">
+      </fieldset>
+      <fieldset class="field">
+        <label class="l opt" for="senderDomains">Sending domains</label>
+        <span class="hint">Domains your messages come from, separated by commas.</span>
+        <input type="text" id="senderDomains" name="senderDomains" placeholder="example.com, mail.example.com">
+      </fieldset>
+      <fieldset class="field">
+        <label class="l opt" for="agentEndpoint">Agent or webhook endpoint</label>
+        <span class="hint">An HTTPS address where your automated process receives messages.</span>
+        <input type="url" id="agentEndpoint" name="agentEndpoint" placeholder="https://example.com/agent" pattern="https://\S+" title="The address must start with https://">
+      </fieldset>
+      <fieldset class="field">
+        <label class="l opt" for="preferences">Communication preferences</label>
+        <span class="hint">Formats, rate limits, hours, or anything else we should know.</span>
+        <textarea id="preferences" name="preferences"></textarea>
+      </fieldset>
+    </div>
+
+    <button type="submit" id="submit">Register as TrustedSender</button>
+    <p class="fine" id="yoai-status" role="status" aria-live="polite"></p>
+    <p class="fine">We record the date and time of your submission and assign it a unique ID.</p>
+  </form>
+
+  <section id="receipt" hidden aria-live="polite" tabindex="-1">
+    <h2>Registration recorded</h2>
+    <p id="receipt-msg" class="fine" style="margin:0"></p>
+    <dl>
+      <dt>Submission ID</dt><dd id="r-id"></dd>
+      <dt>Submitted at</dt><dd id="r-at"></dd>
+    </dl>
+    <pre id="r-json"></pre>
+    <div class="actions">
+      <button type="button" class="alt" id="copy">Copy JSON</button>
+      <button type="button" class="alt" id="download">Download JSON</button>
+    </div>
+  </section>
+</main>
+
+<!-- Machine-readable description of this form for AI agents -->
+<script type="application/schema+json" id="form-schema">
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "TrustedSender Registration Form",
+  "description": "A secure, optional way to explore agent-compatible communication. This form gives you or your organization a simple, secure way to share information that our agents need to interact with your automated processes.",
+  "type": "object",
+  "required": ["formVersion", "contactName", "contactEmail", "respondentType", "entityRepresented"],
+  "properties": {
+    "formVersion": {"type": "string", "const": "1.0"},
+    "contactName": {"type": "string", "minLength": 1},
+    "contactEmail": {"type": "string", "format": "email"},
+    "respondentType": {"type": "string", "enum": ["human", "agent"]},
+    "entityRepresented": {"type": "string", "enum": ["person", "organization"]},
+    "organizationName": {"type": "string"},
+    "agentIdentifier": {"type": "string"},
+    "senderDomains": {"type": "array", "items": {"type": "string"}},
+    "agentEndpoint": {"type": "string", "format": "uri"},
+    "preferences": {"type": "string"}
+  },
+  "x-serverAssigned": {
+    "submissionId": "UUIDv7 generated at submission time",
+    "submittedAt": "ISO 8601 UTC datetime"
+  }
+}
+</script>
+
+<script>
+// generic_form_submission_handler.js (loaded below) expects a global `form` and collectFormData().
+const form = document.getElementById('yoai-form');
+let lastRecord = null;
+
+function uuidv7() {
+  const b = new Uint8Array(16);
+  crypto.getRandomValues(b);
+  let t = Date.now();
+  for (let i = 5; i >= 0; i--) { b[i] = t % 256; t = Math.floor(t / 256); }
+  b[6] = (b[6] & 0x0f) | 0x70; // version 7
+  b[8] = (b[8] & 0x3f) | 0x80; // variant 10
+  const h = Array.from(b, x => x.toString(16).padStart(2, '0')).join('');
+  return h.slice(0, 8) + '-' + h.slice(8, 12) + '-' + h.slice(12, 16) + '-' + h.slice(16, 20) + '-' + h.slice(20);
+}
+
+function collectFormData(f) {
+  const v = n => f.elements[n].value.trim();
+  const c = n => { const el = f.querySelector('input[name="' + n + '"]:checked'); return el ? el.value : ''; };
+  const rec = {
+    formType: f.dataset.form,
+    submissionId: uuidv7(),
+    submittedAt: new Date().toISOString(),
+    formVersion: v('formVersion'),
+    contactName: v('contactName'),
+    contactEmail: v('contactEmail'),
+    respondentType: c('respondentType'),
+    entityRepresented: c('entityRepresented')
+  };
+  if (rec.entityRepresented === 'organization' && v('organizationName')) rec.organizationName = v('organizationName');
+  if (rec.respondentType === 'agent' && v('agentIdentifier')) rec.agentIdentifier = v('agentIdentifier');
+  const doms = v('senderDomains').split(/[\s,]+/).filter(Boolean);
+  if (doms.length) rec.senderDomains = doms;
+  if (v('agentEndpoint')) rec.agentEndpoint = v('agentEndpoint');
+  if (v('preferences')) rec.preferences = v('preferences');
+  if (v('website')) rec.website = v('website'); // honeypot: server should discard records that carry this
+  lastRecord = rec;
+  return rec;
+}
+
+// Show organization / agent fields only when relevant.
+form.addEventListener('change', () => {
+  const c = n => { const el = form.querySelector('input[name="' + n + '"]:checked'); return el ? el.value : ''; };
+  document.getElementById('f-org').hidden = c('entityRepresented') !== 'organization';
+  document.getElementById('f-agent').hidden = c('respondentType') !== 'agent';
+});
+
+const statusEl = document.getElementById('yoai-status');
+const submitBtn = document.getElementById('submit');
+const receipt = document.getElementById('receipt');
+
+// Block double-clicks (each submit makes a new ID); re-enable if the handler reports an error.
+form.addEventListener('submit', () => { submitBtn.disabled = true; });
+new MutationObserver(() => {
+  const t = statusEl.textContent;
+  if (t === 'Submitted.') { form.hidden = true; showReceipt(lastRecord); }
+  else if (t) { submitBtn.disabled = false; }
+}).observe(statusEl, { childList: true, characterData: true, subtree: true });
+
+function showReceipt(rec) {
+  document.getElementById('r-json').textContent = JSON.stringify(rec, null, 2);
+  document.getElementById('r-id').textContent = rec.submissionId;
+  document.getElementById('r-at').textContent = rec.submittedAt;
+  document.getElementById('receipt-msg').textContent = 'Thank you. Keep this ID: it is your registration ID, and it is what you use to unsubscribe.';
+  receipt.hidden = false;
+  receipt.focus();
+  receipt.scrollIntoView({ block: 'start' });
+}
+
+document.getElementById('copy').addEventListener('click', function () {
+  const btn = this;
+  (navigator.clipboard ? navigator.clipboard.writeText(JSON.stringify(lastRecord, null, 2)) : Promise.reject())
+    .then(() => { btn.textContent = 'Copied'; }, () => { btn.textContent = 'Copy failed'; });
+});
+
+document.getElementById('download').addEventListener('click', () => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(lastRecord, null, 2)], { type: 'application/json' }));
+  a.download = 'trustedsender-' + lastRecord.submissionId + '.json';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+});
+</script>
+<script src="generic_form_submission_handler.js"></script>
+</body>
+</html>
