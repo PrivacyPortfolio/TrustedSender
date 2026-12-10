@@ -3,11 +3,10 @@
 1. Bind `x-sender-system` to `IP_org_name` and add `x-sender-domain` bound to `IP_domain` (direction agreed).
 2. Redefine `interaction-page` around request and response.
 3. Split template ID from form ID (proposed: manifest `template` and `x-template-id`).
-4. Write the worksheet generator script (agreed).
-5. Report outcomes per channel for partial results.
-6. Define `x-artifact`: unique, on every public asset, pointing to a public manifest on the site. Require it, `x-tag-profile` and `x-dictionary-version` on every web page.
-7. Website integrity: file hashes and a signature in public manifests; fail the build if Terms or Privacy text changes without a new Effective Date.
-8. Review all tags: `metaTags.tags` below, plus the references elsewhere.
+4. Report outcomes per channel for partial results.
+5. Define `x-artifact`: unique, on every public asset, pointing to a public manifest on the site. Require it, `x-tag-profile` and `x-dictionary-version` on every web page.
+6. Website integrity: file hashes and a signature in public manifests; fail the build if Terms or Privacy text changes without a new Effective Date.
+7. Review all tags: `metaTags.tags` below, plus the references elsewhere.
 
 ## Tag references outside `metaTags.tags`
 
@@ -141,13 +140,13 @@
 
 ## Added later in the session
 
-9. A submitter response for each action.
-10. A system event for "unsubscribe applied".
-11. Form importer (HTML, Google and Microsoft Forms, question lists) producing pages, forms and email templates.
-12. Trust analysis of forms and web pages.
-13. Expand the DNS README.
-14. Add `SentEmailArchived` and `ReceivedEmailArchived`, kept alongside `EmailSent` and `EmailReceived`.
-15. Wire `unsubscribe_token.py` into sending and intake, with a real table.
+8. A submitter response for each action.
+9. A system event for "unsubscribe applied".
+10. Form importer (HTML, Google and Microsoft Forms, question lists) producing pages, forms and email templates.
+11. Trust analysis of forms and web pages.
+12. Expand the DNS README.
+13. Add `SentEmailArchived` and `ReceivedEmailArchived`, kept alongside `EmailSent` and `EmailReceived`.
+14. Wire `unsubscribe_token.py` into sending and intake, with a real table.
 
 ## README decisions, as answered
 
