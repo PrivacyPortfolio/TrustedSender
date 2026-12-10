@@ -1,0 +1,6 @@
+{
+  "message_type": "trusted-sender-registration-form",
+  "kind": "form",
+  "requires": {"dictionary": "^2.0.0"},
+  "files": {"ui": "../forms/trustedsender-registration.ui.json"}
+}

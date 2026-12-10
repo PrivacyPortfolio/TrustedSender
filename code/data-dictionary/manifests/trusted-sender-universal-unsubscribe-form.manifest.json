@@ -1,0 +1,7 @@
+{
+  "message_type": "trusted-sender-universal-unsubscribe-form",
+  "kind": "form",
+  "requires": {"dictionary": "^2.0.0"},
+  "tagProfile": "interaction-page",
+  "files": {"ui": "../forms/trustedsender-universal-unsubscribe.ui.json"}
+}
