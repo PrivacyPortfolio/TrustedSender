@@ -87,13 +87,13 @@ pre{background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:
 
     <fieldset class="field">
       <label class="l req" for="contactEmail">Contact email</label>
-      <input type="email" id="contactEmail" name="contactEmail" autocomplete="email" required>
+      <input type="email" id="contactEmail" name="contactEmail" autocomplete="email" maxlength="254" required>
     </fieldset>
 
     <div class="group">
       <fieldset id="f-org" hidden>
         <label class="l opt" for="organizationName">Organization name</label>
-        <input type="text" id="organizationName" name="organizationName" autocomplete="organization">
+        <input type="text" id="organizationName" name="organizationName" autocomplete="organization" maxlength="200">
       </fieldset>
       <fieldset id="f-agent" hidden>
         <label class="l opt" for="agentIdentifier">Agent name or identifier</label>
@@ -103,37 +103,28 @@ pre{background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:
       <fieldset class="field">
         <label class="l opt" for="senderDomains">Sending domains</label>
         <span class="hint">Domains your messages come from, separated by commas.</span>
-        <input type="text" id="senderDomains" name="senderDomains" placeholder="example.com, mail.example.com">
+        <input type="text" id="senderDomains" name="senderDomains" placeholder="example.com, mail.example.com" pattern="\s*[A-Za-z0-9]([A-Za-z0-9\-]{0,61}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9\-]{0,61}[A-Za-z0-9])?)*\.[A-Za-z]{2,63}([,\s]+[A-Za-z0-9]([A-Za-z0-9\-]{0,61}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9\-]{0,61}[A-Za-z0-9])?)*\.[A-Za-z]{2,63})*\s*" title="Enter domain names like example.com, separated by commas or spaces">
       </fieldset>
       <fieldset class="field">
         <label class="l opt" for="agentEndpoint">Agent or webhook endpoint</label>
-        <span class="hint">An HTTPS address where your automated process receives messages.</span>
+        <span class="hint">The URL where your agent’s service is, for example an A2A endpoint. It must start with https://.</span>
         <input type="url" id="agentEndpoint" name="agentEndpoint" placeholder="https://example.com/agent" pattern="https://\S+" title="The address must start with https://">
       </fieldset>
       <fieldset class="field">
         <label class="l opt" for="preferences">Communication preferences</label>
-        <span class="hint">Formats, rate limits, hours, or anything else we should know.</span>
-        <textarea id="preferences" name="preferences"></textarea>
+        <span class="hint">Formats, rate limits, hours, or anything else we should know. Links are fine. Up to 1000 characters.</span>
+        <textarea id="preferences" name="preferences" maxlength="1000"></textarea>
       </fieldset>
     </div>
 
     <button type="submit" id="submit">Register as TrustedSender</button>
     <p class="fine" id="yoai-status" role="status" aria-live="polite"></p>
-    <p class="fine">We record the date and time of your submission and assign it a unique ID.</p>
+    <p class="fine">After we verify your contact email, we’ll email you a receipt for this registration.</p>
   </form>
 
   <section id="receipt" hidden aria-live="polite" tabindex="-1">
-    <h2>Registration recorded</h2>
-    <p id="receipt-msg" class="fine" style="margin:0"></p>
-    <dl>
-      <dt>Submission ID</dt><dd id="r-id"></dd>
-      <dt>Submitted at</dt><dd id="r-at"></dd>
-    </dl>
-    <pre id="r-json"></pre>
-    <div class="actions">
-      <button type="button" class="alt" id="copy">Copy JSON</button>
-      <button type="button" class="alt" id="download">Download JSON</button>
-    </div>
+    <h2>Registration received</h2>
+    <p class="fine" style="margin:0">Thank you. We’ll check your contact email, then email you a receipt for this registration.</p>
   </section>
 </main>
 
@@ -148,18 +139,19 @@ pre{background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:
   "properties": {
     "formVersion": {"type": "string", "const": "1.0"},
     "contactName": {"type": "string", "minLength": 1},
-    "contactEmail": {"type": "string", "format": "email"},
+    "contactEmail": {"type": "string", "format": "email", "maxLength": 254},
     "respondentType": {"type": "string", "enum": ["human", "agent"]},
     "entityRepresented": {"type": "string", "enum": ["person", "organization"]},
     "organizationName": {"type": "string"},
     "agentIdentifier": {"type": "string"},
     "senderDomains": {"type": "array", "items": {"type": "string"}},
-    "agentEndpoint": {"type": "string", "format": "uri"},
-    "preferences": {"type": "string"}
+    "agentEndpoint": {"type": "string", "format": "uri", "pattern": "^https://\\S+$"},
+    "preferences": {"description": "Free text; links allowed. A string or an array of strings, 1000 characters in total.", "oneOf": [{"type": "string", "maxLength": 1000}, {"type": "array", "items": {"type": "string"}}]}
   },
   "x-serverAssigned": {
-    "submissionId": "UUIDv7 generated at submission time",
-    "submittedAt": "ISO 8601 UTC datetime"
+    "messageId": "UUIDv7 minted by the server for this submission",
+    "receivedAt": "ISO 8601 UTC datetime from the server clock",
+    "receipt": "registrationId and unsubscribe token are emailed to contactEmail after verification"
   }
 }
 </script>
@@ -167,26 +159,13 @@ pre{background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:
 <script>
 // generic_form_submission_handler.js (loaded below) expects a global `form` and collectFormData().
 const form = document.getElementById('yoai-form');
-let lastRecord = null;
-
-function uuidv7() {
-  const b = new Uint8Array(16);
-  crypto.getRandomValues(b);
-  let t = Date.now();
-  for (let i = 5; i >= 0; i--) { b[i] = t % 256; t = Math.floor(t / 256); }
-  b[6] = (b[6] & 0x0f) | 0x70; // version 7
-  b[8] = (b[8] & 0x3f) | 0x80; // variant 10
-  const h = Array.from(b, x => x.toString(16).padStart(2, '0')).join('');
-  return h.slice(0, 8) + '-' + h.slice(8, 12) + '-' + h.slice(12, 16) + '-' + h.slice(16, 20) + '-' + h.slice(20);
-}
 
 function collectFormData(f) {
   const v = n => f.elements[n].value.trim();
   const c = n => { const el = f.querySelector('input[name="' + n + '"]:checked'); return el ? el.value : ''; };
+  // No IDs or timestamps: the server mints and records those.
   const rec = {
     formType: f.dataset.form,
-    submissionId: uuidv7(),
-    submittedAt: new Date().toISOString(),
     formVersion: v('formVersion'),
     contactName: v('contactName'),
     contactEmail: v('contactEmail'),
@@ -200,7 +179,6 @@ function collectFormData(f) {
   if (v('agentEndpoint')) rec.agentEndpoint = v('agentEndpoint');
   if (v('preferences')) rec.preferences = v('preferences');
   if (v('website')) rec.website = v('website'); // honeypot: server should discard records that carry this
-  lastRecord = rec;
   return rec;
 }
 
@@ -215,37 +193,13 @@ const statusEl = document.getElementById('yoai-status');
 const submitBtn = document.getElementById('submit');
 const receipt = document.getElementById('receipt');
 
-// Block double-clicks (each submit makes a new ID); re-enable if the handler reports an error.
+// Block double-clicks; re-enable if the handler reports an error.
 form.addEventListener('submit', () => { submitBtn.disabled = true; });
 new MutationObserver(() => {
   const t = statusEl.textContent;
-  if (t === 'Submitted.') { form.hidden = true; showReceipt(lastRecord); }
+  if (t === 'Submitted.') { form.hidden = true; receipt.hidden = false; receipt.focus(); receipt.scrollIntoView({ block: 'start' }); }
   else if (t) { submitBtn.disabled = false; }
 }).observe(statusEl, { childList: true, characterData: true, subtree: true });
-
-function showReceipt(rec) {
-  document.getElementById('r-json').textContent = JSON.stringify(rec, null, 2);
-  document.getElementById('r-id').textContent = rec.submissionId;
-  document.getElementById('r-at').textContent = rec.submittedAt;
-  document.getElementById('receipt-msg').textContent = 'Thank you. Keep this ID: it is your registration ID, and it is what you use to unsubscribe.';
-  receipt.hidden = false;
-  receipt.focus();
-  receipt.scrollIntoView({ block: 'start' });
-}
-
-document.getElementById('copy').addEventListener('click', function () {
-  const btn = this;
-  (navigator.clipboard ? navigator.clipboard.writeText(JSON.stringify(lastRecord, null, 2)) : Promise.reject())
-    .then(() => { btn.textContent = 'Copied'; }, () => { btn.textContent = 'Copy failed'; });
-});
-
-document.getElementById('download').addEventListener('click', () => {
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([JSON.stringify(lastRecord, null, 2)], { type: 'application/json' }));
-  a.download = 'trustedsender-' + lastRecord.submissionId + '.json';
-  document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-});
 </script>
 <script src="generic_form_submission_handler.js"></script>
 </body>
