@@ -1,0 +1,153 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.com/schemas/common.defs/1.0.0.json",
+  "$comment": "Shared building blocks for all TrustedSender forms. Forms reference these with $ref and bundle_schema.py inlines them, so each published schema stays standalone and portable. A form may narrow a list with x-exclude.",
+  "$defs": {
+    "channelList": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "oneOf": [
+          {
+            "const": "email",
+            "title": "Email"
+          },
+          {
+            "const": "sms",
+            "title": "SMS text messages"
+          },
+          {
+            "const": "voice",
+            "title": "Voice telephone calls"
+          },
+          {
+            "const": "video",
+            "title": "Video"
+          },
+          {
+            "const": "chat",
+            "title": "Chat"
+          },
+          {
+            "const": "social",
+            "title": "Social media"
+          },
+          {
+            "const": "usps",
+            "title": "USPS mail"
+          },
+          {
+            "const": "api",
+            "title": "API"
+          }
+        ]
+      }
+    },
+    "campaignList": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "oneOf": [
+          {
+            "const": "trusted-sender",
+            "title": "TrustedSender",
+            "description": "Includes email analysis notices, notifications about registration changes, and changes to your TrustedSender score."
+          },
+          {
+            "const": "registeredagent-onboarding",
+            "title": "RegisteredAgent Onboarding"
+          },
+          {
+            "const": "rewards-passport",
+            "title": "Rewards Passport"
+          },
+          {
+            "const": "am-i-a-threat",
+            "title": "Am-I-A-Threat"
+          },
+          {
+            "const": "logs-dont-lie",
+            "title": "Logs-Don't-Lie"
+          },
+          {
+            "const": "request-to-limit-processing",
+            "title": "Request to LIMIT Processing"
+          },
+          {
+            "const": "mutual-agreement",
+            "title": "Mutual Agreement"
+          },
+          {
+            "const": "termination-protection",
+            "title": "TerminationProtection"
+          }
+        ]
+      }
+    },
+    "triState": {
+      "oneOf": [
+        {
+          "const": "yes",
+          "title": "Yes"
+        },
+        {
+          "const": "no",
+          "title": "No"
+        },
+        {
+          "const": "maybe",
+          "title": "Maybe"
+        }
+      ]
+    },
+    "e164Phone": {
+      "type": "string",
+      "pattern": "^\\+[1-9][0-9]{6,14}$"
+    },
+    "hostname": {
+      "type": "string",
+      "maxLength": 253,
+      "pattern": "^(?=.{1,253}$)([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?\\.)+[A-Za-z]{2,63}$"
+    },
+    "organizationNameList": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200
+      }
+    },
+    "unsubscribeToken": {
+      "type": "string",
+      "minLength": 16,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9_-]+$"
+    },
+    "emailAddress": {
+      "type": "string",
+      "format": "email",
+      "maxLength": 254
+    },
+    "unsubscribeReasonList": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "oneOf": [
+          {
+            "const": "no-ai-agents",
+            "title": "I do not want my information shared with AI Agents"
+          },
+          {
+            "const": "no-longer-affiliated",
+            "title": "TrustedSender contact is no longer affiliated with organization"
+          },
+          {
+            "const": "org-declines",
+            "title": "Our organization doesn't want to engage with you"
+          }
+        ]
+      }
+    }
+  }
+}
