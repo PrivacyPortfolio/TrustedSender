@@ -16,4 +16,4 @@
 | `scopes`, `controlTerms`, `controls` | The layers a control attaches to, its vocabulary, and the 16 controls |
 | `principles`, `changelog` | The rules in prose, and what changed |
 
-`manifests/` has one file per artifact. It names the artifact's files and the dictionary version it needs, and may declare a `tagProfile`. `docs/` holds the original placeholder reference.
+`manifests/` has one file per artifact. It names the artifact's files and the dictionary version it needs, and may declare a `tagProfile`.
