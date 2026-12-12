@@ -1,67 +1,74 @@
 # TrustedSender form payloads → data dictionary 2.0.0-draft
 
-The dictionary is the source of truth. This replaces `trustedsender-registry.schema.json`, which I wrote before seeing it: its `ts_`/`id_` IDs, client-issued `registrationId` and registration model do not match the dictionary. Don't use that schema.
+The dictionary is the source of truth. This replaces `trustedsender-registry.schema.json` (written before I saw the dictionary; don't use it).
 
-Machine-readable mapping: `data-dictionary/forms/*.ui.json` plus one manifest each. With them in a scratch copy of your repo, `dictlint.py` reports **0 errors** and adds 4 warnings (the unmapped fields below). The campaign catalog (`common.defs.schema.json`) and your existing manifests weren't uploaded, so I used a one-campaign stand-in. Re-run the linter in the real repo.
+Files: `unsubscribe_token.py` (extended), `data-dictionary/forms/*.ui.json` and `manifests/*.manifest.json` map the fields. `data-dictionary/dictionary.patch.json` holds the dictionary changes below. In a scratch copy of your repo, `dictlint.py` reports **0 errors**, with and without the patch. It reports no warnings for these forms. I ran it with your uploaded `common.defs.schema.json`. Your existing manifests weren't uploaded, so re-run it in the real repo. Without the patch it fails on the new `agent_endpoint` kind and `preference_notes` param, as it should.
 
-## What the dictionary changes about the forms as built
+## The model, as I now read it
 
-- **IDs and times are server-minted.** A message-id (a form submission is a message) is "never taken from a client", and an event-id's embedded time must equal `recordedAt`. The forms' `submissionId`, `unsubscribeId`, `submittedAt` and `requestedAt` have no home and should be dropped. Your UUIDv7 and timestamp requirement is met by the message-id and event-id.
-- **There is no separate registration ID.** `trusted-sender-id` is public and "a name, not a credential". The unsubscribe form should take the party-scope `unsubscribe_token` (an identifier kind the dictionary already lists). It is secret and stored hashed. No `idKinds` entry defines it yet (decision 1).
+| Thing | What it is |
+|---|---|
+| `trusted-sender-id` | One per TrustedSender. A public name for the program membership. Never a receipt or a credential. |
+| `registration-id` | UUIDv7, server-minted. A consent receipt. A TrustedSender has one root Registration, plus nested ones (add, modify, remove preferences) for finer-grained preferences. |
+| token | Random secret (`secrets.token_urlsafe(32)`). Only its `sha256:` hash is stored. Delivered once, by email. |
+| `token-id` | UUIDv7 key of the token's stored record. The record says what the token was issued for and when it expires. |
+
+Two kinds of token share one module. A **recipient** token is bound to `(identifier-id, message-id)` and can only unsubscribe. A **registration** token is bound to a `registration-id`. It ends or changes that Registration alone, and a root token ends the whole tree. Because a token can't be re-issued, a registrant who loses theirs needs a new one.
+
+The log actor for both forms is **system**. The filler is unauthenticated and assumed unidentified, which also matches `eventAuthorization` (`FormSubmitted` is system-only).
 
 ## Registration form (`RegisterParty`)
 
-| Payload field | Maps to | Note |
-|---|---|---|
-| `contactName` | RegisterParty `contact`; Party `contact_name` | |
-| `contactEmail` | RegisterParty `contact`; Identifier kind `email`, use `contact` | Normalized, then resolve-or-create. Always a new binding to the new Entity, never "find the Entity by email" (a consultant or agent may file for many clients). |
-| `entityRepresented` | RegisterParty `type` | person→Person, organization→Organization |
-| `organizationName` | RegisterParty `organization`; `org_name` | Falls back to `OBO` when absent |
-| `senderDomains` | RegisterParty `domains`; Party `domain` | Plural action param, singular attribute. Placeholder renders the first. |
-| `respondentType` | log envelope `actor.type` | unmapped in lint (decision 2) |
-| `agentIdentifier` | log envelope `actor.agent_id` | unmapped in lint (decision 2) |
-| `agentEndpoint` | none | decision 3 |
-| `preferences` | none | decision 4 |
-| `formVersion`, `website` | not data | version belongs to the manifest; `website` is the honeypot, discard on sight |
+| Payload field | Maps to |
+|---|---|
+| `contactName` | RegisterParty `contact`; Party `contact_name` |
+| `contactEmail` | RegisterParty `contact`; Identifier kind `email`, use `contact` (normalized, resolve-or-create, always a new binding, never "find the Entity by email") |
+| `entityRepresented` | RegisterParty `type` (person→Person, organization→Organization) |
+| `organizationName` | RegisterParty `organization`; `org_name` |
+| `senderDomains` | RegisterParty `domains`; Party `domain` (placeholder renders the first) |
+| `respondentType`, `agentIdentifier` | Raw record only. Self-asserted by an unauthenticated filler, so never in the log envelope. |
+| `agentEndpoint` | Identifier kind `agent_endpoint` (new), use `contact`. An absolute `https` URI: the service URL (A2A). |
+| `preferences` | RegisterParty `preference_notes` (new); a Registration receipt attribute. A string or array of strings, 1000 characters in total. Links allowed. |
+| `formVersion`, `website` | Not data (`website` is the honeypot; discard) |
 
-Server steps under the default `open` admission policy:
-1. Read the clock once. Mint the message-id, event-id and a correlation-id (UUIDv7, all from that one timestamp).
+Server steps (default `open` admission policy):
+1. Read the clock once. Mint message-id, event-id and correlation-id (UUIDv7) from that timestamp.
 2. Keep the raw payload as the submission's immutable record.
-3. Create the registrant Entity (`ent_`), bind the contact Identifier (`idn_`), mint `trusted-sender-id`, mint the unsubscribe token.
-4. Log `FormSubmitted` (no evidence fields apply), then `RegistrationStatusChanged` ∅→pending and pending→accepted (policy `open`), since "both transitions are logged".
-5. Next workflow step, outside the form: `VerificationSent` to the contact Identifier. Later forms add channels and proofs (`SenderDeclared`, `PreferencesChanged`). `senderDomains` are not Sender Identifiers, so the form declares no senders.
-6. Respond `{ok:true, trustedSenderId, unsubscribeToken}`, showing the token once.
+3. Create the registrant Entity, bind the contact Identifier, mint `trusted-sender-id`.
+4. Log `FormSubmitted` (actor system, no evidence fields apply), then `RegistrationStatusChanged` ∅→pending and pending→accepted.
+5. Respond `{ok:true}` and nothing else. The page shows no IDs.
+6. Run the verification checks (`VerificationSent`, `VerificationConfirmed`). Then mint the root `registration-id` and a token (with its `token-id` and `expires_at`) and email both to the contact Identifier, logging `ContactNotified`. Nothing sensitive is minted for an unverified filler.
+
+Later forms add or change preferences by creating nested Registrations, each with its own receipt and token. Their `PreferencesChanged` events are logged by the system on a valid token.
 
 ## Universal Unsubscribe form (`Unsubscribe`)
 
 | Payload field | Maps to |
 |---|---|
-| token (currently `registrationId`) | Identifier kind `unsubscribe_token`, scope `party` |
+| `token` | Identifier kind `unsubscribe_token`, scope `registration`. Pattern `[A-Za-z0-9_-]{16,128}`, prefilled from `?token=` (same as your recipient form). In an HTML `pattern` attribute write `[A-Za-z0-9_\-]`: browsers compile it in `v` mode, which rejects a bare trailing hyphen. |
 
-Steps: hash the token and look it up. Log `FormSubmitted`. Apply `Unsubscribe(everything)` to that Registration's party. Log `RegistrationStatusChanged` → revoked (system-logged, reason `universal-unsubscribe`). NO CASCADE applies: the registrant's ESP and other intermediaries are untouched. Respond identically whether or not the token matched. Per-channel unsubscribes later use the action's existing `channels` and `campaigns` params.
+Steps: hash the token (`token_hash`, same `sha256:` format as the Apps Script), so the capture-all stub must hash before it writes to Drive. Call `revoke()` in `unsubscribe_token.py`; it checks expiry (one year by default) and returns what it revoked. Log `FormSubmitted`. A nested token ends that Registration's preferences (`Unsubscribe` for its channels and campaigns, then `PreferencesChanged`). A root token ends the root and every nested Registration (`RegistrationStatusChanged` → revoked). Expired, revoked and unknown tokens get the same response; `lookup()` gives the reason for your log. Respond the same way whether or not the token matched. NO CASCADE still applies to intermediaries. Ending the root ends the registrant's own tree.
 
-## Decisions needed
+## Dictionary changes this implies (`dictionary.patch.json`)
 
-1. **Define the token's idKind.** This sketch lints clean (0 errors) when added to `idKinds`:
-```json
-"unsubscribe-token": {
-  "class": "primary", "visibility": "secret",
-  "locates": "The credential that lets its holder end one Registration through Universal Unsubscribe. Issued once to the registrant at registration; it is the Identifier of kind unsubscribe_token with scope party.",
-  "format": "unt_ followed by 128 random bits as Crockford base32 (26 characters)",
-  "mint": {"module": "registration-registry", "source": "csprng",
-           "idempotent": "minted in the same conditional write as the Registration; a retry finds the existing Registration and issues no second token"},
-  "relations": [{"role": "registration", "kind": "trusted-sender-id"}],
-  "lifecycle": "stored as a keyed hash only and shown to the registrant once; ends when the Registration is revoked",
-  "exposure": "never logged and never in a URL; presented in a form body"
-}
-```
-   A registrant who loses the token needs a re-issue flow, which isn't defined.
-2. **Who is the filler in the log?** `eventAuthorization` says `FormSubmitted` is system-only, with actor = acted_for by convention, but the envelope has `actor{type, agent_id}`. I'd record the respondent there. Also unresolved: whether the filler is CP (RELATIVE ROLES: the initiator) or CTP (page profile: CP is the operator).
-3. **`agentEndpoint`.** The `api` channel exists but there is no handle kind. Add one to `identifier.kinds`, `identifier-id.covers` and its normalization rules, or keep the endpoint only in the raw record.
-4. **`preferences` free text.** Drop it from the form, or add an evidence field to `FormSubmitted`.
-5. **Token-authorized revoke.** I mapped it to a system-logged status change, not `RegistrationClosed`, which requires a role with `close-registration`. This matches your design (token holder acts, no permission step) but anyone holding the token can end the Registration. Confirm.
-6. **Showing the token.** `generic_form_submission_handler.js` reads only `j.ok`, so the registrant never sees the token. One added line that dispatches the response (for example a `yoai:submitted` event) fixes it.
+- `identifier.scopes.unsubscribe_token` gains `registration`. The linter doesn't validate scopes, but the dictionary should say it.
+- New `idKinds`: `registration-id` and `token-id`.
+- `trusted-sender-id.locates` currently says "there is no separate registration id" and calls it the Universal Unsubscribe key. That is now wrong, so it's reworded.
+- New `registration.receipts` describes the root and nested structure, and holds the `preference_notes` attribute.
+- `agent_endpoint` joins `identifier.kinds` and `identifier-id.covers`, with a normalization rule. It gets no placeholder: the dictionary is at 95 of 96 keys, and an attribute costs 2 to 4.
+- `RegisterParty` gains the `preference_notes` param.
 
-## Not yet done
+## Alignment with `common.defs.schema.json`
 
-The HTML forms still generate client UUIDv7s, the unsubscribe field expects a UUIDv7, and neither page is listed in a manifest (so their `x-` meta tags aren't linted). I'll change them once decisions 1 and 6 are settled.
+The unsubscribe token already matches `unsubscribeToken` (16 to 128 of `A-Za-z0-9_-`). The forms now use its limits: email 254 characters, organization name 200. `hostname` validates `senderDomains`, but the HTML pattern uses a per-label version, because that schema's length lookahead anchors to the whole string and breaks on a list. Your `organizationNameList` allows up to 20 names, while the form takes one.
+
+## Open
+
+1. **Role in `parties[]`.** The registrant's role (CP or CTP) in the `FormSubmitted` entry is still unsettled.
+2. **`agentEndpoint` scheme.** I required `https`, as A2A does in production. Say if plain `http` should be allowed.
+3. **Preferences limit.** I read "1000 characters" as the total across entries, the stricter reading. The schema can't express a sum, so enforce it in code.
+4. **Nested lifecycle.** Left undefined, as you asked. Token behavior is the only rule.
+
+## HTML forms
+
+Both are updated and need no handler change. The registration form also enforces the new limits. They send no IDs or times (the server mints them), show a plain "received" message, and mention the emailed receipt. The unsubscribe form's field is `token`, prefilled from `?token=`. Neither page is listed in a manifest yet, so their `x-` meta tags aren't linted.

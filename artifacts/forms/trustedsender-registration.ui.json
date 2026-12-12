@@ -1,221 +1,111 @@
 {
-  "$comment": "UI hints for trustedsender-registration.schema.json. 'maps' ties each field to dictionary v2.",
-  "form": "trustedsender-registration",
-  "formVersion": "1.0.0",
-  "schema": "trustedsender-registration.schema.json",
-  "submitterRole": "CTP",
-  "controllingPartyRole": "CP",
-  "sections": [
+  "form": "trusted-sender-registration",
+  "$comment": "Field-to-dictionary mapping for the TrustedSender registration form. Only 'maps', 'serverSets' and 'impliedActions' are read by dictlint; the other keys document intent. 'payload' is the field name in the submitted JSON.",
+  "logs": [
+    "FormSubmitted",
+    "RegistrationStatusChanged"
+  ],
+  "impliedActions": [
     {
-      "id": "contact",
-      "title": "TrustedSender Contact Information",
-      "fields": [
-        "contactName",
-        "contactEmail",
-        "contactDisplayName",
-        "contactPhone"
-      ]
-    },
-    {
-      "id": "org",
-      "title": "Affiliated Organization Information",
-      "fields": [
-        "organizationName",
-        "emailSendingDomains"
-      ]
-    },
-    {
-      "id": "attributes",
-      "title": "General TrustedSender Attributes",
-      "fields": [
-        "trustedSenderType",
-        "jurisdiction",
-        "obo"
-      ]
-    },
-    {
-      "id": "comms",
-      "title": "Communication Preferences & Flows",
-      "fields": [
-        "channelPreferences",
-        "intermediaries",
-        "otherIntermediaries",
-        "campaigns"
-      ]
-    },
-    {
-      "id": "agreement",
-      "title": "Mutual Agreement",
-      "fields": [
-        "wantsTrustedSender",
-        "providesFrictionlessControls",
-        "willSignDpa"
-      ]
-    },
-    {
-      "id": "system",
-      "title": "System",
-      "hidden": true,
-      "fields": [
-        "formVersion",
-        "submittedAt"
-      ]
+      "action": "RegisterParty",
+      "params": {
+        "contact": "contactName + contactEmail",
+        "organization": "organizationName",
+        "domains": "senderDomains",
+        "type": "entityRepresented",
+        "preference_notes": "preferences"
+      }
     }
   ],
-  "fields": {
-    "contactName": {
-      "widget": "text",
-      "autocomplete": "name",
-      "maps": {
-        "placeholder": "CTP_contact_name"
-      }
-    },
-    "contactEmail": {
-      "widget": "email",
-      "autocomplete": "email",
-      "sensitivity": "identifier",
-      "maps": {
-        "placeholder": "CTP_contact_email"
-      }
-    },
-    "contactDisplayName": {
-      "widget": "text",
-      "maps": {
-        "placeholder": "CTP_contact_email_display_name"
-      }
-    },
-    "contactPhone": {
-      "widget": "tel",
-      "autocomplete": "tel",
-      "sensitivity": "identifier",
-      "placeholderText": "+14085550123",
-      "maps": {
-        "placeholder": "CTP_contact_phone"
-      }
-    },
-    "organizationName": {
-      "widget": "text",
-      "autocomplete": "organization",
-      "maps": {
-        "placeholder": "CTP_org_name"
-      }
-    },
-    "emailSendingDomains": {
-      "widget": "tagInput",
-      "repeat": true,
-      "maps": {
-        "placeholder": "CTP_domain"
-      }
-    },
-    "trustedSenderType": {
-      "widget": "select",
-      "maps": {
-        "placeholder": "CTP_type"
-      }
-    },
-    "jurisdiction": {
-      "widget": "text",
-      "maps": {
-        "placeholder": "CTP_jurisdiction"
-      }
-    },
-    "obo": {
-      "widget": "text",
-      "maps": {
-        "placeholder": "CTP_OBO"
-      }
-    },
-    "channelPreferences": {
-      "widget": "checkboxGroup",
-      "maps": {
-        "placeholder": "CTP_channel_preferences"
-      }
-    },
-    "intermediaries": {
-      "widget": "checkboxGroup",
-      "repeat": true,
+  "serverSets": {
+    "M_message_uuid": "message-id of this submission; minted server-side, never taken from the client",
+    "M_correlation_id": "workflow id for the onboarding workflow this submission starts"
+  },
+  "fields": [
+    {
+      "name": "contactName",
+      "payload": "contactName",
+      "required": true,
       "maps": {
         "action": "RegisterParty",
-        "param": "intermediaries",
-        "placeholder": "IP_org_name"
+        "param": "contact"
       }
     },
-    "otherIntermediaries": {
-      "widget": "tagInput",
-      "repeat": true,
+    {
+      "name": "contactEmail",
+      "payload": "contactEmail",
+      "required": true,
       "maps": {
         "action": "RegisterParty",
-        "param": "intermediaries",
-        "placeholder": "IP_org_name"
+        "param": "contact",
+        "identifier": {
+          "kind": "email",
+          "use": "contact"
+        }
       }
     },
-    "campaigns": {
-      "widget": "checkboxGroup",
+    {
+      "name": "respondentType",
+      "payload": "respondentType",
+      "required": true,
+      "disposition": "raw-record-only: self-asserted by an unauthenticated filler, never written to the log envelope"
+    },
+    {
+      "name": "entityRepresented",
+      "payload": "entityRepresented",
+      "required": true,
+      "valueMap": {
+        "person": "Person",
+        "organization": "Organization"
+      },
       "maps": {
-        "action": "SubscribeCampaigns",
-        "param": "campaigns"
+        "action": "RegisterParty",
+        "param": "type"
       }
     },
-    "wantsTrustedSender": {
-      "widget": "radio",
+    {
+      "name": "organizationName",
+      "payload": "organizationName",
       "maps": {
-        "placeholder": "CTP_decision_factor_reciprocity"
+        "action": "RegisterParty",
+        "param": "organization"
       }
     },
-    "providesFrictionlessControls": {
-      "widget": "radio",
+    {
+      "name": "agentIdentifier",
+      "payload": "agentIdentifier",
+      "disposition": "raw-record-only: self-asserted by an unauthenticated filler, never written to the log envelope"
+    },
+    {
+      "name": "senderDomains",
+      "payload": "senderDomains",
       "maps": {
-        "placeholder": "CTP_decision_factor_friction"
+        "action": "RegisterParty",
+        "param": "domains"
       }
     },
-    "willSignDpa": {
-      "widget": "radio",
+    {
+      "name": "agentEndpoint",
+      "payload": "agentEndpoint",
       "maps": {
-        "placeholder": "CTP_decision_factor_dpa"
-      }
+        "identifier": {
+          "kind": "agent_endpoint",
+          "use": "contact"
+        }
+      },
+      "format": "uri",
+      "scheme": "https"
     },
-    "formVersion": {
-      "widget": "hidden",
+    {
+      "name": "preferences",
+      "payload": "preferences",
       "maps": {
-        "placeholder": "M_message_type",
-        "valueTemplate": "form:trustedsender-registration@{{value}}"
-      }
-    },
-    "submittedAt": {
-      "widget": "hidden",
-      "serverSet": true,
-      "maps": {
-        "placeholder": "M_sent_date"
-      }
+        "action": "RegisterParty",
+        "param": "preference_notes"
+      },
+      "accepts": "string | array of strings",
+      "maxTotalChars": 1000
     }
-  },
-  "serverGenerated": {
-    "submissionId": {
-      "maps": {
-        "placeholder": "M_message_uuid"
-      }
-    },
-    "senderTag": {
-      "maps": {
-        "placeholder": "CTP_trusted_sender_tag"
-      }
-    }
-  },
-  "events": {
-    "onSubmit": "FormSubmitted"
-  },
-  "actionsOnSubmit": [
-    "RegisterParty",
-    "SubscribeCampaigns",
-    "ProposeAgreement"
   ],
-  "receiptPdf": {
-    "title": "Your registration receipt",
-    "include": "submittedValuesOnly",
-    "mask": [
-      "identifier",
-      "secret"
-    ],
-    "footer": "Form version {{M_message_type}} | Submission {{M_message_uuid}} | {{M_sent_date}}"
-  }
+  "actor": "system: the filler is unauthenticated and assumed unidentified, so FormSubmitted and every event it causes are logged by the system"
 }

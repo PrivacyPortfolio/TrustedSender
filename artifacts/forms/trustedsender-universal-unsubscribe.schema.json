@@ -1,0 +1,411 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.com/schemas/trustedsender-universal-unsubscribe/1.0.0.json",
+  "title": "TrustedSender Universal Unsubscribe Form",
+  "description": "As a TrustedSender, you can unsubscribe from communications from PrivacyPortfolio and Yo-AI.ai domains across all channels, and/or limit how your information is processed. This request applies only to the individual email addresses and phone numbers registered to your TrustedSender record, plus any additional individual addresses you add below as SponsoredSenders, never to a whole domain. Security, account, legal and breach notices required by law or contract continue regardless of your choices. Do not enter health information in any field.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "formVersion",
+    "actions",
+    "requiredNoticesAcknowledged"
+  ],
+  "properties": {
+    "formVersion": {
+      "const": "1.0.0",
+      "title": "Form version",
+      "description": "Set by the form. Stored with every submission.",
+      "readOnly": true
+    },
+    "unsubscribeToken": {
+      "type": "string",
+      "title": "Unsubscribe token",
+      "description": "Filled in automatically when you arrive from an unsubscribe link. Leave blank if you are entering your email address or phone number instead.",
+      "minLength": 16,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9_-]+$"
+    },
+    "submitterEmail": {
+      "type": "string",
+      "format": "email",
+      "maxLength": 254,
+      "title": "Your email address",
+      "description": "Used only to find and verify your record. We store a one-way hash, not the address itself, in this request record."
+    },
+    "submitterPhone": {
+      "type": "string",
+      "pattern": "^\\+[1-9][0-9]{6,14}$",
+      "title": "Your phone number",
+      "description": "Include country code, for example +14085550123."
+    },
+    "actions": {
+      "type": "array",
+      "title": "Choose an action",
+      "description": "Select one or both.",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "oneOf": [
+          {
+            "const": "unsubscribe",
+            "title": "Unsubscribe"
+          },
+          {
+            "const": "limitProcessing",
+            "title": "Limit Processing"
+          }
+        ]
+      }
+    },
+    "additionalEmailAddresses": {
+      "type": "array",
+      "title": "Add other email addresses as SponsoredSenders (optional)",
+      "description": "Add individual email addresses that should be covered by this request. Each is registered as a SponsoredSender that you vouch for and are accountable for. The organization's contact is notified of the change and can respond. Domains and wildcards are not accepted.",
+      "maxItems": 25,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "address"
+        ],
+        "properties": {
+          "address": {
+            "type": "string",
+            "format": "email",
+            "maxLength": 254,
+            "pattern": "^[^@\\s*]+@[^@\\s*]+\\.[^@\\s*]+$",
+            "title": "Email address",
+            "description": "One complete address, for example no-reply@example.com. Not a domain."
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Note (optional)",
+            "description": "Anything you know about this address, such as the service or organization it belongs to. Not required."
+          }
+        }
+      }
+    },
+    "unsubscribeEverything": {
+      "type": "boolean",
+      "title": "Unsubscribe from ALL communications on ALL channels and campaigns",
+      "description": "Applies when Unsubscribe is selected. If checked, the channel and campaign choices below are ignored.",
+      "default": false
+    },
+    "unsubscribeChannels": {
+      "title": "Unsubscribe: specific channels",
+      "description": "Applies when Unsubscribe is selected and 'ALL' is not checked.",
+      "$ref": "#/$defs/channelList"
+    },
+    "campaigns": {
+      "type": "array",
+      "title": "Unsubscribe: specific campaigns",
+      "description": "Applies when Unsubscribe is selected and 'ALL' is not checked.",
+      "uniqueItems": true,
+      "items": {
+        "oneOf": [
+          {
+            "const": "trusted-sender",
+            "title": "TrustedSender",
+            "description": "Includes email analysis notices, notifications about registration changes, and changes to your TrustedSender score."
+          },
+          {
+            "const": "registeredagent-onboarding",
+            "title": "RegisteredAgent Onboarding"
+          },
+          {
+            "const": "rewards-passport",
+            "title": "Rewards Passport"
+          },
+          {
+            "const": "am-i-a-threat",
+            "title": "Am-I-A-Threat"
+          },
+          {
+            "const": "logs-dont-lie",
+            "title": "Logs-Don't-Lie"
+          },
+          {
+            "const": "request-to-limit-processing",
+            "title": "Request to LIMIT Processing"
+          },
+          {
+            "const": "mutual-agreement",
+            "title": "Mutual Agreement"
+          },
+          {
+            "const": "termination-protection",
+            "title": "TerminationProtection"
+          }
+        ]
+      }
+    },
+    "limitChannels": {
+      "title": "Limit Processing: specific channels",
+      "description": "Applies when Limit Processing is selected. Leave empty to apply to all channels.",
+      "$ref": "#/$defs/channelList"
+    },
+    "allIntermediaries": {
+      "type": "boolean",
+      "title": "Limit processing by ALL intermediary parties",
+      "description": "Applies when Limit Processing is selected. If checked, the named intermediary choices below are ignored.",
+      "default": false
+    },
+    "intermediaries": {
+      "type": "array",
+      "title": "Limit Processing: specific intermediary parties",
+      "description": "Applies when Limit Processing is selected and 'ALL' is not checked. In production, generate this list from your subprocessor register.",
+      "uniqueItems": true,
+      "items": {
+        "oneOf": [
+          {
+            "const": "paubox",
+            "title": "Paubox"
+          },
+          {
+            "const": "ringcentral",
+            "title": "RingCentral"
+          },
+          {
+            "const": "dropbox",
+            "title": "Dropbox"
+          },
+          {
+            "const": "google",
+            "title": "Google"
+          }
+        ]
+      }
+    },
+    "otherIntermediaries": {
+      "type": "array",
+      "title": "Other intermediary parties",
+      "description": "Enter each organization's name separately.",
+      "maxItems": 20,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200
+      }
+    },
+    "reasons": {
+      "type": "array",
+      "title": "Reason (optional)",
+      "uniqueItems": true,
+      "items": {
+        "oneOf": [
+          {
+            "const": "no-ai-agents",
+            "title": "I do not want my information shared with AI Agents"
+          },
+          {
+            "const": "no-longer-affiliated",
+            "title": "TrustedSender contact is no longer affiliated with organization"
+          },
+          {
+            "const": "org-declines",
+            "title": "Our organization doesn't want to engage with you"
+          }
+        ]
+      }
+    },
+    "reasonText": {
+      "type": "string",
+      "title": "Additional comments (optional)",
+      "description": "Do not include health information.",
+      "maxLength": 500
+    },
+    "requiredNoticesAcknowledged": {
+      "const": true,
+      "title": "I understand that security, account, legal and breach notices will continue, and that my request takes effect after I verify it through my registered contact"
+    },
+    "submittedAt": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Submitted at",
+      "description": "Set by the server, never by the submitter.",
+      "readOnly": true
+    },
+    "sponsorshipAccountabilityAcknowledged": {
+      "const": true,
+      "title": "I vouch for the addresses above as SponsoredSenders and accept accountability for them"
+    }
+  },
+  "allOf": [
+    {
+      "$comment": "Unsubscribe selected, not 'everything': need at least one channel or campaign.",
+      "if": {
+        "required": [
+          "actions"
+        ],
+        "properties": {
+          "actions": {
+            "contains": {
+              "const": "unsubscribe"
+            }
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "unsubscribeEverything"
+        ],
+        "if": {
+          "properties": {
+            "unsubscribeEverything": {
+              "const": false
+            }
+          }
+        },
+        "then": {
+          "anyOf": [
+            {
+              "required": [
+                "unsubscribeChannels"
+              ],
+              "properties": {
+                "unsubscribeChannels": {
+                  "minItems": 1
+                }
+              }
+            },
+            {
+              "required": [
+                "campaigns"
+              ],
+              "properties": {
+                "campaigns": {
+                  "minItems": 1
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "$comment": "Limit Processing selected, not 'all intermediaries': need at least one named party.",
+      "if": {
+        "required": [
+          "actions"
+        ],
+        "properties": {
+          "actions": {
+            "contains": {
+              "const": "limitProcessing"
+            }
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "allIntermediaries"
+        ],
+        "if": {
+          "properties": {
+            "allIntermediaries": {
+              "const": false
+            }
+          }
+        },
+        "then": {
+          "anyOf": [
+            {
+              "required": [
+                "intermediaries"
+              ],
+              "properties": {
+                "intermediaries": {
+                  "minItems": 1
+                }
+              }
+            },
+            {
+              "required": [
+                "otherIntermediaries"
+              ],
+              "properties": {
+                "otherIntermediaries": {
+                  "minItems": 1
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "$comment": "Adding any address requires the sponsorship acknowledgment.",
+      "if": {
+        "required": [
+          "additionalEmailAddresses"
+        ],
+        "properties": {
+          "additionalEmailAddresses": {
+            "minItems": 1
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "sponsorshipAccountabilityAcknowledged"
+        ]
+      }
+    }
+  ],
+  "$defs": {
+    "channelList": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "oneOf": [
+          {
+            "const": "email",
+            "title": "Email"
+          },
+          {
+            "const": "sms",
+            "title": "SMS Text Messages"
+          },
+          {
+            "const": "voice",
+            "title": "Voice Phone Calls"
+          },
+          {
+            "const": "video",
+            "title": "Video"
+          },
+          {
+            "const": "chat",
+            "title": "Chats"
+          },
+          {
+            "const": "social",
+            "title": "Social Media"
+          },
+          {
+            "const": "api",
+            "title": "APIs"
+          }
+        ]
+      }
+    }
+  },
+  "anyOf": [
+    {
+      "required": [
+        "unsubscribeToken"
+      ]
+    },
+    {
+      "required": [
+        "submitterEmail"
+      ]
+    },
+    {
+      "required": [
+        "submitterPhone"
+      ]
+    }
+  ]
+}

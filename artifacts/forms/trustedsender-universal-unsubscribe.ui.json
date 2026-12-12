@@ -1,0 +1,38 @@
+{
+  "form": "trusted-sender-universal-unsubscribe",
+  "$comment": "The one field is the secret token issued with a Registration. Only its hash is stored; the system resolves the hash to a Registration, then validates and logs (eventAuthorization: a person who presents a token acts through the system). The unauthenticated filler is logged as actor system.",
+  "logs": [
+    "FormSubmitted",
+    "RegistrationStatusChanged"
+  ],
+  "impliedActions": [
+    {
+      "action": "Unsubscribe",
+      "params": {
+        "everything": "when the token is bound to a root Registration",
+        "channels": "when bound to a nested Registration that holds channel preferences",
+        "campaigns": "when bound to a nested Registration that holds campaign preferences"
+      }
+    }
+  ],
+  "serverSets": {
+    "M_message_uuid": "message-id of this submission; minted server-side, never taken from the client",
+    "M_correlation_id": "workflow id; inherited from the registration workflow when the token resolves to one"
+  },
+  "fields": [
+    {
+      "name": "token",
+      "payload": "token",
+      "prefill": "query:token",
+      "required": true,
+      "pattern": "[A-Za-z0-9_-]{16,128}",
+      "maps": {
+        "identifier": {
+          "kind": "unsubscribe_token",
+          "scope": "registration"
+        }
+      }
+    }
+  ],
+  "actor": "system"
+}
