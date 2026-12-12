@@ -1,0 +1,102 @@
+{
+  "$comment": "Changes to dictionary.source.json (v2.0.0-draft) implied by the nested-Registration and token model, plus homes for agentEndpoint and free-text preferences. Keys are paths into the file; each value replaces what is there or adds it. Applied mechanically and tested: dictlint reports 0 errors. Add a changelog entry (MINOR) when you merge.",
+  "identifier.scopes.unsubscribe_token": [
+    "party",
+    "message",
+    "registration"
+  ],
+  "idKinds.trusted-sender-id.locates": "The TrustedSender: an Entity's enrolment in the TrustedSender Program, and so every Sender Identifier and all activity the registrant is accountable for. It names the program membership only. What the TrustedSender asked for, and when, is recorded in Registrations, each identified by a registration-id.",
+  "idKinds.registration-id": {
+    "class": "primary",
+    "visibility": "public",
+    "locates": "One Registration: a consent receipt for what a TrustedSender asked for at one time. The first Registration is the root; each later one (add, modify or remove preferences) nests under it through its parent.",
+    "format": "UUIDv7 (RFC 9562)",
+    "mint": {
+      "module": "registration-registry",
+      "source": "uuidv7",
+      "idempotent": "one per submission: a conditional write keyed on the message-id of the form submission, so a retry returns the existing value"
+    },
+    "relations": [
+      {
+        "role": "trusted-sender",
+        "kind": "trusted-sender-id"
+      },
+      {
+        "role": "parent",
+        "kind": "registration-id"
+      }
+    ],
+    "lifecycle": "immutable and never reused; ending a Registration changes its status, not its ID",
+    "exposure": "a receipt, not a credential: it says what was agreed and grants nothing. Ending or changing a Registration needs its token."
+  },
+  "idKinds.token-id": {
+    "class": "primary",
+    "visibility": "private",
+    "locates": "The stored record of one unsubscribe token. The token is a random secret that is never stored, only its hash. The record says what the token was issued for and when it expires.",
+    "format": "UUIDv7 (RFC 9562)",
+    "mint": {
+      "module": "token-registry",
+      "source": "uuidv7",
+      "idempotent": "minted with the token; tokens are never re-issued, a new one gets a new record"
+    },
+    "relations": [
+      {
+        "role": "registration",
+        "kind": "registration-id"
+      },
+      {
+        "role": "recipient",
+        "kind": "identifier-id"
+      },
+      {
+        "role": "message",
+        "kind": "message-id"
+      }
+    ],
+    "lifecycle": "immutable apart from expiry and use; a record is bound either to a Registration or to an (identifier-id, message-id) pair",
+    "exposure": "never given to the token holder and never in a URL"
+  },
+  "registration.receipts": {
+    "idKind": "registration-id",
+    "heldBy": "trusted-sender-id",
+    "$comment": "A TrustedSender has one root Registration and any number of nested ones for finer-grained preferences. Each has its own token. A token ends its own Registration and every Registration nested under it: a nested token ends that Registration's preferences, the root token ends the root and all nested ones. No status lifecycle is defined for nested Registrations.",
+    "attributes": {
+      "preference_notes": {
+        "description": "Free-text preferences, with reference links if useful. A string or an array of strings, 1000 characters in total across entries for now.",
+        "type": [
+          "string",
+          "array"
+        ]
+      }
+    }
+  },
+  "identifier.kinds": [
+    "email",
+    "phone",
+    "usps_address",
+    "agent_endpoint",
+    "trusted_sender_id",
+    "unsubscribe_token",
+    "hash_drop",
+    "hash_internal"
+  ],
+  "idKinds.identifier-id.locates": "Identifier: one channel handle (an email address, phone number, postal address or an agent's service URL). Per the IDENTIFIER principle the trust tag, subscriptions and standing attach to it, never to a Party.",
+  "idKinds.identifier-id.covers": [
+    "email",
+    "phone",
+    "usps_address",
+    "agent_endpoint"
+  ],
+  "idKinds.identifier-id.normalization.agent_endpoint": "trim; parse as an absolute URI (RFC 3986); lowercase the scheme and host; require the https scheme and a host; drop any fragment; keep the path and query (a service may live under a versioned path)",
+  "actions.RegisterParty.params": [
+    "contact",
+    "organization",
+    "domains",
+    "type",
+    "jurisdiction",
+    "obo",
+    "channels",
+    "intermediaries",
+    "preference_notes"
+  ]
+}

@@ -10,10 +10,10 @@
 | `identifier`, `relationship` | A Party's channel handles (email, phone, ...) and the links between Parties |
 | `idKinds`, `idAliases`, `aliasProvenance` | Every object ID: format, minting module, visibility, composites; external values mapped to IDs; how an alias was bound |
 | `events`, `logEnvelope`, `eventAuthorization` | Event types and their evidence; the log entry shape; who may log each event |
-| `actions`, `outcomes`, `domainEvents`, `campaign` | What can be done and how it ends; crosswalks between versions and configuration changes |
-| `registration`, `representation` | The TrustedSender Program enrollment (statuses, admission policy) and who acts for an Entity (draft roles) |
+| `actions`, `outcomes`, `domainEvents`, `campaign` | What can be done and how it ends; the crosswalk from your earlier event names |
+| `registration`, `representation` | The TrustedSender Program enrolment (statuses, admission policy) and who acts for an Entity (draft roles) |
 | `metaTags` | The `x-` meta tag registry, by profile (message, interaction-page, page) |
 | `scopes`, `controlTerms`, `controls` | The layers a control attaches to, its vocabulary, and the 16 controls |
 | `principles`, `changelog` | The rules in prose, and what changed |
 
-`manifests/` has one file per artifact. It names the artifact's files and the dictionary version it needs, and may declare a `tagProfile`.
+`manifests/` has one file per artifact. It names the artifact's files and the dictionary version it needs, and may declare a `tagProfile`. `docs/` holds the original placeholder reference.
