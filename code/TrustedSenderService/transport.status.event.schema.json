@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://yo-ai.ai/schemas/transport.status.event.schema.json",
+  "title": "Transport.Status.Event",
+  "description": "DRAFT. Normalized status event from a transport adapter to the Solicitor-General. Vendor events are translated at the adapter edge. Delivery is at-least-once and unordered: consumers dedupe on eventId and apply monotonic status rules. 'orphaned' is never emitted by an adapter; the broker generates it when a deadline passes with no terminal event.",
+  "type": "object",
+  "properties": {
+    "eventId": { "type": "string", "description": "Deterministic id derived from vendor reference, vendor event type and timestamp, so duplicates collapse." },
+    "taskId": { "type": "string" },
+    "messageId": { "type": "string", "description": "Broker-assigned outbound message id, if known." },
+    "externalRef": { "type": "string", "description": "Vendor message id (for SES, the MessageId returned by the send call)." },
+    "channel": { "type": "string", "enum": ["email"] },
+    "vendor": { "type": "string", "description": "Adapter name, e.g. 'ses'." },
+    "status": {
+      "type": "string",
+      "enum": ["submitted", "accepted", "deferred", "delivered", "failed", "complained", "orphaned"]
+    },
+    "terminal": { "type": "boolean", "description": "True for delivered, failed and orphaned." },
+    "occurredAt": { "type": "string", "format": "date-time" },
+    "detail": {
+      "type": "object",
+      "description": "Vendor-neutral reason fields. Keep free of message content and PHI.",
+      "properties": {
+        "code": { "type": "string" },
+        "reason": { "type": "string" },
+        "recipient": { "type": "string" }
+      },
+      "additionalProperties": true
+    },
+    "raw": { "type": "object", "description": "Original vendor event, retained for audit.", "additionalProperties": true },
+    "governanceLabels": { "type": "array", "items": { "type": "string" } }
+  },
+  "required": ["eventId", "taskId", "channel", "vendor", "status", "terminal", "occurredAt"],
+  "additionalProperties": false
+}

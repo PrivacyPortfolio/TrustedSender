@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://yo-ai.ai/schemas/transport.send.input.schema.json",
+  "title": "Transport.Send.Input",
+  "description": "DRAFT. Request from the Solicitor-General to a transport adapter to send one outbound message. The adapter is a replaceable vendor wrapper (e.g. SES); nothing here is vendor-specific.",
+  "type": "object",
+  "properties": {
+    "envelope": {
+      "type": "object",
+      "description": "Broker-owned identifiers. The broker is the system of record for correlation.",
+      "properties": {
+        "taskId": { "type": "string", "description": "Task this send belongs to. Primary correlation key. Must be opaque (no PHI) because it is exposed to recipients and vendor events." },
+        "messageId": { "type": "string", "description": "Broker-assigned id of this outbound message (distinct from any vendor id)." },
+        "contextId": { "type": "string", "description": "Optional conversation/thread id (A2A contextId)." },
+        "idempotencyKey": { "type": "string", "description": "Stable key for this send. The adapter must not send twice for the same key." },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["taskId", "messageId", "idempotencyKey"],
+      "additionalProperties": false
+    },
+    "channel": { "type": "string", "enum": ["email"] },
+    "payload": {
+      "type": "object",
+      "properties": {
+        "from": { "type": "string", "description": "Agent sender address on a verified identity." },
+        "to": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+        "cc": { "type": "array", "items": { "type": "string" } },
+        "bcc": { "type": "array", "items": { "type": "string" } },
+        "replyTo": { "type": "array", "items": { "type": "string" } },
+        "subject": { "type": "string" },
+        "body": {
+          "type": "object",
+          "properties": {
+            "text": { "type": "string" },
+            "html": { "type": "string" }
+          },
+          "anyOf": [{ "required": ["text"] }, { "required": ["html"] }],
+          "additionalProperties": false
+        },
+        "inReplyTo": {
+          "type": "object",
+          "description": "The archived message being answered.",
+          "properties": {
+            "messageIdHeader": { "type": "string", "description": "Original RFC 5322 Message-ID header value." },
+            "archiveRef": {
+              "type": "object",
+              "properties": {
+                "bucket": { "type": "string" },
+                "key": { "type": "string" },
+                "versionId": { "type": "string" },
+                "sha256": { "type": "string", "description": "Hex SHA-256 of the archived object at import." }
+              },
+              "required": ["bucket", "key"],
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "required": ["from", "to", "subject", "body"],
+      "additionalProperties": false
+    },
+    "delivery": {
+      "type": "object",
+      "properties": {
+        "tlsRequired": { "type": "boolean", "default": true, "description": "If true the adapter must refuse or fail rather than send without TLS." },
+        "deadlineSeconds": { "type": "integer", "minimum": 1, "description": "After this long without a terminal status the broker treats the task as orphaned." }
+      },
+      "additionalProperties": false
+    },
+    "governanceLabels": {
+      "type": "array",
+      "description": "Processing and lifecycle tags. Kept by the broker; adapters must not send these to the vendor or recipient.",
+      "items": { "type": "string" }
+    }
+  },
+  "required": ["envelope", "channel", "payload"],
+  "additionalProperties": false
+}
