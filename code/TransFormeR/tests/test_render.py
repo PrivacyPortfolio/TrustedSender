@@ -1,4 +1,4 @@
-import copy, io, json, os, re, subprocess, sys, tempfile, unittest
+import copy, io, json, os, re, shutil, subprocess, sys, tempfile, unittest
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))  # repo root
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # the code under test
@@ -10,7 +10,10 @@ FORM = R.load_form(ROOT, "general-unsubscribe")
 CTX = json.load(open(os.path.join(HERE, "fixtures", "ctx.json")))
 SUB = json.load(open(os.path.join(HERE, "fixtures", "submission.general-unsubscribe.json")))
 render = lambda t, data=None, ctx=CTX, form=FORM, d=D, pin=PIN, **kw: R.render_form(form, t, data or {}, ctx, d, pin, **kw)
-pdf_text = lambda b: subprocess.run(["pdftotext", "-layout", "-", "-"], input=b, capture_output=True).stdout.decode()
+def pdf_text(b):
+    if not shutil.which("pdftotext"):  # part of Poppler, which pip does not install
+        raise unittest.SkipTest("needs pdftotext")
+    return subprocess.run(["pdftotext", "-layout", "-", "-"], input=b, capture_output=True).stdout.decode()
 
 class Dictionary(unittest.TestCase):
     def test_keys_match_generated_file(self):

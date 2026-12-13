@@ -27,9 +27,9 @@
       "sha256": "dfedfb915bdd6a6110f10eafbf7c7eb9371ee1dd1269a1b08227eac8003bb809"
     },
     "dictionary": {
-      "version": "2.0.0-draft",
+      "version": "2.1.0",
       "path": "code/data-dictionary/dictionary.source.json",
-      "sha256": "0147cf6dc92e01ebd1a33861290ad4009568bbbff4c10f0abc2be53fda356546"
+      "sha256": "634e07f7060dcbab625a577f353f842e66b42a84f0f15fa6940ccf30026a9789"
     }
   }
 }
