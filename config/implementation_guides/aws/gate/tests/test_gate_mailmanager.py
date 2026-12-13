@@ -10,7 +10,7 @@ import os
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-spec = importlib.util.spec_from_file_location("gate", os.path.join(HERE, "gate_mailmanager.py"))
+spec = importlib.util.spec_from_file_location("gate", os.path.join(HERE, "..", "gate_mailmanager.py"))
 gate = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(gate)
 

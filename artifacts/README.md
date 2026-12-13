@@ -4,7 +4,7 @@ What people and agents see. Nothing here runs, apart from one build helper in `f
 
 | Folder | What it is |
 |---|---|
-| `forms/` | Schema-driven forms: a JSON Schema plus a UI file per form. `bundle_schema.py` builds each standalone `*.schema.json` from its `*.src.schema.json` and `common.defs.schema.json`. `code/FormRenderer` turns them into HTML, PDF and more. |
+| `forms/` | Schema-driven forms: a JSON Schema plus a UI file per form. `bundle_schema.py` builds each standalone `*.schema.json` from its `*.src.schema.json` and `common.defs.schema.json`. `code/TransFormeR` turns them into HTML, PDF and more. |
 | `landing_pages/` | Web pages that contain forms, templates, or personalized information. 
   Organized into two domains: yo-ai.ai, a public platform; and privacyportfolio.com, a private business domain. |
 | `templates/` | Email, web page, voice, and SMS templates. Each uses dictionary placeholders such as `{{CP_org_name}}` and `x-` meta tags. |

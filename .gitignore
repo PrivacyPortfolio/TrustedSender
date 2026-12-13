@@ -1,0 +1,22 @@
+# Python virtual environment
+.venv/
+
+# Python temporary files
+__pycache__/
+*.pyc
+
+# Node.js dependencies
+node_modules/
+
+# Environment variables
+.env
+
+# Local archives (never commit)
+archive/
+
+# Local evidence (never commit)
+evidence/
+
+# Generated directory listings
+mytree-files.txt
+tree-files.txt

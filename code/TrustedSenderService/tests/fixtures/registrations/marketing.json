@@ -1,0 +1,13 @@
+{
+  "formType": "trusted-sender-registration",
+  "formVersion": "1.0",
+  "contactName": "Morgan Example",
+  "contactEmail": "morgan@shop.example",
+  "respondentType": "human",
+  "entityRepresented": "organization",
+  "organizationName": "Shop Example",
+  "senderDomains": [
+    "shop.example"
+  ],
+  "preferences": "Offers no more than weekly."
+}

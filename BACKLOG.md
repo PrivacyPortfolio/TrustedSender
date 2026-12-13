@@ -166,3 +166,145 @@
 | 12 | Obsolete: footer rewritten |
 | 13 | Decided: relay action in the fork; set up and test |
 | 14 | Wanted; journaling is out; design TBD |
+
+## Findings from the repository review, 2026-12-12
+
+Proposed by Claude. Priority and approach are the maintainer's call.
+
+### Fix or decide first
+
+15. **Dictionary lint: 12 errors** (`python check.py`).
+    - 9 are manifests naming files that are not there (renamed or moved, or never added).
+    - 3 are in the registration form: `preference_notes` is not a parameter of `RegisterParty` (reported twice),
+      and `agent_endpoint` is not a known identifier kind.
+16. **Discuss the dictionary, linter and manifests.** The maintainer finds them hard to work with. The goal:
+    version whole sets of artifacts together, with manifests for change management. Observed:
+    - A manifest covers one artifact, not a set.
+    - The registration and universal-unsubscribe forms each have two manifests.
+    - The linter only checks files a manifest names, so `ChangeOfAddress`, `Clinical_Lab_Results` and
+      `Vulnerability_Disclosure` templates are not checked. `README.md` says every artifact has a manifest.
+    - Proposal to discuss: one manifest per set, with a set version, listing each member (schema, UI, page,
+      email template) with a file hash. Ties in with item 6.
+17. **API authentication.** The preferences OpenAPI file declares no security scheme. Decide how a human
+    submitter, and an agent acting for a Sender, prove they may act for an address or domain.
+    Relates to items 14 and README decision 6.
+18. **Preferences handler does not run.** `trusted_sender_action.py` imports `services.trusted_sender_service`
+    (no such package) and calls `process_action` (not defined). Rewrite against `process_event`, or remove it.
+19. **`trust_classifier.py` is missing.** Its test is in `code/EmailAnalysis/tests/` and `check.py` skips it.
+    Decided 2026-12-12:
+    - Each file keeps its own version; a set records which versions belong together.
+    - We must be able to reproduce exactly what someone was sent or shown months ago.
+    - The placeholder budget is only a guard against sprawl; it may be raised.
+
+    Agreed and built as a pilot: set manifests named `<set>@<version>.manifest.json` in
+    `code/data-dictionary/sets/`, checked by `setcheck.py`; only active keys count against the budget.
+
+    Proposed, not yet agreed:
+    - Within a dictionary major version, only add keys or deprecate them; the linter enforces it.
+    - Move the other artifacts into sets, and retire the per-artifact manifests once the linter reads sets.
+    - Archive the exact bytes sent or served, outside the repo, with the hash in the event record
+      (they can hold personal data). Relates to items 6 and 13.
+    - Manifest filenames currently follow three patterns; the linter reads any `*.manifest.json`.
+29. **The universal-unsubscribe set cannot be released yet: its members disagree.**
+    - The page asks for a registration ID (UUIDv7) and creates the unsubscribe ID in the browser.
+    - The UI file has one field, a secret unsubscribe token.
+    - The schema has a token, email or phone, a choice of actions and added addresses.
+    Decide which is right. If the page is, note that anyone who learns a registration ID can unsubscribe it.
+    No email template is in the set: the Decision-Factors template links to
+    `trustedsender-unsubscribe-form.html`, which is not in the repo.
+30. **A form endpoint is hardcoded in a public repo.** `generic_form_submission_handler.js` posts to a Google
+    Apps Script URL. If it is deployed, anyone can send it requests. Check what it accepts, or replace it.
+    The pages also load the script from their own folder, but it is kept in `code/TransFormeR/`.
+31. **Two dictionary patches are unmerged.** Tried on a copy on 2026-12-12: `v2-dictionary.patch.json`
+    contains what v1 changes and more, and merging it takes the lint from 12 errors to 9 (the rest of item 15
+    is missing files). Merging v1 afterwards would remove `preference_notes`. Proposed: apply v2 with
+    `dictpatch.py`, then delete v1.
+32. A released set should not contain a `-draft` dictionary. Settle the dictionary version before the first
+    release.
+33. **Inbound decision step** (agreed 2026-12-12). It runs inside our system and reads the internal
+    `EmailReceived` record by `event_id`. Only the decision is an event, `MessageClassified`; the public schema
+    may show that it happened, but not the result. Drafted: `code/data-dictionary/message-classified.patch.json`
+    (merge after item 31, then regenerate the event contract). Still to do: the sender lookup, the classifier
+    (item 19), and who may release a held message.
+34. **Registry model** (maintainer, 2026-12-12). The dictionary is the authority where it and the registry
+    schema disagree.
+    - A TrustedSender is primarily the contact person. Those they authorize (colleagues, ESPs) send as them.
+    - Addresses are registered under a TrustedSender, often by the maintainer on their behalf.
+    - Messages are judged, not entities. A registered address does not make every message trusted.
+    - A TrustedSender may see how their messages meet their preferences and the maintainer's.
+    - A second contact at the same organization is a separate TrustedSender.
+
+    Proposed, not yet agreed: record who added each address and why; show verdicts only for addresses that
+    contact has confirmed (a shared domain does not say which contact); do not count mail that fails authentication against the sender; a separate
+    DynamoDB table from the event log.
+
+35. **Agents handling mail** (maintainer, 2026-12-12). This is what TrustedSender is for: authenticity and data
+    governance. Agents prove who they are without impersonating anyone or accessing the maintainer's inbox.
+    They read from the S3 bucket and reply out-of-band with send templates, which refer to earlier messages
+    without quoting them. Templates and pages carry no attachments or downloads, only tokens to files on
+    cloud drives.
+    Proposed: give an agent access to one message at a time, not the bucket; refer to earlier messages with a
+    purpose-made token, never a private ID; treat message content as data, not instructions.
+    - S3 access is limited and logged; agents subscribe to Kafka topics, with permissions by agent role;
+      correlation and task IDs route messages through workflows.
+    - Never alter the stored original: removing an attachment breaks DKIM verification (tried 2026-12-12).
+      Intake already records its SHA-256 and S3 version.
+    Proposed: agents get a derived copy without attachments, labeled with the original's hash; only named
+    roles may open the original; topic permissions and S3 object permissions are enforced separately.
+    Open: whether the virus verdict is still needed.
+36. **Outbound mail must pass DKIM at the recipient.** Send from a verified domain whose DKIM signature matches
+    the From address, and change nothing after signing. Before relying on a template, send it to an outside
+    mailbox and check for `dkim=pass` with our domain; then watch DMARC reports. `gate/phase1_ses_identity.py` (added 2026-12-12, to be
+    refactored) sets up Easy DKIM, MAIL FROM and required TLS. Its `test-send` defaults to an address on our own
+    domain; set `RELEASE_TO` to an outside mailbox. It has not been run by Claude.
+37. **Rewards-Seeker example**: `code/examples/rewards_seeker/`. In memory, sends nothing. Stand-ins to replace:
+    registry, S3, access broker, classifier, reply template. Not modeled: Kafka, preferences.
+38. **Universal unsubscribe page is out of date** (answers item 29). The handoff notes of 2026-12-11 and
+    `artifacts/forms/form-payload-mapping.md` say the form takes only a secret `token`. The page in the repo
+    still asks for `registrationId`. Bring in the newer page. The same notes say
+    `trustedsender-registry.schema.json` is superseded and should be deleted.
+39. **Scripts the guides or `check.py` mention that are not in the repo:** `phase1_consumer.py`, `phase1_dns.py`,
+    `phase1_eventing.py`, `phase1_mailmanager.py`.
+40. **Registry: built** in `code/TrustedSenderService/registry.py`, tested in memory and against moto. No table has
+    been created in AWS. It follows the v2 patch (root registration with its own ID). Still to do: record changes
+    as events, guard updates against two writers at once (inserts are guarded, updates are not), nested
+    registrations, preferences, tokens, key rotation, erasure. Its table (`pk`, `sk`):
+
+    | pk | sk | Holds |
+    |---|---|---|
+    | `LOOKUP#<kid>#<keyed hash>` | `-` | identifier-id for an address |
+    | `IDN#<identifier-id>` | `-` | kind, value, explicit block |
+    | `IDN#<identifier-id>` | `BIND#<entity-id>#<use>#<from>` | valid from/to, added by, confirmed |
+    | `ENT#<entity-id>` and `TS#<trusted-sender-id>` | `-` | link between contact, TrustedSender and root registration |
+    | `TS#<trusted-sender-id>` | `REG#<registration-id>` | status |
+
+41. **A sending identity per agent** (maintainer, 2026-12-12; the goal of the SES script refactor). Proposed: one
+    From address per agent on the verified domain, each agent role limited to its own address by an IAM
+    `ses:FromAddress` condition. Use a subdomain per agent only if agents need separate DKIM keys or reputation.
+42. **Registration intake: built** in `code/TrustedSenderService/registration_intake.py`, in memory only.
+    - Differs from `form-payload-mapping.md`: acceptance waits until the contact address is verified. Accepting
+      at once would let anyone register another person's address as trusted. Confirm, then update the mapping.
+    - `verification.py` (built, sending stubbed) issues the link. To build: deployment of the confirm page and
+      `confirm_handler.py` (set the page's `data-endpoint` and the link URL; API throttling; `HASH_KEY` from a
+      secret store), real sending, the root token and receipt email, and reading submissions from where
+      the Apps Script saves them.
+    - The page does not collect `jurisdiction` or `channelPreferences`, which
+      `trustedsender-registration.schema.json` requires. Decide which is right.
+
+### For agents and integrators
+
+20. No artifact carries `x-endpoint`, `x-schema-ref` or `x-agent-card`, though the dictionary defines them.
+21. Pages link to `privacyportfolio.com/.well-known/agent.json`, which is not in the repo. Say where it is kept.
+22. Add one end-to-end example: request, resulting event, response.
+
+### Repository upkeep
+
+23. Run `check.py` in CI.
+24. Add `SECURITY.md` and `CONTRIBUTING.md`.
+25. License: `LICENSE` is MIT; fill in the copyright holder. Decide whether forms, templates and docs are
+    CC BY 4.0 instead, and state that names and logos are not licensed.
+26. Pin dependency versions, including `jsdom` in `code/TransFormeR/package.json`.
+27. Duplicate files: the registry schema (`artifacts/forms/` and `code/TrustedSenderPreferences/`),
+    `bundle_schema.py` and `common.defs.schema.json` (`artifacts/forms/` and `code/data-dictionary/`),
+    and the sample receipt PDF. Pick the authoritative copy of each.
+28. `config/README.md` lists a `kafka/` guide that is not there; several guide folders hold only placeholders.

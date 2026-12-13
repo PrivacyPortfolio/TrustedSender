@@ -5,6 +5,7 @@ import sys
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # the code under test
 import idmint
 import trusted_sender_service as tss
 from test_trusted_sender_service import D, NOW, SYS, ORG, OWNER, role_ev, representations, sys_ev  # helpers only

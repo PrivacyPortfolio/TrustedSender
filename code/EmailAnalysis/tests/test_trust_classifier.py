@@ -6,6 +6,9 @@ Run:  python test_trust_classifier.py      (or: pytest test_trust_classifier.py)
 Messages are really DKIM-signed with a throwaway key and verified against a fake DNS function,
 so no network is used.
 """
+import os
+import sys
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # the code under test
 import base64
 import subprocess
 import tempfile

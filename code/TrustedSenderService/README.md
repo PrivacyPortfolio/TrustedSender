@@ -11,7 +11,11 @@ Logs TrustedSender events once, safely, and passes only their public form downst
 | `idmint.py` | ID minting primitives (random, no personal data). |
 | `race_check.py` | Run against **real** DynamoDB to prove racing retries create one event. |
 | `contract/trusted-sender-event.schema.json` | The public event contract, generated: `python trusted_sender_service.py ../data-dictionary/dictionary.source.json > contract/trusted-sender-event.schema.json` |
-| `test_*.py` | 76 tests (`pip install -r requirements-dev.txt` first). |
+| `registry.py` | Address lookup and sender class, in memory or on its own DynamoDB table |
+| `registration_intake.py` | Registration page payload to a pending TrustedSender; accept after verification |
+| `verification.py` | Single-use link that proves the contact address; sending is stubbed |
+| `confirm_handler.py` | Endpoint behind the confirm page; not deployed |
+| `tests/` | 76 tests (`pip install -r requirements-dev.txt` first). |
 
 ## How an event travels
 

@@ -26,9 +26,10 @@ for ent, spec in D["placeholderEntities"].items():
 
 # ---- 2. budget --------------------------------------------------------------------
 b = D["budget"]
-n = len(keys)
+# a deprecated attribute stays valid in old artifacts but does not count against the cap
+n = sum(1 for k in keys.values() if not D["placeholderEntities"][k["entity"]]["attributes"][k["attr"]].get("deprecated"))
 if n > b["maxPlaceholderKeys"]:
-    E(f"BUDGET: {n} placeholder keys exceeds cap of {b['maxPlaceholderKeys']}")
+    E(f"BUDGET: {n} active placeholder keys exceeds cap of {b['maxPlaceholderKeys']}")
 if len(D["events"]) > b["maxEventTypes"]:
     E(f"BUDGET: {len(D['events'])} event types exceeds cap of {b['maxEventTypes']}")
 if len(D["actions"]) > b["maxActionTypes"]:

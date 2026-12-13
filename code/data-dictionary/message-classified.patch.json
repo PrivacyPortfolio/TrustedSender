@@ -1,0 +1,19 @@
+{
+  "$comment": "Adds the MessageClassified event. Merge after v2-dictionary.patch.json. No publicEvidence: the result stays private.",
+  "events.MessageClassified": {
+    "logType": "message.classified",
+    "evidence": [
+      "emailReceivedEventId",
+      "action",
+      "reasonCode",
+      "senderClass",
+      "trustedSenderId",
+      "decidedBy",
+      "rulesSha256"
+    ],
+    "meaning": "A received message was classified. action = allow | hold | block. senderClass is the class of the matched Sender Identifier. rulesSha256 identifies the rules and lists used. A later change of decision is a new event; earlier ones are never edited."
+  },
+  "eventAuthorization.events.MessageClassified": {
+    "by": "system"
+  }
+}

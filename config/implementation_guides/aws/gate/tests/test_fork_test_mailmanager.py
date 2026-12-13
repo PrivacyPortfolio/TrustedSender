@@ -8,7 +8,7 @@ import os
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-spec = importlib.util.spec_from_file_location("fork", os.path.join(HERE, "fork_test_mailmanager.py"))
+spec = importlib.util.spec_from_file_location("fork", os.path.join(HERE, "..", "fork_test_mailmanager.py"))
 fork = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(fork)
 

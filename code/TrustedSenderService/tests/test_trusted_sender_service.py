@@ -7,10 +7,11 @@ import unittest
 from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # the code under test
 import idmint
 import trusted_sender_service as tss
 
-DICT_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data-dictionary", "dictionary.source.json")
+DICT_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "data-dictionary", "dictionary.source.json")
 with open(DICT_PATH, encoding="utf-8") as _f:
     D = json.load(_f)
 NOW = 1_796_000_000_000  # fixed clock, ms (2026-11-30)

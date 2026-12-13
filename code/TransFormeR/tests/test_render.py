@@ -1,6 +1,7 @@
 import copy, io, json, os, re, subprocess, sys, tempfile, unittest
-HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(os.path.dirname(HERE))  # repo root
+HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))  # repo root
 sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # the code under test
 import yoai_render as R
 
 D = R.load_dictionary(os.path.join(ROOT, "code", "data-dictionary", "dictionary.source.json"))
@@ -33,7 +34,7 @@ class Placeholders(unittest.TestCase):
     def test_ctx_field_conflict(self):
         with self.assertRaises(R.InvalidData): render("receipt_pdf", SUB, ctx={**CTX, "M_sent_date": "x"})
     def test_no_hardcoded_names(self):
-        with open(os.path.join(HERE, "yoai_render.py")) as fh: src = fh.read()
+        with open(os.path.join(HERE, "..", "yoai_render.py")) as fh: src = fh.read()
         for n in ("PrivacyPortfolio", "TrustedSender", "Paubox", "Example Sender"): self.assertNotIn(n, src)
 
 class Html(unittest.TestCase):
