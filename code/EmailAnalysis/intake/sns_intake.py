@@ -223,7 +223,7 @@ def main() -> int:
     ap.add_argument("--once", action="store_true", help="drain the queue and exit")
     ap.add_argument("--dry-run", action="store_true", help="in-memory store; print each event (the default without --table)")
     ap.add_argument("--table", help="DynamoDB events table name")
-    ap.add_argument("--state", default=os.environ.get("STATE_FILE", ".phase1_state.json"))
+    ap.add_argument("--state", default=os.environ.get("STATE_FILE", ".gate_state.json"))
     ap.add_argument("--prefix", default=os.environ.get("RAW_PREFIX", "raw/inbound-test/"))
     ap.add_argument("--no-hash", action="store_true", help="skip the SHA-256 of the stored object")
     a = ap.parse_args()

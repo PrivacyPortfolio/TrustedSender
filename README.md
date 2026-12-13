@@ -51,7 +51,7 @@ config/                            how AWS, Google Workspace and Kafka are set u
 | `code/data-dictionary` | `dictlint.py` runs: **12 errors** (see `BACKLOG.md`), 14 warnings (unmapped actions and domain events) | |
 | `code/TrustedSenderService` | 76 tests; DynamoDB tested against a mock | `race_check.py` on real DynamoDB; Lambda glue (`build_from_env`); Kafka against a real broker; the stream mapping applied in AWS |
 | `code/TransFormeR` | 23 Python tests; the browser test (needs `npm install` in that folder) | |
-| `code/EmailAnalysis` | `sns_intake.py` (17 tests, against mocked S3 and the real service) and `compare_eml.py` (7 tests) | `tls_audit.py` and `phase1_consumer.py`, received as-is and not run; `sns_intake.py` against a real Mail Manager notification |
+| `code/EmailAnalysis` | `sns_intake.py` (17 tests, against mocked S3 and the real service) and `compare_eml.py` (7 tests) | `tls_audit.py`, received as-is and not run; `sns_intake.py` against a real Mail Manager notification |
 | `config/implementation_guides/aws/gate` | 19 tests: every request from both scripts is valid against AWS's Mail Manager API model, and the fork's order, failure policies and IAM scope are asserted | How AWS evaluates the policy (statement order, plaintext, per-recipient duplicates), the IAM permissions, whether Google accepts the relay, and anything that calls AWS. `trust_classifier.py` is not in the repo |
 | `artifacts/templates` | Placeholders and `x-` tags pass the linter | Rendering in real mail clients |
 | `artifacts/landing_pages` | | Drafts with TODOs (see the folder's README) |

@@ -4,7 +4,12 @@
 
 **What it does.** At SMTP it rejects any connection below TLS 1.2, any recipient not in its list, optionally listed sender IP ranges, and oversized messages. Everything else is stored unclassified under `raw/inbound/`. It never touches DNS.
 
-**Run order.** `SKIP_JOURNAL_ENDPOINT=1 python ../phase1/phase1_mailmanager.py up` (missing from the repo), then `python ../phase1/phase1_eventing.py up`, then this script.
+## Setup scripts
+
+| Script | What it does |
+|---|---|
+| `gate/gate_mailmanager.py` | `storage` creates the KMS key, mail bucket and role; `up` creates the gate |
+| `gate/ses_identity.py` | SES sending identity, DKIM, custom MAIL FROM, required TLS |
 
 **Why it matters to the rest of the repo.** With Google as the MX you cannot set a TLS floor. With Mail Manager as the MX you can: this is the dictionary's `inbound-tls-minimum` control, enforced by your own server. A rejected message is never stored, so nothing in the event log shows it.
 
@@ -35,6 +40,4 @@ Why the relay replaces the recipient: an unauthenticated relay can only deliver 
 
 ## Missing, or not yet connected
 
-- `phase1_mailmanager.py` (creates the KMS key, bucket and role) and `trust_classifier.py` (named in the script) are not in the repo.
 - **Nothing delivers allowed mail from S3 to your Google mailbox.** The script says a cutover today would capture mail but not deliver it. Do not change the MX until that path exists.
-- `../phase1/phase1_dns.py` reads the state file's `ip_id` (the journal endpoint), not this script's `gate_ip_id`, so it cannot probe the gate endpoint. Use `tls_audit.py` against the A-record hostname.

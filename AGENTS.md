@@ -27,13 +27,20 @@ and do not silence the linter to get a pass.
 
 | Path | Holds | Maturity |
 |---|---|---|
-| `code/data-dictionary/` | Vocabulary, linter, manifests | Draft (2.0.0-draft), under review |
+| `code/data-dictionary/` | Vocabulary, linter, manifests | Under review; change it only with a patch and `dictpatch.py`. No `-draft` versions |
 | `code/TrustedSenderService/` | Event processor, store, forwarder, publisher | Tested against mocks only |
 | `code/TransFormeR/` | Renders forms from schemas | Tested |
 | `code/EmailAnalysis/` | Mail intake, comparison, TLS audit | Partly tested; see `README.md`, Status |
 | `code/TrustedSenderPreferences/` | OpenAPI contract and a handler | Contract only; the handler does not run |
 | `artifacts/` | Forms, pages, templates | Drafts |
 | `config/` | Vendor setup and conversion guides | AWS in progress; others mostly placeholders |
+
+## Design rules
+
+- TrustedSender stands alone. It has no hard-coded dependency on the maintainer's business or on the Yo-AI
+  platform, so another organization can run it, including as an Intermediary Party (like an ESP).
+- `x-endpoint`, `x-schema-ref` and `x-agent-card` are set by whoever generates an artifact, so it can be traced
+  to an agent. They are not fixed values in this repository.
 
 ## Conventions
 

@@ -33,7 +33,7 @@ A restored set is the source that was released. It is not proof of what one pers
 ## Changing the dictionary with a patch
 
 1. `python dictpatch.py <name>.patch.json` shows what would be added or replaced. Read any `REMOVES` line.
-2. `python dictpatch.py <name>.patch.json --apply` merges it, if nothing that works now would break.
+2. `python dictpatch.py <name>.patch.json --apply` merges it under a new version number, if nothing that works now would break.
 3. Review `git diff`, then commit the dictionary and the applied patch together.
 
 Keep one pending patch at a time. A patch written before another was merged can undo part of it.

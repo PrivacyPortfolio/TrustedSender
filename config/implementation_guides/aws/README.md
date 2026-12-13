@@ -2,7 +2,14 @@
 
 ## The inbound gate (`gate/`)
 
-`gate_mailmanager.py` creates the traffic policy, rule set and ingress endpoint that would receive yo-ai.ai's inbound mail: it refuses connections below TLS 1.2 and unknown recipients at SMTP and stores the rest. Run it after `phase1_mailmanager.py up` (with `SKIP_JOURNAL_ENDPOINT=1`) and `phase1_eventing.py up`. It never touches DNS. `gate/README.md` says what is checked, what is not, and what is missing.
+`gate_mailmanager.py` creates the traffic policy, rule set and ingress endpoint that would receive yo-ai.ai's inbound mail: it refuses connections below TLS 1.2 and unknown recipients at SMTP and stores the rest. 
+
+## Setup scripts
+
+| Script | What it does |
+|---|---|
+| `gate/gate_mailmanager.py` | `storage` creates the KMS key, mail bucket and role; `up` creates the gate |
+| `gate/ses_identity.py` | SES sending identity, DKIM, custom MAIL FROM, required TLS |
 
 `gate/fork_test_mailmanager.py` builds the test environment for the inbound three-way fork (S3, SNS to SQS to `sns_intake.py`, and an optional relay). Hostnames, certificates and DNS migration are in `hosting-and-dns.md`.
 

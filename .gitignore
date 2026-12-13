@@ -20,3 +20,6 @@ evidence/
 # Generated directory listings
 mytree-files.txt
 tree-files.txt
+
+# Local AWS setup state (account-specific, never commit)
+.gate_state.json

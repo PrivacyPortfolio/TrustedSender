@@ -219,8 +219,9 @@ Proposed by Claude. Priority and approach are the maintainer's call.
     contains what v1 changes and more, and merging it takes the lint from 12 errors to 9 (the rest of item 15
     is missing files). Merging v1 afterwards would remove `preference_notes`. Proposed: apply v2 with
     `dictpatch.py`, then delete v1.
-32. A released set should not contain a `-draft` dictionary. Settle the dictionary version before the first
-    release.
+32. **No `-draft` dictionary versions** (maintainer, 2026-12-13). `dictpatch.py` now numbers each merge:
+    the first turns 2.0.0-draft into 2.0.0.
+
 33. **Inbound decision step** (agreed 2026-12-12). It runs inside our system and reads the internal
     `EmailReceived` record by `event_id`. Only the decision is an event, `MessageClassified`; the public schema
     may show that it happened, but not the result. Drafted: `code/data-dictionary/message-classified.patch.json`
@@ -254,7 +255,7 @@ Proposed by Claude. Priority and approach are the maintainer's call.
     Open: whether the virus verdict is still needed.
 36. **Outbound mail must pass DKIM at the recipient.** Send from a verified domain whose DKIM signature matches
     the From address, and change nothing after signing. Before relying on a template, send it to an outside
-    mailbox and check for `dkim=pass` with our domain; then watch DMARC reports. `gate/phase1_ses_identity.py` (added 2026-12-12, to be
+    mailbox and check for `dkim=pass` with our domain; then watch DMARC reports. `gate/ses_identity.py` (added 2026-12-12, to be
     refactored) sets up Easy DKIM, MAIL FROM and required TLS. Its `test-send` defaults to an address on our own
     domain; set `RELEASE_TO` to an outside mailbox. It has not been run by Claude.
 37. **Rewards-Seeker example**: `code/examples/rewards_seeker/`. In memory, sends nothing. Stand-ins to replace:
@@ -263,8 +264,9 @@ Proposed by Claude. Priority and approach are the maintainer's call.
     `artifacts/forms/form-payload-mapping.md` say the form takes only a secret `token`. The page in the repo
     still asks for `registrationId`. Bring in the newer page. The same notes say
     `trustedsender-registry.schema.json` is superseded and should be deleted.
-39. **Scripts the guides or `check.py` mention that are not in the repo:** `phase1_consumer.py`, `phase1_dns.py`,
-    `phase1_eventing.py`, `phase1_mailmanager.py`.
+39. **`phase1_` files: done** (2026-12-13). `gate_mailmanager.py storage` now creates the KMS key, bucket and role
+    (tested against moto only). SES setup is `gate/ses_identity.py`. Dropped: the consumer (`sns_intake.py`
+    replaces it), S3 eventing (nothing reads S3 events now) and the DNS script (`tls_audit.py` probes TLS).
 40. **Registry: built** in `code/TrustedSenderService/registry.py`, tested in memory and against moto. No table has
     been created in AWS. It follows the v2 patch (root registration with its own ID). Still to do: record changes
     as events, guard updates against two writers at once (inserts are guarded, updates are not), nested
@@ -293,18 +295,35 @@ Proposed by Claude. Priority and approach are the maintainer's call.
 
 ### For agents and integrators
 
-20. No artifact carries `x-endpoint`, `x-schema-ref` or `x-agent-card`, though the dictionary defines them.
-21. Pages link to `privacyportfolio.com/.well-known/agent.json`, which is not in the repo. Say where it is kept.
+20. **Closed, by design** (2026-12-13). `x-endpoint`, `x-schema-ref` and `x-agent-card` are set by the agent that
+    generates an artifact. What remains is item 43.
+21. **Closed** (2026-12-13). The agent card belongs to the Yo-AI Assurance Platform and is not kept here. It is
+    moving to yo-ai.ai, with a copy on privacyportfolio.com that points there.
 22. Add one end-to-end example: request, resulting event, response.
 
 ### Repository upkeep
 
-23. Run `check.py` in CI.
+23. **CI**: `.github/workflows/check.yml` runs `check.py` on Linux and Windows at each push. It stays red until
+    the lint is clean. Close once a run appears on GitHub.
+
 24. Add `SECURITY.md` and `CONTRIBUTING.md`.
 25. License: `LICENSE` is MIT; fill in the copyright holder. Decide whether forms, templates and docs are
     CC BY 4.0 instead, and state that names and logos are not licensed.
 26. Pin dependency versions, including `jsdom` in `code/TransFormeR/package.json`.
-27. Duplicate files: the registry schema (`artifacts/forms/` and `code/TrustedSenderPreferences/`),
-    `bundle_schema.py` and `common.defs.schema.json` (`artifacts/forms/` and `code/data-dictionary/`),
-    and the sample receipt PDF. Pick the authoritative copy of each.
+27. **Duplicate files.** Proposed: keep `bundle_schema.py` and `common.defs.schema.json` in `artifacts/forms/`,
+    keep the sample receipt in `code/TransFormeR/samples/`, delete both copies of the superseded registry schema.
+    Still to compare: the two sets of email templates (manifests use the lowercase names), the `claude-v2` pages,
+    the `my-` and `v1-my_` files, and `dynamodb_store.py` and `test_sns_intake.py` under
+    `config/implementation_guides/aws/`.
 28. `config/README.md` lists a `kafka/` guide that is not there; several guide folders hold only placeholders.
+
+43. `TransFormeR` does not write `x-endpoint`, `x-schema-ref` or `x-agent-card`. Let the caller pass them, and leave
+    them out when not given.
+44. **Hard-coded domains.** Pages, schemas and scripts name `yo-ai.ai` and `privacyportfolio.com`. To run
+    standalone (or as an Intermediary Party), move them into configuration.
+
+45. **The gate notifies nothing.** Its rules only write to S3, so `sns_intake.py` never hears of new mail. Prove
+    "Publish to SNS" with the fork test, then add it to the gate, with a dead-letter queue and alarms.
+46. Dropped with the old scripts, to rebuild if wanted: capturing sent mail (`raw/journal/`), matching a reply to
+    a task from its headers, comparing S3's checksum, probing that an unknown recipient is refused.
+47. Decide whether the mail bucket needs S3 Object Lock. It is versioned, which alone does not stop deletion.

@@ -9,7 +9,7 @@ import json, re, sys, glob, os
 from html.parser import HTMLParser
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-D = json.load(open(os.path.join(HERE, "dictionary.source.json")))
+D = json.load(open(os.path.join(HERE, "dictionary.source.json"), encoding="utf-8"))
 errors, warnings = [], []
 E = lambda m: errors.append(m)
 W = lambda m: warnings.append(m)
@@ -62,8 +62,8 @@ def walk(o):
         for v in o: yield from walk(v)
 
 used = set()
-MT = {json.load(open(m))["message_type"] for m in glob.glob(os.path.join(HERE, "manifests", "*.manifest.json"))}
-CAMP = {o["const"] for o in json.load(open(os.path.join(HERE, "..", "..", "artifacts", "forms", "common.defs.schema.json")))["$defs"]["campaignList"]["items"]["oneOf"]}
+MT = {json.load(open(m, encoding="utf-8"))["message_type"] for m in glob.glob(os.path.join(HERE, "manifests", "*.manifest.json"))}
+CAMP = {o["const"] for o in json.load(open(os.path.join(HERE, "..", "..", "artifacts", "forms", "common.defs.schema.json"), encoding="utf-8"))["$defs"]["campaignList"]["items"]["oneOf"]}
 PH = re.compile(r"\{\{\s*([A-Za-z0-9_]+)\s*\}\}")
 
 def check_key(k, where):
@@ -128,7 +128,7 @@ def check_meta(path, mt, profile):
 
 # ---- 4. check each manifest -------------------------------------------------------
 for mf in sorted(glob.glob(os.path.join(HERE, "manifests", "*.manifest.json"))):
-    M = json.load(open(mf)); mt = M["message_type"]; base = os.path.dirname(mf)
+    M = json.load(open(mf, encoding="utf-8")); mt = M["message_type"]; base = os.path.dirname(mf)
     req = M["requires"]["dictionary"]
     if not satisfies(D["dictionaryVersion"], req):
         E(f"{mt}: requires dictionary {req} but current is {D['dictionaryVersion']}")
@@ -141,12 +141,12 @@ for mf in sorted(glob.glob(os.path.join(HERE, "manifests", "*.manifest.json"))):
         path = os.path.normpath(os.path.join(base, rel))
         if not os.path.exists(path): E(f"{mt}: file missing: {rel}"); continue
         if kind == "schema":
-            for k in PH.findall(open(path).read()): check_key(k, f"{mt} schema")
+            for k in PH.findall(open(path, encoding="utf-8").read()): check_key(k, f"{mt} schema")
         if kind in ("template", "page"):
-            for k in PH.findall(open(path).read()): check_key(k, f"{mt} {kind}")
+            for k in PH.findall(open(path, encoding="utf-8").read()): check_key(k, f"{mt} {kind}")
             check_meta(path, mt, M.get("tagProfile", "page" if kind == "page" else "message"))
         if kind == "ui":
-            ui = json.load(open(path))
+            ui = json.load(open(path, encoding="utf-8"))
             text = json.dumps(ui)
             for k in PH.findall(text): check_key(k, f"{mt} ui text")
             for node in walk(ui):
@@ -326,5 +326,5 @@ for e in errors: print("ERROR", e)
 print(f"\n{len(errors)} error(s), {len(warnings)} warning(s)")
 if "--emit" in sys.argv:
     out = sys.argv[sys.argv.index("--emit") + 1]
-    json.dump({"dictionaryVersion": D["dictionaryVersion"], "keys": sorted(keys)}, open(out, "w"), indent=1)
+    json.dump({"dictionaryVersion": D["dictionaryVersion"], "keys": sorted(keys)}, open(out, "w", encoding="utf-8"), indent=1)
 sys.exit(1 if errors else 0)

@@ -7,7 +7,9 @@ Needs boto3 (the tests skip without it).
 """
 import importlib.util
 import os
+import tempfile
 import unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 spec = importlib.util.spec_from_file_location("gate", os.path.join(HERE, "..", "gate_mailmanager.py"))
@@ -86,6 +88,29 @@ class GateLogic(unittest.TestCase):
         for s in gate.build_policy_statements(VARIANTS["blocked cidr and capture on"]):
             for c in s["Conditions"]:
                 self.assertIn(next(iter(c)), {"StringExpression", "TlsExpression", "IpExpression"})
+
+
+try:
+    from moto import mock_aws
+except ImportError:  # pragma: no cover
+    mock_aws = None
+
+
+@unittest.skipIf(mock_aws is None, "needs boto3 and moto")
+class Storage(unittest.TestCase):
+    def test_creates_what_the_rules_need_and_can_run_again(self):
+        with mock_aws(), tempfile.TemporaryDirectory() as tmp, \
+                mock.patch.object(gate, "STATE_FILE", os.path.join(tmp, "state.json")), \
+                mock.patch.object(gate, "REGION", "us-east-1"), mock.patch.object(gate.time, "sleep"):
+            gate.storage()
+            first = gate.load_state()
+            gate.storage()
+            self.assertEqual(gate.load_state(), first)
+            self.assertEqual(sorted(first), ["bucket", "kms_arn", "role_arn"])
+            s3 = boto3.client("s3", region_name="us-east-1")
+            self.assertEqual(s3.get_bucket_versioning(Bucket=first["bucket"])["Status"], "Enabled")
+            rule = s3.get_bucket_encryption(Bucket=first["bucket"])["ServerSideEncryptionConfiguration"]["Rules"][0]
+            self.assertEqual(rule["ApplyServerSideEncryptionByDefault"]["KMSMasterKeyID"], first["kms_arn"])
 
 
 if __name__ == "__main__":

@@ -5,7 +5,7 @@
 
 Needs code/TrustedSenderService/requirements-dev.txt for the DynamoDB and contract tests (they skip without it).
 The browser test (code/TransFormeR/tests/dom_test.js) runs only if Node is installed and `npm install` was run in that folder.
-Not covered: anything that calls AWS (the setup scripts, race_check.py), tls_audit.py, phase1_consumer.py, and the
+Not covered: anything that calls AWS (the setup scripts, race_check.py), tls_audit.py, and the
 trust classifier tests (trust_classifier.py is not in the repo).
 """
 import os

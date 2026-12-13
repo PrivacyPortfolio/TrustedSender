@@ -3,11 +3,13 @@
 
     python dictpatch.py <name>.patch.json
     python dictpatch.py <name>.patch.json --apply
+    python dictpatch.py <name>.patch.json --apply --major   # needed if the patch removes anything
 
 A patch is an object of {"dotted.path": value}. Each value replaces what is at that path, or adds it.
---apply also runs check.py before and after. If the patch causes a new lint error or breaks a check that
-passed, the dictionary is put back. Otherwise it adds a changelog entry, updates the dictionary hash in
-draft sets and moves the patch to patches/applied/.
+--apply also gives the dictionary its new version: MINOR, or MAJOR with --major. A leftover "-draft" is
+dropped instead, so 2.0.0-draft becomes 2.0.0. It runs check.py before and after. If the patch causes a new lint error or breaks a check that
+passed, the dictionary is put back. Otherwise it adds a changelog entry, regenerates generated-keys.json
+and the event contract, updates draft sets and moves the patch to patches/applied/.
 """
 import glob
 import hashlib
@@ -18,6 +20,7 @@ import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+os.environ["PYTHONUTF8"] = "1"  # for the scripts run below, on Windows
 ROOT = os.path.dirname(os.path.dirname(HERE))
 
 
@@ -43,13 +46,30 @@ def merge(dictionary, patch):
     return changes
 
 
+def next_version(current, major):
+    if current.endswith("-draft"):
+        return current[: -len("-draft")]
+    x, y, _ = (int(n) for n in current.split("."))
+    return f"{x + 1}.0.0" if major else f"{x}.{y + 1}.0"
+
+
+def regenerate():
+    """Files that carry the dictionary version."""
+    subprocess.run([sys.executable, "dictlint.py", "--emit", "generated-keys.json"], cwd=HERE, capture_output=True, check=False)
+    service = os.path.join(ROOT, "code", "TrustedSenderService")
+    p = subprocess.run([sys.executable, "trusted_sender_service.py", os.path.join(HERE, "dictionary.source.json")],
+                       cwd=service, capture_output=True, check=True)
+    with open(os.path.join(service, "contract", "trusted-sender-event.schema.json"), "wb") as f:
+        f.write(p.stdout.replace(b"\r\n", b"\n"))
+
+
 def failures():
     """What is wrong now: each lint error, and the name of each other check that fails."""
-    lint = subprocess.run([sys.executable, "dictlint.py"], cwd=HERE, capture_output=True, text=True)
+    lint = subprocess.run([sys.executable, "dictlint.py"], cwd=HERE, capture_output=True, text=True, encoding="utf-8", errors="replace")
     found = {line for line in lint.stdout.splitlines() if line.startswith("ERROR")}
     if lint.returncode != 0 and not found:
         found.add("dictlint.py crashed: " + lint.stderr.strip().splitlines()[-1])
-    checks = subprocess.run([sys.executable, os.path.join(ROOT, "check.py")], capture_output=True, text=True)
+    checks = subprocess.run([sys.executable, os.path.join(ROOT, "check.py")], capture_output=True, text=True, encoding="utf-8", errors="replace")
     for line in checks.stdout.splitlines():
         # the lint is counted error by error above; set hashes are updated after the checks
         if line.startswith("FAIL ") and "dictionary lint" not in line and "artifact sets" not in line:
@@ -57,19 +77,20 @@ def failures():
     return found
 
 
-def rehash_drafts(content):
+def rehash_drafts(content, version):
     for path in glob.glob(os.path.join(HERE, "sets", "*.manifest.json")):
         with open(path, encoding="utf-8") as f:
             manifest = json.load(f)
         member = manifest["members"].get("dictionary")
         if manifest["status"] == "draft" and member:
             member["sha256"] = hashlib.sha256(content).hexdigest()
+            member["version"] = version
             with open(path, "w", encoding="utf-8", newline="\n") as f:
                 f.write(json.dumps(manifest, indent=2) + "\n")
 
 
 def main(argv):
-    if not argv or argv[1:] not in ([], ["--apply"]):
+    if not argv or argv[1:] not in ([], ["--apply"], ["--apply", "--major"]):
         print(__doc__)
         return 2
     source = os.path.join(HERE, "dictionary.source.json")
@@ -83,7 +104,13 @@ def main(argv):
     if not changes or "--apply" not in argv:
         return 0
 
+    major = "--major" in argv
+    if any("REMOVES" in c for c in changes) and not major:
+        print("refused: the patch removes something. That is a breaking change; add --major.")
+        return 1
     before = failures()
+    version = next_version(dictionary["dictionaryVersion"], major)
+    dictionary["dictionaryVersion"] = version
     dictionary["changelog"].append({"version": dictionary["dictionaryVersion"],
                                     "changes": [f"Merged {os.path.basename(argv[0])}: {len(changes)} change(s)."]
                                     + [" ".join(c.split()) for c in changes]})
@@ -98,11 +125,12 @@ def main(argv):
             f.write(original)
         print("refused, dictionary unchanged. It would cause:\n" + "\n".join(sorted(after - before)))
         return 1
-    rehash_drafts(content)
+    regenerate()
+    rehash_drafts(content, version)
     applied = os.path.join(HERE, "patches", "applied")
     os.makedirs(applied, exist_ok=True)
     shutil.move(argv[0], os.path.join(applied, os.path.basename(argv[0])))
-    print(f"applied. problems: {len(before)} before, {len(after)} after")
+    print(f"applied as {version}. problems: {len(before)} before, {len(after)} after")
     return 0
 
 
