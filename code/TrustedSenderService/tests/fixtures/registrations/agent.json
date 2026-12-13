@@ -1,0 +1,10 @@
+{
+  "formType": "trusted-sender-registration",
+  "formVersion": "1.0",
+  "contactName": "Sam Example",
+  "contactEmail": "sam@agency.example",
+  "respondentType": "agent",
+  "entityRepresented": "person",
+  "agentIdentifier": "agency-agent",
+  "agentEndpoint": "https://agency.example/a2a"
+}

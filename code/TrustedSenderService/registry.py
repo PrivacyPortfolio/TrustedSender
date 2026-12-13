@@ -1,0 +1,244 @@
+"""registry: who is behind an address, and what class that address has right now.
+
+    address -> normalize -> keyed hash -> identifier -> binding -> TrustedSender -> registration status
+                                              \\-> explicit block
+
+One Registry, two stores: MemoryItems for tests and examples, DynamoItems for one DynamoDB table
+(partition key `pk`, sort key `sk`). This table is separate from the event log: it changes over time and holds
+personal data. Email addresses only, for now. Changes are not yet recorded as events.
+"""
+from __future__ import annotations
+
+import hashlib
+import hmac
+import re
+import secrets
+import unicodedata
+from dataclasses import dataclass
+from datetime import datetime, timezone
+
+import idmint
+
+# registration statuses and the moves between them, as in the dictionary
+NEXT = {"pending": ("accepted", "revoked"), "accepted": ("suspended", "revoked"),
+        "suspended": ("accepted", "revoked"), "revoked": ()}
+_ADDR = re.compile(r"^[^@\s<>,;\"()\[\]\\:]+@[^@\s<>,;\"()\[\]\\:]+$")
+
+
+class Exists(Exception):
+    pass
+
+
+def normalize_email(address: str) -> str:
+    """The dictionary's rule: trim, NFC, lowercase, IDNA domain, keep +tags, reject what is not an address."""
+    value = unicodedata.normalize("NFC", address.strip()).lower()
+    if not _ADDR.match(value):
+        raise ValueError("not an email address")
+    local, domain = value.split("@")
+    return local + "@" + domain.encode("idna").decode("ascii")
+
+
+def now() -> str:
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%fZ")  # fixed width, so strings sort
+
+
+class MemoryItems:
+    def __init__(self):
+        self.items = {}
+
+    def get(self, pk, sk):
+        item = self.items.get((pk, sk))
+        return dict(item) if item else None
+
+    def query(self, pk, prefix):
+        return [dict(v) for (p, s), v in sorted(self.items.items()) if p == pk and s.startswith(prefix)]
+
+    def put(self, *rows, new=False):
+        """Write rows of (pk, sk, item) together. With new=True, none is written if any already exists."""
+        if new and any((pk, sk) in self.items for pk, sk, _ in rows):
+            raise Exists()
+        for pk, sk, item in rows:
+            self.items[(pk, sk)] = dict(item, pk=pk, sk=sk)
+
+
+class DynamoItems:
+    """Values are strings and booleans; None is left out."""
+
+    def __init__(self, client, table_name: str):
+        self.client, self.table = client, table_name
+
+    @staticmethod
+    def create_table(client, table_name: str) -> None:
+        client.create_table(
+            TableName=table_name, BillingMode="PAY_PER_REQUEST",
+            AttributeDefinitions=[{"AttributeName": n, "AttributeType": "S"} for n in ("pk", "sk")],
+            KeySchema=[{"AttributeName": "pk", "KeyType": "HASH"}, {"AttributeName": "sk", "KeyType": "RANGE"}])
+        client.get_waiter("table_exists").wait(TableName=table_name)
+
+    @staticmethod
+    def _plain(item):
+        return {k: v["BOOL"] if "BOOL" in v else v["S"] for k, v in item.items()}
+
+    def get(self, pk, sk):
+        r = self.client.get_item(TableName=self.table, Key={"pk": {"S": pk}, "sk": {"S": sk}}, ConsistentRead=True)
+        return self._plain(r["Item"]) if "Item" in r else None
+
+    def query(self, pk, prefix):
+        pages = self.client.get_paginator("query").paginate(
+            TableName=self.table, ConsistentRead=True,
+            KeyConditionExpression="pk = :p AND begins_with(sk, :s)",
+            ExpressionAttributeValues={":p": {"S": pk}, ":s": {"S": prefix}})
+        return [self._plain(i) for page in pages for i in page["Items"]]
+
+    def put(self, *rows, new=False):
+        writes = []
+        for pk, sk, item in rows:
+            values = {k: {"BOOL": v} if isinstance(v, bool) else {"S": v}
+                      for k, v in dict(item, pk=pk, sk=sk).items() if v is not None}
+            put = {"TableName": self.table, "Item": values}
+            if new:
+                put["ConditionExpression"] = "attribute_not_exists(pk)"
+            writes.append({"Put": put})
+        try:
+            self.client.transact_write_items(TransactItems=writes)
+        except self.client.exceptions.TransactionCanceledException as e:
+            if any(r.get("Code") == "ConditionalCheckFailed" for r in e.response.get("CancellationReasons", [])):
+                raise Exists() from e
+            raise
+
+
+@dataclass(frozen=True)
+class Match:
+    sender_class: str                 # TrustedSender | VisitingSender | UnknownSender | UnTrustedSender
+    identifier_id: str | None = None
+    visible_to: str | None = None     # the one trusted-sender-id that may see verdicts for this address
+
+
+class Registry:
+    def __init__(self, items, key: bytes, key_id: str = "k1"):
+        self.items, self.key, self.key_id = items, key, key_id  # the key belongs in KMS or Secrets Manager
+
+    # -- addresses
+    def _lookup_key(self, address):
+        digest = hmac.new(self.key, b"email\0" + normalize_email(address).encode(), hashlib.sha256).hexdigest()
+        return f"LOOKUP#{self.key_id}#{digest}"
+
+    def find(self, address):
+        row = self.items.get(self._lookup_key(address), "-")
+        return row["identifier_id"] if row else None
+
+    def resolve_or_create(self, address):
+        found = self.find(address)
+        if found:
+            return found
+        identifier_id = "idn_" + idmint._b32(secrets.token_bytes(16))
+        try:
+            self.items.put((self._lookup_key(address), "-", {"identifier_id": identifier_id}),
+                           (f"IDN#{identifier_id}", "-", {"kind": "email", "value": normalize_email(address),
+                                                          "blocked": False}), new=True)
+        except Exists:  # someone else created it first
+            return self.find(address)
+        return identifier_id
+
+    def set_block(self, address, blocked=True):
+        """The maintainer's own block. It works for senders who never registered."""
+        pk = f"IDN#{self.resolve_or_create(address)}"
+        self.items.put((pk, "-", dict(self.items.get(pk, "-"), blocked=blocked)))
+
+    # -- TrustedSenders: one per contact person, each with a root registration
+    def add_trusted_sender(self, status="pending", record=None):
+        """record = (key, text): the submission this came from. It is stored once, so a repeat raises Exists."""
+        if status not in NEXT:
+            raise ValueError("unknown status")
+        entity_id = idmint.mint_entity_id()
+        tsid = idmint._b32(secrets.token_bytes(16))
+        registration_id = idmint.mint_event_id()[0]  # a UUIDv7
+        link = {"trusted_sender_id": tsid, "registration_id": registration_id, "entity_id": entity_id}
+        rows = [(f"ENT#{entity_id}", "-", link), (f"TS#{tsid}", "-", link),
+                (f"TS#{tsid}", f"REG#{registration_id}", {"status": status})]
+        if record:
+            key, text = record
+            rows.append((f"SUB#{key}", "-", {"trusted_sender_id": tsid, "payload": text}))
+            rows.append((f"TS#{tsid}", "SUB", {"key": key}))
+        self.items.put(*rows, new=True)
+        return tsid
+
+    def submission(self, key):
+        return self.items.get(f"SUB#{key}", "-")
+
+    def submission_of(self, tsid):
+        row = self.items.get(f"TS#{tsid}", "SUB")
+        return self.submission(row["key"]) if row else None
+
+    def status(self, tsid):
+        link = self._root(tsid)
+        return self.items.get(f"TS#{tsid}", f"REG#{link['registration_id']}")["status"]
+
+    def entity_of(self, tsid):
+        return self._root(tsid)["entity_id"]
+
+    def _root(self, tsid):
+        link = self.items.get(f"TS#{tsid}", "-")
+        if not link:
+            raise KeyError("unknown trusted-sender-id")
+        return link
+
+    def set_status(self, tsid, status):
+        link = self._root(tsid)
+        pk, sk = f"TS#{tsid}", f"REG#{link['registration_id']}"
+        row = self.items.get(pk, sk)
+        if status not in NEXT[row["status"]]:
+            raise ValueError(f"cannot go from {row['status']} to {status}")
+        self.items.put((pk, sk, dict(row, status=status)))
+
+    # -- bindings: history is kept; a binding is closed, never removed
+    def bind(self, address, tsid, added_by, confirmed=False, use="sent-from", at=None):
+        identifier_id = self.resolve_or_create(address)
+        entity_id, at = self._root(tsid)["entity_id"], at or now()
+        self.items.put((f"IDN#{identifier_id}", f"BIND#{entity_id}#{use}#{at}",
+                        {"entity_id": entity_id, "use": use, "valid_from": at, "added_by": added_by,
+                         "confirmed": confirmed}), new=True)
+
+    def _current(self, identifier_id, at):
+        return [b for b in self.items.query(f"IDN#{identifier_id}", "BIND#")
+                if b["valid_from"] <= at and (not b.get("valid_to") or at < b["valid_to"])]
+
+    def bound(self, identifier_id, entity_id):
+        return any(b["entity_id"] == entity_id for b in self._current(identifier_id, now()))
+
+    def _change_bindings(self, address, tsid, **change):
+        identifier_id, entity_id = self.find(address), self._root(tsid)["entity_id"]
+        for b in self._current(identifier_id, now()) if identifier_id else []:
+            if b["entity_id"] == entity_id:
+                self.items.put((b["pk"], b["sk"], dict(b, **change)))
+
+    def confirm(self, address, tsid):
+        """The contact confirmed the address is theirs, so they may see verdicts for it."""
+        self._change_bindings(address, tsid, confirmed=True)
+
+    def unbind(self, address, tsid):
+        self._change_bindings(address, tsid, valid_to=now())
+
+    # -- the question inbound mail asks
+    def lookup(self, address, at=None) -> Match:
+        try:
+            identifier_id = self.find(address)
+        except ValueError:
+            return Match("UnknownSender")
+        if not identifier_id:
+            return Match("UnknownSender")
+        if self.items.get(f"IDN#{identifier_id}", "-")["blocked"]:
+            return Match("UnTrustedSender", identifier_id)
+        accepted = {}  # trusted-sender-id -> has this contact confirmed the address
+        for b in self._current(identifier_id, at or now()):
+            if b["use"] != "sent-from":
+                continue
+            link = self.items.get(f"ENT#{b['entity_id']}", "-")
+            tsid = link["trusted_sender_id"]
+            if self.items.get(f"TS#{tsid}", f"REG#{link['registration_id']}")["status"] == "accepted":
+                accepted[tsid] = accepted.get(tsid, False) or b["confirmed"]
+        if not accepted:
+            return Match("VisitingSender", identifier_id)
+        # a shared address (an ESP, say) is trusted, but its verdicts are shown to nobody
+        visible = next(iter(accepted)) if len(accepted) == 1 and all(accepted.values()) else None
+        return Match("TrustedSender", identifier_id, visible)

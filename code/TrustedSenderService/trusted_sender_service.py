@@ -53,6 +53,8 @@ FORMATS = {  # one pattern per idKind; the service refuses to start if the dicti
     "message-id": _UUID7,
     "correlation-id": _UUID7,
     "resource-id": _UUID7,
+    "registration-id": _UUID7,  # in the dictionary once v2-dictionary.patch.json is merged
+    "token-id": _UUID7,
     "trusted-sender-id": rf"^{_B32}$",
 }
 ACTOR_TYPES = ("human", "agent", "system")

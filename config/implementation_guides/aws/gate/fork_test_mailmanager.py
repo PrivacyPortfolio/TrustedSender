@@ -7,7 +7,7 @@ fork_test_mailmanager.py -- TEST environment for the inbound three-way fork on S
     python fork_test_mailmanager.py status    # endpoint hostname, queue depths
     python fork_test_mailmanager.py down      # delete everything this script created (bucket and KMS key are kept)
 
-Prerequisite: the bucket and KMS key in the state file (written by phase1_mailmanager). This script never touches DNS.
+Prerequisite: the bucket and KMS key in the state file (written by `gate_mailmanager.py storage). This script never touches DNS.
 
 THE FORK. One rule, no conditions, these actions in this order:
   1. WriteToS3      the raw message as received, under raw/inbound-test/            (CONTINUE on failure)
@@ -41,7 +41,7 @@ import sys
 import time
 
 REGION = os.environ.get("REGION", "us-east-1")
-STATE_FILE = os.environ.get("STATE_FILE", ".phase1_state.json")
+STATE_FILE = os.environ.get("STATE_FILE", ".gate_state.json")
 
 NAME_TP, NAME_RS, NAME_IP = "yo-ai-fork-test-tp", "yo-ai-fork-test-rules", "yo-ai-fork-test-ingress"
 NAME_RELAY, NAME_TOPIC = "yo-ai-fork-test-relay", "yo-ai-fork-test-notify"
@@ -173,7 +173,7 @@ def up():
     st = load_state()
     for k in ("bucket", "kms_arn"):
         if k not in st:
-            sys.exit(f"State is missing {k}. Run phase1_mailmanager first.")
+            sys.exit(f"State is missing {k}. Run: python gate_mailmanager.py storage")
     mm, sqs, sns, iam, sts = _clients()
     account = sts.get_caller_identity()["Account"]
 

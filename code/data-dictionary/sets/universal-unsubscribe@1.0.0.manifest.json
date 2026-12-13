@@ -1,0 +1,35 @@
+{
+  "$comment": "Pilot set. Draft: the schema, UI and page describe different forms (BACKLOG.md, item 29). Paths are from the repo root.",
+  "set": "universal-unsubscribe",
+  "version": "1.0.0",
+  "status": "draft",
+  "members": {
+    "schema": {
+      "version": "1.0.0",
+      "path": "artifacts/forms/trustedsender-universal-unsubscribe.schema.json",
+      "sha256": "881efa023dc1f438cef29760dbaa158338e4af4c3937b3d0e661eed05ec89af7"
+    },
+    "ui": {
+      "version": "1.0.0",
+      "path": "artifacts/forms/trustedsender-universal-unsubscribe.ui.json",
+      "sha256": "e1efbee662b11a357a5ebbf8457b0766d4b886395316fa0dac2d9e90b197f4a5"
+    },
+    "page": {
+      "version": "1.0.0",
+      "path": "artifacts/landing_pages/privacyportfolio.com/trusted_sender/universal_unsubscribe/trustedsender-unregister.html",
+      "servedAs": "trustedsender-unregister.html",
+      "sha256": "4798405bb8a0b7919f6436edb18896e587091a29eec2bf4ef5b1509ad65aa511"
+    },
+    "submitScript": {
+      "version": "1.0.0",
+      "path": "code/TransFormeR/generic_form_submission_handler.js",
+      "servedAs": "generic_form_submission_handler.js",
+      "sha256": "dfedfb915bdd6a6110f10eafbf7c7eb9371ee1dd1269a1b08227eac8003bb809"
+    },
+    "dictionary": {
+      "version": "2.1.0",
+      "path": "code/data-dictionary/dictionary.source.json",
+      "sha256": "634e07f7060dcbab625a577f353f842e66b42a84f0f15fa6940ccf30026a9789"
+    }
+  }
+}

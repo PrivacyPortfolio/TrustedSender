@@ -1,21 +1,15 @@
 # AWS
 
-## The `phase1/` scripts (received as-is; not run here)
-
-They all read `.phase1_state.json`, which `phase1_mailmanager.py` writes. **That script is not in the repo**; add it before running these.
-
-| Order | Script | What it does |
-|---|---|---|
-| 1 | `phase1_mailmanager.py` (missing) | Creates the Mail Manager ingress endpoint and the raw-mail bucket |
-| 2 | `phase1_eventing.py up` | S3 ObjectCreated to SQS with a dead-letter queue and two alarms (dead letters; oldest message over 15 minutes) |
-| 3 | `phase1_dns.py plan / apply / verify / probe` | Points `journal.yo-ai.ai` at the endpoint; `probe` checks STARTTLS and recipient policy and sends no mail |
-| 4 | `phase1_ses_identity.py create / records / apply-dns / status / test-send` | SES identity, DKIM, custom MAIL FROM and a TLS-required configuration set |
-
-The Route 53 upsert code is duplicated in `phase1_dns.py` and `phase1_ses_identity.py`; it should become one shared function.
-
 ## The inbound gate (`gate/`)
 
-`gate_mailmanager.py` creates the traffic policy, rule set and ingress endpoint that would receive yo-ai.ai's inbound mail: it refuses connections below TLS 1.2 and unknown recipients at SMTP and stores the rest. Run it after `phase1_mailmanager.py up` (with `SKIP_JOURNAL_ENDPOINT=1`) and `phase1_eventing.py up`. It never touches DNS. `gate/README.md` says what is checked, what is not, and what is missing.
+`gate_mailmanager.py` creates the traffic policy, rule set and ingress endpoint that would receive yo-ai.ai's inbound mail: it refuses connections below TLS 1.2 and unknown recipients at SMTP and stores the rest. 
+
+## Setup scripts
+
+| Script | What it does |
+|---|---|
+| `gate/gate_mailmanager.py` | `storage` creates the KMS key, mail bucket and role; `up` creates the gate |
+| `gate/ses_identity.py` | SES sending identity, DKIM, custom MAIL FROM, required TLS |
 
 `gate/fork_test_mailmanager.py` builds the test environment for the inbound three-way fork (S3, SNS to SQS to `sns_intake.py`, and an optional relay). Hostnames, certificates and DNS migration are in `hosting-and-dns.md`.
 

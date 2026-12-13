@@ -1,0 +1,9 @@
+{
+  "formType": "trusted-sender-registration",
+  "formVersion": "1.0",
+  "contactName": "x",
+  "contactEmail": "x@bot.example",
+  "respondentType": "human",
+  "entityRepresented": "person",
+  "website": "https://bot.example"
+}

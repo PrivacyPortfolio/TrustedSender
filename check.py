@@ -4,8 +4,9 @@
     python check.py
 
 Needs code/TrustedSenderService/requirements-dev.txt for the DynamoDB and contract tests (they skip without it).
-The browser test (code/FormRenderer/dom_test.js) runs only if Node is installed and `npm install` was run in that folder.
-Not covered: anything that calls AWS (the setup scripts, race_check.py), and EmailAnalysis.
+The browser test (code/TransFormeR/tests/dom_test.js) runs only if Node is installed and `npm install` was run in that folder.
+Not covered: anything that calls AWS (the setup scripts, race_check.py), tls_audit.py, and the
+trust classifier tests (trust_classifier.py is not in the repo).
 """
 import os
 import shutil
@@ -14,15 +15,18 @@ import sys
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 PY = sys.executable
+DISCOVER = [PY, "-m", "unittest", "discover", "-s", "tests"]  # each component keeps its tests in its own tests/ folder
 CHECKS = [
     ("dictionary lint", "code/data-dictionary", [PY, "dictlint.py"]),
-    ("TrustedSenderService tests", "code/TrustedSenderService",
-     [PY, "-m", "unittest", "test_trusted_sender_service", "test_dynamodb_store", "test_forwarder"]),
-    ("FormRenderer tests", "code/FormRenderer", [PY, "test_render.py"]),
-    ("AWS gate and fork request shapes", "config/implementation_guides/aws/gate",
-     [PY, "-m", "unittest", "test_gate_mailmanager", "test_fork_test_mailmanager"]),
-    ("SNS intake tests", "code/EmailAnalysis/intake", [PY, "-m", "unittest", "test_sns_intake"]),
-    ("Message comparison tests", "code/EmailAnalysis", [PY, "-m", "unittest", "test_compare_eml"]),
+    ("artifact sets", "code/data-dictionary", [PY, "setcheck.py"]),
+    ("set checker tests", "code/data-dictionary", DISCOVER),
+    ("TrustedSenderService tests", "code/TrustedSenderService", DISCOVER),
+    ("Rewards-Seeker example", "code/examples/rewards_seeker", DISCOVER),
+    ("TransFormeR tests", "code/TransFormeR", DISCOVER),
+    ("AWS gate and fork request shapes", "config/implementation_guides/aws/gate", DISCOVER),
+    ("SNS intake tests", "code/EmailAnalysis/intake", DISCOVER),
+    # by name: test_trust_classifier.py stays out until trust_classifier.py is in the repo (BACKLOG.md)
+    ("Message comparison tests", "code/EmailAnalysis", DISCOVER + ["-p", "test_compare_eml.py"]),
 ]
 
 
@@ -35,13 +39,13 @@ def main() -> int:
         if p.returncode != 0:
             failed += 1
             print("\n".join(lines[-25:]))
-    folder = os.path.join(ROOT, "code", "FormRenderer")
+    folder = os.path.join(ROOT, "code", "TransFormeR")
     if shutil.which("node") and os.path.isdir(os.path.join(folder, "node_modules", "jsdom")):
-        p = subprocess.run(["node", "dom_test.js"], cwd=folder, capture_output=True, text=True)
-        print(f"{'ok  ' if p.returncode == 0 else 'FAIL'} FormRenderer browser test: {(p.stdout + p.stderr).strip().splitlines()[-1][:80]}")
+        p = subprocess.run(["node", "tests/dom_test.js"], cwd=folder, capture_output=True, text=True)
+        print(f"{'ok  ' if p.returncode == 0 else 'FAIL'} TransFormeR browser test: {(p.stdout + p.stderr).strip().splitlines()[-1][:80]}")
         failed += 0 if p.returncode == 0 else 1
     else:
-        print("skip FormRenderer browser test: needs Node and `npm install` in code/FormRenderer")
+        print("skip TransFormeR browser test: needs Node and `npm install` in code/TransFormeR")
     print("\nAll checks passed." if not failed else f"\n{failed} check(s) failed.")
     return 1 if failed else 0
 

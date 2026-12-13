@@ -3,13 +3,14 @@
 gate_mailmanager.py -- the inbound GATE for yo-ai.ai on SES Mail Manager.
 
     python gate_mailmanager.py plan      # print the traffic policy and rule set as JSON; no AWS calls
-    python gate_mailmanager.py up        # create traffic policy, rule set, ingress endpoint
+    python gate_mailmanager.py storage   # create the KMS key, mail bucket and action role only
+    python gate_mailmanager.py up        # storage (if missing), then traffic policy, rule set, ingress endpoint
     python gate_mailmanager.py apply     # push edited config to the existing resources
     python gate_mailmanager.py status    # endpoint status and A-record hostname
     python gate_mailmanager.py down       # delete the gate's Mail Manager resources (bucket, KMS, role kept)
 
-Prerequisite: `SKIP_JOURNAL_ENDPOINT=1 python phase1_mailmanager.py up` (creates KMS key, bucket and IAM role),
-then `python phase1_eventing.py up` (queue and notification on raw/).
+Set BUCKET to choose the bucket name (default yo-ai-mail-<account>-<region>). `down` keeps storage.
+The gate only stores mail: nothing is notified yet, so sns_intake.py does not hear about it (BACKLOG.md).
 
 WHAT THE GATE DOES
   REJECT at SMTP (the sender gets a bounce; nothing is stored):
@@ -27,7 +28,7 @@ Google mailbox, so a cutover today would capture mail but not deliver it.
 UNVERIFIED (test before relying on them)
   * How statements combine. This config assumes: default DENY, DENY statements first, then one ALLOW
     statement per recipient. Confirm that a blocked CIDR really beats a matching ALLOW (put your own
-    IP in blocked_cidrs temporarily and run `phase1_dns.py probe` / tls_audit.py).
+    IP in blocked_cidrs temporarily and run tls_audit.py, then send a test message).
   * Whether a plaintext connection counts as "below the minimum TLS version" (tls_audit.py checks).
   * The IP attribute name SENDER_IP (the operators and value pattern are from the API reference).
   * A message with several allowed envelope recipients may be written once PER recipient (rules run per
@@ -39,7 +40,7 @@ import sys
 import time
 
 REGION = os.environ.get("REGION", "us-east-1")
-STATE_FILE = os.environ.get("STATE_FILE", ".phase1_state.json")
+STATE_FILE = os.environ.get("STATE_FILE", ".gate_state.json")
 
 # ---------------------------------------------------------------- the config (edit me, commit to git)
 GATE = {
@@ -55,6 +56,7 @@ GATE = {
 }
 
 NAME_TP, NAME_RS, NAME_IP = "yo-ai-gate-tp", "yo-ai-gate-rules", "yo-ai-gate-ingress"
+NAME_KEY, NAME_ROLE = "alias/yo-ai-gate", "yo-ai-gate-actions"
 
 
 def _recipient_is(address):
@@ -105,6 +107,79 @@ def build_rules(role_arn, kms_arn, bucket, g=GATE):
     return rules
 
 
+# ---------------------------------------------------------------- storage: what the rules write to
+def role_trust_policy(account):
+    return {"Version": "2012-10-17", "Statement": [{
+        "Effect": "Allow", "Principal": {"Service": "ses.amazonaws.com"}, "Action": "sts:AssumeRole",
+        "Condition": {"StringEquals": {"aws:SourceAccount": account}}}]}
+
+
+def role_permissions(bucket, kms_arn):
+    return {"Version": "2012-10-17", "Statement": [
+        {"Effect": "Allow", "Action": ["s3:PutObject"], "Resource": f"arn:aws:s3:::{bucket}/raw/*"},
+        {"Effect": "Allow", "Action": ["s3:ListBucket"], "Resource": f"arn:aws:s3:::{bucket}"},
+        {"Effect": "Allow", "Action": ["kms:GenerateDataKey*", "kms:Encrypt", "kms:Decrypt"], "Resource": kms_arn}]}
+
+
+def bucket_policy(bucket):
+    return {"Version": "2012-10-17", "Statement": [{
+        "Sid": "TlsOnly", "Effect": "Deny", "Principal": "*", "Action": "s3:*",
+        "Resource": [f"arn:aws:s3:::{bucket}", f"arn:aws:s3:::{bucket}/*"],
+        "Condition": {"Bool": {"aws:SecureTransport": "false"}}}]}
+
+
+def storage():
+    """Create whatever is missing: KMS key, private versioned bucket, and the role Mail Manager writes with."""
+    import boto3
+    st = load_state() if os.path.exists(STATE_FILE) else {}
+    kms, s3, iam = (boto3.client(n, region_name=REGION) for n in ("kms", "s3", "iam"))
+    account = boto3.client("sts", region_name=REGION).get_caller_identity()["Account"]
+
+    if "kms_arn" not in st:
+        try:  # reuse the key if an earlier run got this far
+            st["kms_arn"] = kms.describe_key(KeyId=NAME_KEY)["KeyMetadata"]["Arn"]
+        except kms.exceptions.NotFoundException:
+            print("==> KMS key")
+            key = kms.create_key(Description="Inbound mail at rest")["KeyMetadata"]
+            kms.create_alias(AliasName=NAME_KEY, TargetKeyId=key["KeyId"])
+            st["kms_arn"] = key["Arn"]
+        save_state(st)
+
+    bucket = st.get("bucket") or os.environ.get("BUCKET") or f"yo-ai-mail-{account}-{REGION}"
+    print(f"==> Bucket {bucket}")  # the settings below are safe to apply again
+    where = {} if REGION == "us-east-1" else {"CreateBucketConfiguration": {"LocationConstraint": REGION}}
+    try:
+        s3.create_bucket(Bucket=bucket, **where)
+    except s3.exceptions.BucketAlreadyOwnedByYou:
+        pass
+    s3.put_public_access_block(Bucket=bucket, PublicAccessBlockConfiguration={
+        k: True for k in ("BlockPublicAcls", "IgnorePublicAcls", "BlockPublicPolicy", "RestrictPublicBuckets")})
+    s3.put_bucket_versioning(Bucket=bucket, VersioningConfiguration={"Status": "Enabled"})
+    s3.put_bucket_encryption(Bucket=bucket, ServerSideEncryptionConfiguration={"Rules": [{
+        "ApplyServerSideEncryptionByDefault": {"SSEAlgorithm": "aws:kms", "KMSMasterKeyID": st["kms_arn"]},
+        "BucketKeyEnabled": True}]})
+    s3.put_bucket_policy(Bucket=bucket, Policy=json.dumps(bucket_policy(bucket)))
+    st["bucket"] = bucket
+    save_state(st)
+
+    if "role_arn" not in st:
+        print("==> IAM role for the rule actions")
+        try:
+            st["role_arn"] = iam.create_role(RoleName=NAME_ROLE,
+                                             AssumeRolePolicyDocument=json.dumps(role_trust_policy(account)))["Role"]["Arn"]
+        except iam.exceptions.EntityAlreadyExistsException:
+            st["role_arn"] = iam.get_role(RoleName=NAME_ROLE)["Role"]["Arn"]
+        save_state(st)
+        new_role = True
+    else:
+        new_role = False
+    iam.put_role_policy(RoleName=NAME_ROLE, PolicyName="gate-actions",
+                        PolicyDocument=json.dumps(role_permissions(bucket, st["kms_arn"])))
+    if new_role:
+        print("    waiting for IAM propagation...")
+        time.sleep(15)
+
+
 # ---------------------------------------------------------------- state and AWS
 def load_state():
     with open(STATE_FILE) as f:
@@ -134,10 +209,8 @@ def plan():
 
 
 def up():
+    storage()
     st = load_state()
-    for k in ("bucket", "role_arn", "kms_arn"):
-        if k not in st:
-            sys.exit(f"State is missing {k}. Run: SKIP_JOURNAL_ENDPOINT=1 python phase1_mailmanager.py up")
     mm = _mm()
     if "gate_tp_id" not in st:
         print("==> Traffic policy")
@@ -205,7 +278,7 @@ def down():
 
 
 if __name__ == "__main__":
-    cmds = {"plan": plan, "up": up, "apply": apply, "status": status, "down": down}
+    cmds = {"storage": storage, "plan": plan, "up": up, "apply": apply, "status": status, "down": down}
     if len(sys.argv) != 2 or sys.argv[1] not in cmds:
         sys.exit(f"Usage: {sys.argv[0]} {'|'.join(cmds)}")
     cmds[sys.argv[1]]()

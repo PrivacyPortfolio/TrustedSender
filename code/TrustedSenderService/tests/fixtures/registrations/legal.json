@@ -1,0 +1,9 @@
+{
+  "formType": "trusted-sender-registration",
+  "formVersion": "1.0",
+  "contactName": "Lee Example",
+  "contactEmail": "lee@shop.example",
+  "respondentType": "human",
+  "entityRepresented": "organization",
+  "organizationName": "Shop Example"
+}

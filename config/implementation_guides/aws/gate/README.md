@@ -1,39 +1,43 @@
-# AWS
+# gate
 
-## The `phase1/` scripts (received as-is; not run here)
+`gate_mailmanager.py` creates the SES Mail Manager traffic policy, rule set and ingress endpoint that would receive yo-ai.ai's inbound mail. It was received as-is. Use `python gate_mailmanager.py plan` to print what it would create (no AWS calls), then `up`, `apply`, `status` and `down`.
 
-They all read `.phase1_state.json`, which `phase1_mailmanager.py` writes. **That script is not in the repo**; add it before running these.
+**What it does.** At SMTP it rejects any connection below TLS 1.2, any recipient not in its list, optionally listed sender IP ranges, and oversized messages. Everything else is stored unclassified under `raw/inbound/`. It never touches DNS.
 
-| Order | Script | What it does |
+## Setup scripts
+
+| Script | What it does |
+|---|---|
+| `gate/gate_mailmanager.py` | `storage` creates the KMS key, mail bucket and role; `up` creates the gate |
+| `gate/ses_identity.py` | SES sending identity, DKIM, custom MAIL FROM, required TLS |
+
+**Why it matters to the rest of the repo.** With Google as the MX you cannot set a TLS floor. With Mail Manager as the MX you can: this is the dictionary's `inbound-tls-minimum` control, enforced by your own server. A rejected message is never stored, so nothing in the event log shows it.
+
+## Test environment: the three-way fork
+
+`fork_test_mailmanager.py` (plan, up, status, down) builds a separate test endpoint for `inbound-test.yo-ai.ai`, so the apex MX is untouched. One rule forks each message three ways: raw copy to S3, a headers-only notification to SNS and then SQS and `../../../../code/EmailAnalysis/intake/sns_intake.py`, and (stage 2) a relay to a real mailbox. Nothing alters the message, and a failure in the S3 or SNS action never blocks delivery.
+
+| Stage | Set | What you learn |
 |---|---|---|
-| 1 | `phase1_mailmanager.py` (missing) | Creates the Mail Manager ingress endpoint and the raw-mail bucket |
-| 2 | `phase1_eventing.py up` | S3 ObjectCreated to SQS with a dead-letter queue and two alarms (dead letters; oldest message over 15 minutes) |
-| 3 | `phase1_dns.py plan / apply / verify / probe` | Points `journal.yo-ai.ai` at the endpoint; `probe` checks STARTTLS and recipient policy and sends no mail |
-| 4 | `phase1_ses_identity.py create / records / apply-dns / status / test-send` | SES identity, DKIM, custom MAIL FROM and a TLS-required configuration set |
+| 1 | nothing extra | Mail reaches S3 and the intake logs an `EmailReceived` event. `plan` shows exactly what will be created. |
+| 2 | `RELAY_HOST=smtp.google.com`, `RELAY_RECIPIENT=<your real mailbox>`, then `up` again | The message reaches your inbox. Compare it with the S3 copy using `compare_eml.py`. |
 
-The Route 53 upsert code is duplicated in `phase1_dns.py` and `phase1_ses_identity.py`; it should become one shared function.
+Canaries, in order: a signed message over TLS 1.2 or higher; a message from a sender whose DMARC policy is `none`; TLS 1.1 and plaintext (use `tls_audit.py` against the endpoint hostname); a wrong recipient; a message to two test addresses (expect one S3 object and one event per recipient group); a large message. For each: is there one S3 object, one `EmailReceived` event with the right verdicts, and does `compare_eml.py` say UNALTERED? Also look at whether `tlsVersion` was captured.
 
-## The inbound gate (`gate/`)
+Why the relay replaces the recipient: an unauthenticated relay can only deliver to a domain verified in SES, and the test address is not a mailbox anywhere. The visible `To` header is not changed.
 
-`gate_mailmanager.py` creates the traffic policy, rule set and ingress endpoint that would receive yo-ai.ai's inbound mail: it refuses connections below TLS 1.2 and unknown recipients at SMTP and stores the rest. Run it after `phase1_mailmanager.py up` (with `SKIP_JOURNAL_ENDPOINT=1`) and `phase1_eventing.py up`. It never touches DNS. `gate/README.md` says what is checked, what is not, and what is missing.
+## Checked
 
-`gate/fork_test_mailmanager.py` builds the test environment for the inbound three-way fork (S3, SNS to SQS to `sns_intake.py`, and an optional relay). Hostnames, certificates and DNS migration are in `hosting-and-dns.md`.
+`python -m unittest test_gate_mailmanager test_fork_test_mailmanager` (also run by `check.py`): every request the scripts build is valid against the Mail Manager API model that ships with boto3, and the names it relies on exist there (`SENDER_IP`, `TLS_PROTOCOL`, `RECIPIENT`, `CIDR_MATCHES`, `MINIMUM_TLS_VERSION`, `TLS1_2`, `TLS1_3`). The model gives the maximum message size no upper limit, so confirm Mail Manager's real limit.
 
-## TrustedSenderService on AWS
+## Not checked (the script's own list, still open)
 
-1. **Table:** `dynamodb_store.create_table(boto3.client("dynamodb"), "yo-ai-events")`, or the same settings in your infrastructure code: key `pk`, a sparse index on `unpublished`, a stream of new images, TTL on `expires_at`.
-2. **Forwarder:** a Lambda running `forwarder.handler`, with `TABLE_NAME`, `KAFKA_TOPIC`, `KAFKA_CONFIG` (JSON, no secrets) and `DICTIONARY_PATH`. Fill the placeholders in `forwarder-event-source-mapping.json`, then `aws lambda create-event-source-mapping --cli-input-json file://forwarder-event-source-mapping.json`.
-3. **Sweeper:** a Lambda running `forwarder.sweeper_handler` on a schedule (for example every 5 minutes), with `SWEEP_GRACE_SECONDS` and `SWEEP_LIMIT`.
-4. **Alarms:** the stream's `IteratorAge`, the failure queue's depth, and the sweep log line's `oldest_age_ms`, `failed` and `poison`.
-5. **Prove it:** run `race_check.py` against a dev table.
+| Question | How to test it |
+|---|---|
+| Does a blocked CIDR beat a matching ALLOW? | Put your own IP in `blocked_cidrs`, `apply`, then try to send |
+| Does a plaintext connection count as below the minimum TLS version? | `python ../../../../code/EmailAnalysis/tls_audit.py --host <A-record hostname> --rcpt <address>` |
+| Does a message with several allowed recipients produce one object per recipient? | Send a canary to two allowed addresses. If so, dedupe on Message-ID plus content hash: the service's retry key alone will not do it, because each object has a different key |
 
-## Four clocks, kept separate
+## Missing, or not yet connected
 
-| Clock | Value | Controls |
-|---|---|---|
-| Stream retention | 24 hours, fixed | How long the stream keeps a change |
-| Mapping retry limits | 5 tries or 1 hour | When Lambda stops retrying a record (must stay under 24 hours) |
-| Sweeper grace | 5 minutes | When the table-based safety net re-sends an unpublished event |
-| Idempotency TTL | 7 days, `idempotency_ttl_seconds` | How long a retry key is remembered; independent of the stream |
-
-DynamoDB deletes expired items lazily, often within days, so an expired but undeleted retry key still counts as bound.
+- **Nothing delivers allowed mail from S3 to your Google mailbox.** The script says a cutover today would capture mail but not deliver it. Do not change the MX until that path exists.

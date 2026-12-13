@@ -6,6 +6,7 @@ import sys
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # the code under test
 import idmint
 import trusted_sender_service as tss
 from test_trusted_sender_service import D, NOW, SYS, SYS_ENT, sys_ev  # helpers only
@@ -19,7 +20,7 @@ try:
 except ImportError:  # pragma: no cover
     boto3 = None
 
-INFRA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "config", "implementation_guides", "aws", "forwarder-event-source-mapping.json")
+INFRA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "config", "implementation_guides", "aws", "forwarder-event-source-mapping.json")
 PRIVATE = ("ent_", "idn_")
 
 

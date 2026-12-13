@@ -35,7 +35,7 @@ The cheaper alternative keeps the idea but uses a name under your real domain, f
 | `www.yo-ai.ai` | redirect only | alias to the same distribution, 301 to the apex |
 | `api.yo-ai.ai` | TrustedSenderPreferencesAPI | API Gateway custom domain |
 | apex MX | inbound mail | the Mail Manager ingress hostname, only after testing |
-| `bounce.yo-ai.ai` | SES MAIL FROM | MX and SPF TXT, as `phase1_ses_identity.py` publishes them (the script uses `~all`; a stricter `-all` is your choice) |
+| `bounce.yo-ai.ai` | SES MAIL FROM | MX and SPF TXT, as `gate/ses_identity.py` publishes them (the script uses `~all`; a stricter `-all` is your choice) |
 | `inbound-test.yo-ai.ai` | the fork's test environment | MX to the test endpoint |
 | `mta-sts.yo-ai.ai`, `_mta-sts`, `_smtp._tls` | TLS policy and reporting, later | CloudFront and TXT |
 | `privacyportfolio.com` | its own zone, site and certificate | no coupling to the Yo-AI zone |
@@ -62,6 +62,6 @@ Delegate `inbound-test.yo-ai.ai` to its own Route 53 zone by adding NS records a
 
 ## DKIM on everything you send
 
-- **SES:** Easy DKIM, set up by `phase1_ses_identity.py`, signs mail whose `From` is a verified `yo-ai.ai` address.
+- **SES:** Easy DKIM, set up by `gate/ses_identity.py`, signs mail whose `From` is a verified `yo-ai.ai` address.
 - **Google Workspace:** turn on its own DKIM key in the Admin console and publish the `google._domainkey` TXT record. The two selectors coexist.
 - **DMARC:** publish `p=none` with a report address first, to find senders that are not signed, then tighten it.

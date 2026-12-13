@@ -1,0 +1,180 @@
+{
+  "$comment": "UI hints for trustedsender-universal-unsubscribe.schema.json. Keeps the schema pure and portable. 
+  'dictionary' maps each field to a Template_Placeholder_DataDictionary key; 
+  status 'proposed' means the key does not exist yet and needs your decision.",
+  
+  "form": "trustedsender-universal-unsubscribe",
+  "formVersion": "1.0.0",
+  "schema": "trustedsender-universal-unsubscribe.schema.json",
+  "submitterRole": "CTP",
+  "controllingPartyRole": "CP",
+
+  "sections": [
+    {
+      "id": "identify",
+      "title": "Who are you?",
+      "help": "Provide one: your unsubscribe token (filled in if you came from a link), your email address, or your phone number. We will verify it before anything takes effect.",
+      "fields": ["unsubscribeToken", "submitterEmail", "submitterPhone"]
+    },
+    {
+      "id": "action",
+      "title": "What would you like to do?",
+      "fields": ["actions"]
+    },
+    {
+      "id": "unsubscribe",
+      "title": "Unsubscribe",
+      "showIf": { "field": "actions", "contains": "unsubscribe" },
+      "fields": ["unsubscribeEverything", "unsubscribeChannels", "campaigns"]
+    },
+    {
+      "id": "limit",
+      "title": "Limit Processing",
+      "showIf": { "field": "actions", "contains": "limitProcessing" },
+      "fields": ["limitChannels", "allIntermediaries", "intermediaries", "otherIntermediaries"]
+    },
+    {
+      "id": "sponsor",
+      "title": "Add other email addresses (optional)",
+      "fields": ["additionalEmailAddresses", "sponsorshipAccountabilityAcknowledged"]
+    },
+    {
+      "id": "reason",
+      "title": "Reason (optional)",
+      "fields": ["reasons", "reasonText"]
+    },
+    {
+      "id": "confirm",
+      "title": "Confirm",
+      "fields": ["requiredNoticesAcknowledged"]
+    },
+    {
+      "id": "system",
+      "title": "System",
+      "hidden": true,
+      "fields": ["formVersion", "submittedAt"]
+    }
+  ],
+
+  "fields": {
+    "unsubscribeToken": {
+      "widget": "text",
+      "autocomplete": "off",
+      "prefillFrom": "query:token",
+      "readOnlyWhenPrefilled": true,
+      "sensitivity": "secret",
+      "dictionary": { "key": "CTP_unsubscribe_token", "status": "proposed" }
+    },
+    "submitterEmail": {
+      "widget": "email",
+      "autocomplete": "email",
+      "sensitivity": "identifier",
+      "dictionary": { "key": "CTP_contact_email", "status": "existing" }
+    },
+    "submitterPhone": {
+      "widget": "tel",
+      "autocomplete": "tel",
+      "placeholderText": "+14085550123",
+      "sensitivity": "identifier",
+      "dictionary": { "key": "CTP_contact_phone", "status": "existing" }
+    },
+    "actions": {
+      "widget": "checkboxGroup",
+      "dictionary": { "key": "CTP_requested_actions", "status": "proposed" }
+    },
+    "unsubscribeEverything": {
+      "widget": "checkbox",
+      "default": false,
+      "dictionary": { "key": "CTP_unsubscribe_all", "status": "proposed" }
+    },
+    "unsubscribeChannels": {
+      "widget": "checkboxGroup",
+      "showIf": { "field": "unsubscribeEverything", "equals": false },
+      "dictionary": { "key": "CTP_channel_preferences", "status": "existing" }
+    },
+    "campaigns": {
+      "widget": "checkboxGroup",
+      "showIf": { "field": "unsubscribeEverything", "equals": false },
+      "dictionary": { "key": "CTP_campaign_optouts", "status": "proposed" }
+    },
+    "limitChannels": {
+      "widget": "checkboxGroup",
+      "help": "Leave empty to apply to all channels.",
+      "dictionary": { "key": "CTP_channel_limits", "status": "proposed" }
+    },
+    "allIntermediaries": {
+      "widget": "checkbox",
+      "default": false,
+      "dictionary": { "key": "CTP_limit_all_intermediaries", "status": "proposed" }
+    },
+    "intermediaries": {
+      "widget": "checkboxGroup",
+      "showIf": { "field": "allIntermediaries", "equals": false },
+      "repeat": true,
+      "dictionary": { "key": "IP_org_name", "status": "existing" }
+    },
+    "otherIntermediaries": {
+      "widget": "tagInput",
+      "showIf": { "field": "allIntermediaries", "equals": false },
+      "repeat": true,
+      "dictionary": { "key": "IP_org_name", "status": "existing" }
+    },
+    "additionalEmailAddresses": {
+      "widget": "repeatingGroup",
+      "addLabel": "Add another address",
+      "repeat": true,
+      "itemFields": {
+        "address": {
+          "widget": "email",
+          "sensitivity": "identifier",
+          "dictionary": { "key": "SP_sender_email", "status": "existing" }
+        },
+        "note": {
+          "widget": "textarea",
+          "rows": 2,
+          "dictionary": { "key": "SP_note", "status": "proposed" }
+        }
+      },
+      "serverSets": { "SP_trusted_sender_tag": "SponsoredSender" }
+    },
+    "sponsorshipAccountabilityAcknowledged": {
+      "widget": "checkbox",
+      "showIf": { "field": "additionalEmailAddresses", "minItems": 1 },
+      "dictionary": { "key": "CTP_sponsorship_ack", "status": "proposed" }
+    },
+    "reasons": {
+      "widget": "checkboxGroup",
+      "dictionary": { "key": "M_reason", "status": "proposed" }
+    },
+    "reasonText": {
+      "widget": "textarea",
+      "rows": 4,
+      "dictionary": { "key": "M_reason_text", "status": "proposed" }
+    },
+    "requiredNoticesAcknowledged": {
+      "widget": "checkbox",
+      "dictionary": { "key": "CTP_notices_ack", "status": "proposed" }
+    },
+    "formVersion": {
+      "widget": "hidden",
+      "dictionary": { "key": "M_message_type", "status": "existing", "valueTemplate": "form:universal-unsubscribe@{{value}}" }
+    },
+    "submittedAt": {
+      "widget": "hidden",
+      "serverSet": true,
+      "dictionary": { "key": "M_sent_date", "status": "existing" }
+    }
+  },
+
+  "serverGenerated": {
+    "submissionId": { "dictionary": { "key": "M_message_uuid", "status": "existing" } },
+    "senderTag": { "dictionary": { "key": "CTP_trusted_sender_tag", "status": "existing" } }
+  },
+
+  "receiptPdf": {
+    "title": "Your request receipt",
+    "include": "submittedValuesOnly",
+    "mask": ["identifier", "secret"],
+    "footer": "Form version {{M_message_type}} | Submission {{M_message_uuid}} | {{M_sent_date}}"
+  }
+}

@@ -1,0 +1,156 @@
+#!/usr/bin/env python3
+"""Check, release and restore artifact sets (sets/<set>@<version>.manifest.json).
+
+    python setcheck.py                          check every set
+    python setcheck.py hash    <set>@<version>  fill in the SHA-256s of a draft
+    python setcheck.py release <set>@<version>  mark a draft released, then commit and tag it
+    python setcheck.py restore <set>@<version> <empty folder>   write out exactly the released files
+
+A draft is checked against the working tree. A released set is checked against its git tag,
+set/<set>@<version>, so later edits to a file do not break the record of an earlier release.
+"""
+import glob
+import hashlib
+import json
+import os
+import subprocess
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+SUFFIX = ".manifest.json"
+
+
+def manifest_path(root, name):
+    return os.path.join(root, "code", "data-dictionary", "sets", name + SUFFIX)
+
+
+def load(root, name):
+    with open(manifest_path(root, name), encoding="utf-8") as f:
+        return json.load(f)
+
+
+def save(root, name, manifest):
+    with open(manifest_path(root, name), "w", encoding="utf-8", newline="\n") as f:
+        f.write(json.dumps(manifest, indent=2) + "\n")
+
+
+def tag_of(name):
+    return "set/" + name
+
+
+def has_tag(root, name):
+    return subprocess.run(["git", "rev-parse", "-q", "--verify", f"refs/tags/{tag_of(name)}"],
+                          cwd=root, capture_output=True).returncode == 0
+
+
+def read(root, name, manifest, path):
+    """Bytes of a member: from the release tag if there is one, else the working tree. None if absent."""
+    if manifest["status"] == "released" and has_tag(root, name):
+        p = subprocess.run(["git", "show", f"{tag_of(name)}:{path}"], cwd=root, capture_output=True)
+        return p.stdout if p.returncode == 0 else None
+    try:
+        with open(os.path.join(root, path), "rb") as f:
+            return f.read()
+    except FileNotFoundError:
+        return None
+
+
+def sha(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def problems(root, name):
+    m = load(root, name)
+    out = []
+    if f"{m['set']}@{m['version']}" != name:
+        out.append(f"{name}: filename does not match set and version inside")
+    if m["status"] not in ("draft", "released"):
+        out.append(f"{name}: status must be draft or released")
+    for role, member in m["members"].items():
+        data = read(root, name, m, member["path"])
+        if data is None:
+            out.append(f"{name} {role}: missing {member['path']}")
+        elif sha(data) != member.get("sha256"):
+            out.append(f"{name} {role}: {member['path']} does not match its recorded hash")
+    return out
+
+
+def all_names(root):
+    return sorted(os.path.basename(p)[:-len(SUFFIX)] for p in glob.glob(manifest_path(root, "*")))
+
+
+def check(root):
+    out, seen = [], {}
+    for name in all_names(root):
+        out += problems(root, name)
+        # one file version means one content, across every set
+        for member in load(root, name)["members"].values():
+            key = (member["path"], member["version"])
+            first = seen.setdefault(key, (member.get("sha256"), name))
+            if first[0] != member.get("sha256"):
+                out.append(f"{name}: {key[0]} version {key[1]} differs from the one in {first[1]}; "
+                           "give the changed file a new version")
+    return out
+
+
+def fill_hashes(root, name):
+    m = load(root, name)
+    if m["status"] != "draft":
+        raise SystemExit(f"{name} is released and cannot change. Make a new set version.")
+    for member in m["members"].values():
+        data = read(root, name, m, member["path"])
+        if data is None:
+            raise SystemExit(f"missing {member['path']}")
+        member["sha256"] = sha(data)
+    save(root, name, m)
+
+
+def release(root, name):
+    m = load(root, name)
+    if m["status"] != "draft":
+        raise SystemExit(f"{name} is already released.")
+    found = check(root)
+    if found:
+        raise SystemExit("\n".join(found))
+    m["status"] = "released"
+    save(root, name, m)
+
+
+def restore(root, name, target):
+    m = load(root, name)
+    if m["status"] != "released" or not has_tag(root, name):
+        raise SystemExit(f"{name} can be restored only once it is released and tagged {tag_of(name)}.")
+    found = problems(root, name)
+    if found:
+        raise SystemExit("\n".join(found))
+    if os.path.exists(target) and os.listdir(target):
+        raise SystemExit(f"{target} is not empty.")
+    for member in m["members"].values():
+        # servedAs puts a file where the page expects to find it
+        out = os.path.join(target, member.get("servedAs", member["path"]))
+        os.makedirs(os.path.dirname(out) or ".", exist_ok=True)
+        with open(out, "wb") as f:
+            f.write(read(root, name, m, member["path"]))
+
+
+def main(argv):
+    if not argv:
+        found = check(ROOT)
+        print("\n".join(found + [f"{len(all_names(ROOT))} set(s), {len(found)} problem(s)"]))
+        return 1 if found else 0
+    cmd, args = argv[0], argv[1:]
+    if cmd == "hash" and len(args) == 1:
+        fill_hashes(ROOT, args[0])
+    elif cmd == "release" and len(args) == 1:
+        release(ROOT, args[0])
+        print(f'Now commit, then: git tag -a {tag_of(args[0])} -m "{args[0]}"')
+    elif cmd == "restore" and len(args) == 2:
+        restore(ROOT, args[0], args[1])
+    else:
+        print(__doc__)
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
