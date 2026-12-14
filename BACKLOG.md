@@ -173,7 +173,8 @@ Proposed by Claude. Priority and approach are the maintainer's call.
 
 ### Fix or decide first
 
-15. **Dictionary lint: 12 errors** (`python check.py`).
+15. **Done** (2026-12-13, PR #1). The lint reports 0 errors and 14 warnings (rechecked 2026-12-14). As found
+    on 2026-12-12, it reported 12 errors:
     - 9 are manifests naming files that are not there (renamed or moved, or never added).
     - 3 are in the registration form: `preference_notes` is not a parameter of `RegisterParty` (reported twice),
       and `agent_endpoint` is not a known identifier kind.
@@ -215,7 +216,8 @@ Proposed by Claude. Priority and approach are the maintainer's call.
 30. **A form endpoint is hardcoded in a public repo.** `generic_form_submission_handler.js` posts to a Google
     Apps Script URL. If it is deployed, anyone can send it requests. Check what it accepts, or replace it.
     The pages also load the script from their own folder, but it is kept in `code/TransFormeR/`.
-31. **Two dictionary patches are unmerged.** Tried on a copy on 2026-12-12: `v2-dictionary.patch.json`
+31. **Done** (2026-12-13, PR #1). Both merged patches, `v2-dictionary` and `message-classified`, are in
+    `code/data-dictionary/patches/applied/`; the dictionary is 2.1.0. As found before the merge: tried on a copy on 2026-12-12: `v2-dictionary.patch.json`
     contains what v1 changes and more, and merging it takes the lint from 12 errors to 9 (the rest of item 15
     is missing files). Merging v1 afterwards would remove `preference_notes`. Proposed: apply v2 with
     `dictpatch.py`, then delete v1.
@@ -225,7 +227,7 @@ Proposed by Claude. Priority and approach are the maintainer's call.
 33. **Inbound decision step** (agreed 2026-12-12). It runs inside our system and reads the internal
     `EmailReceived` record by `event_id`. Only the decision is an event, `MessageClassified`; the public schema
     may show that it happened, but not the result. Drafted: `code/data-dictionary/message-classified.patch.json`
-    (merge after item 31, then regenerate the event contract). Still to do: the sender lookup, the classifier
+    (patch merged 2026-12-13, see item 31). Still to do: the sender lookup, the classifier
     (item 19), and who may release a held message.
 34. **Registry model** (maintainer, 2026-12-12). The dictionary is the authority where it and the registry
     schema disagree.
@@ -264,6 +266,9 @@ Proposed by Claude. Priority and approach are the maintainer's call.
     `artifacts/forms/form-payload-mapping.md` say the form takes only a secret `token`. The page in the repo
     still asks for `registrationId`. Bring in the newer page. The same notes say
     `trustedsender-registry.schema.json` is superseded and should be deleted.
+    Checked 2026-12-14: `claude-v2-trustedsender-unregister.html` does not settle this. It also asks only for
+    `registrationId`, while the UI file asks only for a secret `token`. The dictionary marks `registration-id`
+    as public, and `FormIntake/Code.gs` hashes token fields but would store a `registrationId` as sent.
 39. **`phase1_` files: done** (2026-12-13). `gate_mailmanager.py storage` now creates the KMS key, bucket and role
     (tested against moto only). SES setup is `gate/ses_identity.py`. Dropped: the consumer (`sns_intake.py`
     replaces it), S3 eventing (nothing reads S3 events now) and the DNS script (`tls_audit.py` probes TLS).
@@ -327,3 +332,14 @@ Proposed by Claude. Priority and approach are the maintainer's call.
 46. Dropped with the old scripts, to rebuild if wanted: capturing sent mail (`raw/journal/`), matching a reply to
     a task from its headers, comparing S3's checksum, probing that an unknown recipient is refused.
 47. Decide whether the mail bucket needs S3 Object Lock. It is versioned, which alone does not stop deletion.
+
+## Findings after PR #1, 2026-12-14
+
+48. **Done** (2026-12-14). PDF receipt tests returned no text on the Windows CI runner. The maintainer chose
+    not to debug it: the receipt is now an HTML page (`receipt_html`), printed or saved as PDF from a browser.
+    The UI files still call its settings `receiptPdf`.
+49. **An empty file named `git` is in the repo root**, added in ffec836. Nothing seen that uses it.
+    Proposed: `git rm git`.
+50. **Deploy and test `code/FormIntake/Code.gs`.** Not deployed, and `check.py` does not test it. It needs the
+    script properties `FOLDER_<form>` and `FOLDER_review`. Relates to item 30.
+

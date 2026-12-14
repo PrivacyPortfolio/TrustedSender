@@ -5,7 +5,7 @@
 
 Pure: no file, network or clock access inside render_form. Callers load files (load_form,
 load_dictionary) and supply placeholder values in `ctx`; later a data-source interface fills ctx.
-Targets: html | receipt_pdf | question_list | google_questions | microsoft_text
+Targets: html | receipt_html | question_list | google_questions | microsoft_text
 """
 import base64, hashlib, html, io, json, os, re
 from dataclasses import dataclass, field
@@ -270,34 +270,37 @@ def _mask(value, sensitivity, mask_kinds):
     if v.startswith("+") and len(v) > 6: return v[:2] + "*" * (len(v) - 6) + v[-4:]
     return "***"
 
-def _receipt_pdf(form, R, data):
-    from reportlab.lib.pagesizes import letter
-    from reportlab.lib.styles import getSampleStyleSheet
-    from reportlab.lib.units import inch
-    from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle
-    from reportlab.lib import colors
-    ui, schema = form["ui"], form["schema"]; rp = ui["receiptPdf"]
+def _receipt_html(form, R, data):
+    """A self-contained page; the reader prints it or saves it as PDF from the browser."""
+    ui, schema = form["ui"], form["schema"]; rp = ui["receiptPdf"]; e = html.escape
     if rp.get("include") != "submittedValuesOnly": raise RenderError(f"unsupported receiptPdf.include {rp.get('include')!r}")
-    ss = getSampleStyleSheet(); rows = []
+    rows = []
     for sec, fn in _visible_fields(ui):
         if fn not in data or data[fn] in (None, "", []): continue          # submitted values only
         spec, prop = ui["fields"][fn], schema["properties"][fn]; v = data[fn]
         if isinstance(v, list):
             t = {c["value"]: c["title"] for c in _choices(prop)}; txt = "; ".join(t.get(x, x) for x in v)
         else: txt = _mask(v, spec.get("sensitivity"), rp.get("mask", []))
-        rows.append([Paragraph(html.escape(prop.get("title", fn)), ss["BodyText"]), Paragraph(html.escape(txt), ss["BodyText"])])
+        rows.append(f'<tr><th scope="row">{e(prop.get("title", fn))}</th><td>{e(txt)}</td></tr>')
     footer = R.text(rp["footer"], "ui.receiptPdf.footer")
-    title = rp["title"]; buf = io.BytesIO()
-    def on_page(c, d):
-        c.saveState(); c.setFont("Helvetica", 8); c.drawString(0.75 * inch, 0.5 * inch, footer); c.restoreState()
-    doc = SimpleDocTemplate(buf, pagesize=letter, title=title, author="", invariant=1,
-                            leftMargin=.75 * inch, rightMargin=.75 * inch, topMargin=.75 * inch, bottomMargin=.9 * inch)
-    story = [Paragraph(html.escape(title), ss["Title"]), Paragraph(html.escape(schema.get("title", "")), ss["Heading3"]), Spacer(1, 12)]
-    if rows:
-        tb = Table(rows, colWidths=[2.6 * inch, 4.4 * inch])
-        tb.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("GRID", (0, 0), (-1, -1), .25, colors.grey)])); story.append(tb)
-    doc.build(story, onFirstPage=on_page, onLaterPages=on_page)
-    return buf.getvalue(), footer
+    title = rp["title"]
+    table = "<table>\n" + "\n".join(rows) + "\n</table>" if rows else ""
+    doc = f"""<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer"><title>{e(title)}</title>
+<style>{_RECEIPT_CSS}</style></head><body>
+<h1>{e(title)}</h1>
+<h2>{e(schema.get("title", ""))}</h2>
+{table}
+<footer>{e(footer)}</footer>
+</body></html>
+"""
+    return doc, footer
+
+_RECEIPT_CSS = ("body{font:15px/1.5 system-ui,sans-serif;max-width:44rem;margin:2rem auto;padding:0 1rem;color:#000;background:#fff}"
+                "table{width:100%;border-collapse:collapse}th,td{border:1px solid #888;padding:.4rem;text-align:left;"
+                "vertical-align:top;overflow-wrap:anywhere}th{width:38%}footer{margin-top:2rem;font-size:.8rem}"
+                "@media print{body{margin:0;max-width:none}}")
 
 
 def _google(form, R, qs):
@@ -346,7 +349,7 @@ def render_form(form, target, data, ctx, dictionary, pinned, action=None):
     schema = form["schema"]
     for k in (data or {}):
         if k not in schema["properties"]: raise InvalidData(f"field '{k}' is not in the form schema")
-    if target == "receipt_pdf":
+    if target == "receipt_html":
         import jsonschema
         errs = sorted(jsonschema.Draft202012Validator(schema, format_checker=_format_checker()).iter_errors(data or {}),
                       key=lambda x: list(x.path))
@@ -356,8 +359,8 @@ def render_form(form, target, data, ctx, dictionary, pinned, action=None):
     warnings, meta = [], {"message_type": mt, "dictionary": pinned}
     if target == "html":
         out, m = _html_form(form, R, data, action); ct = "text/html; charset=utf-8"; meta.update(m)
-    elif target == "receipt_pdf":
-        out, footer = _receipt_pdf(form, R, data or {}); ct = "application/pdf"; meta["footer"] = footer
+    elif target == "receipt_html":
+        out, footer = _receipt_html(form, R, data or {}); ct = "text/html; charset=utf-8"; meta["footer"] = footer
     elif target in ("question_list", "google_questions", "microsoft_text"):
         qs, warnings = build_question_list(form, R)
         if target == "question_list": out, ct = json.dumps({"questions": qs}, indent=2, ensure_ascii=False), "application/json"
@@ -381,6 +384,6 @@ if __name__ == "__main__":
         open(os.path.join(a.out, f"{a.form}.{ext}"), "w").write(r.output)
         json.dump({"trace": r.trace, "warnings": r.warnings, "meta": r.meta}, open(os.path.join(a.out, f"{a.form}.{ext}.trace.json"), "w"), indent=2)
     if data:
-        r = render_form(form, "receipt_pdf", data, ctx, D, D["dictionaryVersion"])
-        open(os.path.join(a.out, f"{a.form}.receipt.pdf"), "wb").write(r.output)
-        json.dump({"trace": r.trace, "warnings": r.warnings, "meta": r.meta}, open(os.path.join(a.out, f"{a.form}.receipt.pdf.trace.json"), "w"), indent=2)
+        r = render_form(form, "receipt_html", data, ctx, D, D["dictionaryVersion"])
+        open(os.path.join(a.out, f"{a.form}.receipt.html"), "w", encoding="utf-8").write(r.output)
+        json.dump({"trace": r.trace, "warnings": r.warnings, "meta": r.meta}, open(os.path.join(a.out, f"{a.form}.receipt.html.trace.json"), "w"), indent=2)

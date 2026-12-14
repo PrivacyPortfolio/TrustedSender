@@ -1,7 +1,7 @@
 # AGENTS.md
 
 For AI agents reading or changing this repository. Curated by Claude at the maintainer's request.
-Last reviewed: 2026-12-12.
+Last reviewed: 2026-12-14.
 
 ## What this is
 
@@ -20,8 +20,7 @@ to test something. One form script holds what looks like a real endpoint (`BACKL
 
 Some tests skip when a dependency is missing, so read the output for skips before reporting a pass.
 
-**Known failure:** the dictionary lint reports 12 errors (`BACKLOG.md`, item 15). Do not add to them,
-and do not silence the linter to get a pass.
+The dictionary lint reports 0 errors. Keep it that way, and do not silence the linter to get a pass.
 
 ## Layout
 
