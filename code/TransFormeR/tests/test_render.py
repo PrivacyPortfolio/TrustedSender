@@ -1,4 +1,4 @@
-import copy, io, json, os, re, shutil, subprocess, sys, tempfile, unittest
+import copy, html, io, json, os, re, shutil, subprocess, sys, tempfile, unittest
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))  # repo root
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # the code under test
@@ -10,10 +10,8 @@ FORM = R.load_form(ROOT, "general-unsubscribe")
 CTX = json.load(open(os.path.join(HERE, "fixtures", "ctx.json")))
 SUB = json.load(open(os.path.join(HERE, "fixtures", "submission.general-unsubscribe.json")))
 render = lambda t, data=None, ctx=CTX, form=FORM, d=D, pin=PIN, **kw: R.render_form(form, t, data or {}, ctx, d, pin, **kw)
-def pdf_text(b):
-    if not shutil.which("pdftotext"):  # part of Poppler, which pip does not install
-        raise unittest.SkipTest("needs pdftotext")
-    return subprocess.run(["pdftotext", "-layout", "-", "-"], input=b, capture_output=True).stdout.decode()
+def page_text(page):
+    return html.unescape(re.sub(r"<[^>]+>", " ", re.sub(r"<style>.*?</style>", "", page, flags=re.S)))
 
 class Dictionary(unittest.TestCase):
     def test_keys_match_generated_file(self):
@@ -35,7 +33,7 @@ class Placeholders(unittest.TestCase):
         f = copy.deepcopy(FORM); f["schema"]["description"] += " {{IP_caller_prior_phone}}"   # not generated for IP
         with self.assertRaises(R.UnknownPlaceholder): render("html", form=f)
     def test_ctx_field_conflict(self):
-        with self.assertRaises(R.InvalidData): render("receipt_pdf", SUB, ctx={**CTX, "M_sent_date": "x"})
+        with self.assertRaises(R.InvalidData): render("receipt_html", SUB, ctx={**CTX, "M_sent_date": "x"})
     def test_no_hardcoded_names(self):
         with open(os.path.join(HERE, "..", "yoai_render.py")) as fh: src = fh.read()
         for n in ("PrivacyPortfolio", "TrustedSender", "Paubox", "Example Sender"): self.assertNotIn(n, src)
@@ -68,7 +66,7 @@ class Html(unittest.TestCase):
 
 class Receipt(unittest.TestCase):
     def test_content_and_masking(self):
-        r = render("receipt_pdf", SUB); t = pdf_text(r.output)
+        r = render("receipt_html", SUB); t = page_text(r.output)
         self.assertIn("j***@example.org", t); self.assertNotIn("jane.doe", t)
         self.assertIn("I do not want my information shared with AI Agents", t)
         self.assertIn("form:general-unsubscribe@1.0.0", t); self.assertIn(CTX["M_message_uuid"], t)
@@ -76,18 +74,18 @@ class Receipt(unittest.TestCase):
         self.assertEqual({x["key"]: x["source"] for x in r.trace},
             {"M_message_type": "field:formVersion", "M_message_uuid": "ctx:serverGenerated.submissionId", "M_sent_date": "field:submittedAt"})
     def test_token_hidden(self):
-        t = pdf_text(render("receipt_pdf", {**SUB, "unsubscribeToken": "A" * 24}).output)
+        t = page_text(render("receipt_html", {**SUB, "unsubscribeToken": "A" * 24}).output)
         self.assertNotIn("A" * 24, t); self.assertIn("[hidden]", t)
     def test_phone_masked(self):
         d = {k: v for k, v in SUB.items() if k != "submitterEmail"}; d["submitterPhone"] = "+14085550123"
-        t = pdf_text(render("receipt_pdf", d).output); self.assertIn("+1******0123", t); self.assertNotIn("4085550123", t)
+        t = page_text(render("receipt_html", d).output); self.assertIn("+1******0123", t); self.assertNotIn("4085550123", t)
     def test_invalid_submissions(self):
         for bad in ({k: v for k, v in SUB.items() if k != "submitterEmail"},          # no identifier
                     {**SUB, "submitterEmail": "not-an-email"}, {**SUB, "reasons": ["bogus"]},
                     {**SUB, "submittedAt": "yesterday"}, {**SUB, "submittedAt": "2026-13-40T00:00:00Z"}):
-            with self.assertRaises(R.InvalidData, msg=str(bad)): render("receipt_pdf", bad)
-        with self.assertRaises(R.InvalidData): render("receipt_pdf", {**SUB, "extra": 1})
-    def test_deterministic(self): self.assertEqual(render("receipt_pdf", SUB).output, render("receipt_pdf", SUB).output)
+            with self.assertRaises(R.InvalidData, msg=str(bad)): render("receipt_html", bad)
+        with self.assertRaises(R.InvalidData): render("receipt_html", {**SUB, "extra": 1})
+    def test_deterministic(self): self.assertEqual(render("receipt_html", SUB).output, render("receipt_html", SUB).output)
 
 class Questions(unittest.TestCase):
     def test_portable_list(self):

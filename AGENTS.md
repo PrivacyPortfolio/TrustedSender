@@ -22,8 +22,6 @@ Some tests skip when a dependency is missing, so read the output for skips befor
 
 The dictionary lint reports 0 errors. Keep it that way, and do not silence the linter to get a pass.
 
-**Known gap:** PDF receipt tests return no text on the Windows CI runner (`BACKLOG.md`, item 48).
-
 ## Layout
 
 | Path | Holds | Maturity |

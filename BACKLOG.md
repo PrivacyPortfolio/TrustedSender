@@ -335,11 +335,9 @@ Proposed by Claude. Priority and approach are the maintainer's call.
 
 ## Findings after PR #1, 2026-12-14
 
-48. **PDF receipt tests return no text on the Windows CI runner** (maintainer). Skipped for now. In `main`
-    at ca8ac6b, the only skip in `TransFormeR/tests/test_render.py` is for a missing `pdftotext`.
-    Possible cause, not verified: the runner finds a different `pdftotext` build that does not read the PDF
-    from standard input. `pdf_text` does not check the exit code, so a failure looks like empty text.
-    Check with `where pdftotext` and `pdftotext -v`. Proposed: pass a temporary file and check the exit code.
+48. **Done** (2026-12-14). PDF receipt tests returned no text on the Windows CI runner. The maintainer chose
+    not to debug it: the receipt is now an HTML page (`receipt_html`), printed or saved as PDF from a browser.
+    The UI files still call its settings `receiptPdf`.
 49. **An empty file named `git` is in the repo root**, added in ffec836. Nothing seen that uses it.
     Proposed: `git rm git`.
 50. **Deploy and test `code/FormIntake/Code.gs`.** Not deployed, and `check.py` does not test it. It needs the
