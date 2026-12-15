@@ -213,9 +213,13 @@ Proposed by Claude. Priority and approach are the maintainer's call.
     Decide which is right. If the page is, note that anyone who learns a registration ID can unsubscribe it.
     No email template is in the set: the Decision-Factors template links to
     `trustedsender-unsubscribe-form.html`, which is not in the repo.
+    Progress 2026-12-15: schema, UI and pages rewritten to match option A (request page plus confirm page). The set is still
+    `draft`: release it only when the maintainer agrees, and only after the request and confirm handlers (item 38) exist.
 30. **A form endpoint is hardcoded in a public repo.** `generic_form_submission_handler.js` posts to a Google
     Apps Script URL. If it is deployed, anyone can send it requests. Check what it accepts, or replace it.
     The pages also load the script from their own folder, but it is kept in `code/TransFormeR/`.
+    Progress 2026-12-15: the handler now reads `data-endpoint` from the form (empty means not deployed, nothing is sent). A form
+    with no `data-endpoint` still posts to the Apps Script URL, so nothing deployed changed. Remove the fallback when item 30 is decided.
 31. **Done** (2026-12-13, PR #1). Both merged patches, `v2-dictionary` and `message-classified`, are in
     `code/data-dictionary/patches/applied/`; the dictionary is 2.1.0. As found before the merge: tried on a copy on 2026-12-12: `v2-dictionary.patch.json`
     contains what v1 changes and more, and merging it takes the lint from 12 errors to 9 (the rest of item 15
@@ -299,6 +303,9 @@ Proposed by Claude. Priority and approach are the maintainer's call.
       the Apps Script saves them.
     - The page does not collect `jurisdiction` or `channelPreferences`, which
       `trustedsender-registration.schema.json` requires. Decide which is right.
+    Progress 2026-12-15: the registration schema now matches the page, UI file and intake (decided: the page was right). The
+    questions it used to require (jurisdiction, channels, intermediaries, campaigns, DPA) moved to the unreleased draft
+    `artifacts/forms/trustedsender-onboarding.src.schema.json`, for the post-confirmation onboarding step.
 
 ### For agents and integrators
 
@@ -322,6 +329,9 @@ Proposed by Claude. Priority and approach are the maintainer's call.
     Still to compare: the two sets of email templates (manifests use the lowercase names), the `claude-v2` pages,
     the `my-` and `v1-my_` files, and `dynamodb_store.py` and `test_sns_intake.py` under
     `config/implementation_guides/aws/`.
+    Progress 2026-12-15 (branch `simplify-forms`, for the maintainer to review): both `claude-v2` pages, both copies of the
+    registry schema and the retired `general-unsubscribe.receipt.pdf` are deleted; the stale `artifacts/forms/general-unsubscribe.html` is
+    regenerated. Still to compare: email templates, the `my-` and `v1-my_` files, `dynamodb_store.py`, `test_sns_intake.py`.
 28. `config/README.md` lists a `kafka/` guide that is not there; several guide folders hold only placeholders.
 
 43. `TransFormeR` does not write `x-endpoint`, `x-schema-ref` or `x-agent-card`. Let the caller pass them, and leave

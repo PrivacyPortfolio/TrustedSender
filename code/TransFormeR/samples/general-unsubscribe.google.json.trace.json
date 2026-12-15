@@ -13,6 +13,6 @@
   ],
   "meta": {
     "message_type": "form:general-unsubscribe@1.0.0",
-    "dictionary": "2.0.0-draft"
+    "dictionary": "3.0.0"
   }
 }

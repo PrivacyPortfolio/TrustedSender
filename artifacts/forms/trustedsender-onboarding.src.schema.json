@@ -1,0 +1,97 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.com/schemas/trustedsender-onboarding/0.1.0.json",
+  "title": "TrustedSender Onboarding (draft)",
+  "description": "DRAFT, in no artifact set. The questions asked after a registration is confirmed, during authenticated onboarding, where the TrustedSender can also get or regenerate an id, token or credential. They moved here from the registration schema, which now matches what the registration page collects (BACKLOG item 42). {{CP_OBO}}",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "formVersion",
+    "jurisdiction",
+    "channelPreferences"
+  ],
+  "properties": {
+    "formVersion": {
+      "const": "0.1.0",
+      "readOnly": true,
+      "title": "Form version"
+    },
+    "contactDisplayName": {
+      "type": "string",
+      "maxLength": 200,
+      "title": "Contact's display name"
+    },
+    "contactPhone": {
+      "$ref": "common.defs.schema.json#/$defs/e164Phone",
+      "title": "Contact's telephone number",
+      "description": "Include country code, for example +14085550123."
+    },
+    "obo": {
+      "type": "string",
+      "maxLength": 200,
+      "title": "Behalf of (OBO)",
+      "description": "The person or organization you represent."
+    },
+    "jurisdiction": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100,
+      "title": "TrustedSender jurisdiction",
+      "description": "Free text: country, or country and state or region."
+    },
+    "channelPreferences": {
+      "$ref": "common.defs.schema.json#/$defs/channelList",
+      "x-exclude": [
+        "usps"
+      ],
+      "minItems": 1,
+      "title": "Which communication channels do you prefer we use?"
+    },
+    "intermediaries": {
+      "type": "array",
+      "uniqueItems": true,
+      "title": "Which third parties send email, voice, and SMS text messages to me on your behalf?",
+      "items": {
+        "oneOf": [
+          {
+            "const": "twilio",
+            "title": "Twilio"
+          },
+          {
+            "const": "mailchimp",
+            "title": "Mailchimp"
+          },
+          {
+            "const": "salesforce",
+            "title": "Salesforce"
+          },
+          {
+            "const": "zoom",
+            "title": "Zoom"
+          }
+        ]
+      }
+    },
+    "otherIntermediaries": {
+      "$ref": "common.defs.schema.json#/$defs/organizationNameList",
+      "title": "Other intermediaries (third parties)",
+      "description": "Enter each organization's name separately."
+    },
+    "campaigns": {
+      "$ref": "common.defs.schema.json#/$defs/campaignList",
+      "title": "Which campaigns would you like to subscribe to?"
+    },
+    "wantsTrustedSender": {
+      "$ref": "common.defs.schema.json#/$defs/triState",
+      "title": "Do you want {{CP_OBO}} to become a TrustedSender to your organization?"
+    },
+    "providesFrictionlessControls": {
+      "$ref": "common.defs.schema.json#/$defs/triState",
+      "title": "Will you provide frictionless controls for automated processes instead of blocking communication channels with CAPTCHAs, bot-mitigation tools, and unmonitored endpoints?"
+    },
+    "willSignDpa": {
+      "$ref": "common.defs.schema.json#/$defs/triState",
+      "title": "Will you sign a Data Processing Agreement ensuring that neither party will block agents, bots, and automated machine processes from designated endpoints?"
+    }
+  }
+}

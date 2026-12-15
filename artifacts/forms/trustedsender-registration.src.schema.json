@@ -2,19 +2,24 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://example.com/schemas/trustedsender-registration/1.0.0.json",
   "title": "TrustedSender Registration Form",
-  "description": "A secure, optional way to explore agent-compatible communication. This form gives you or your organization a simple, secure way to share the information {{CP_OBO}}'s agents need to interact with your automated processes. Agents will review your information, compare it with {{CP_OBO}}'s preferences, and follow up with a proposed mutual agreement if you expressed interest. Do not enter health information in any field.",
+  "description": "A secure, optional way to explore agent-compatible communication. This form gives you or your organization a simple, secure way to share the information {{CP_OBO}}'s agents need to interact with your automated processes. We verify your contact email before anything takes effect. Do not enter health information in any field.",
   "type": "object",
   "additionalProperties": false,
   "required": [
+    "formType",
     "formVersion",
     "contactName",
     "contactEmail",
-    "jurisdiction",
-    "channelPreferences"
+    "respondentType",
+    "entityRepresented"
   ],
   "properties": {
+    "formType": {
+      "const": "trusted-sender-registration",
+      "readOnly": true
+    },
     "formVersion": {
-      "const": "1.0.0",
+      "const": "1.0",
       "readOnly": true,
       "title": "Form version"
     },
@@ -30,117 +35,67 @@
       "maxLength": 254,
       "title": "Contact's direct email address"
     },
-    "contactDisplayName": {
-      "type": "string",
-      "maxLength": 200,
-      "title": "Contact's display name"
+    "respondentType": {
+      "title": "Who is filling in this form?",
+      "oneOf": [
+        {
+          "const": "human",
+          "title": "Human"
+        },
+        {
+          "const": "agent",
+          "title": "AI agent"
+        }
+      ]
     },
-    "contactPhone": {
-      "$ref": "common.defs.schema.json#/$defs/e164Phone",
-      "title": "Contact's telephone number",
-      "description": "Include country code, for example +14085550123."
+    "entityRepresented": {
+      "title": "Who is registering?",
+      "oneOf": [
+        {
+          "const": "person",
+          "title": "A person"
+        },
+        {
+          "const": "organization",
+          "title": "An organization"
+        }
+      ]
     },
     "organizationName": {
       "type": "string",
       "maxLength": 200,
       "title": "Organization name"
     },
-    "emailSendingDomains": {
+    "agentIdentifier": {
+      "type": "string",
+      "maxLength": 200,
+      "title": "Agent identifier"
+    },
+    "senderDomains": {
       "type": "array",
       "maxItems": 20,
       "uniqueItems": true,
-      "title": "Email sending domain(s)",
+      "title": "Sending domain(s)",
       "description": "Used to recognize your organization's mail. These are associations only and never create a domain-wide allow or block.",
       "items": {
         "$ref": "common.defs.schema.json#/$defs/hostname"
       }
     },
-    "trustedSenderType": {
-      "title": "TrustedSender type",
-      "oneOf": [
-        {
-          "const": "Person",
-          "title": "Person"
-        },
-        {
-          "const": "Organization",
-          "title": "Organization"
-        }
-      ],
-      "description": "Whether the TrustedSender is a person or an organization."
-    },
-    "jurisdiction": {
+    "agentEndpoint": {
       "type": "string",
-      "minLength": 1,
-      "maxLength": 100,
-      "title": "TrustedSender jurisdiction",
-      "description": "Free text: country, or country and state or region."
+      "format": "uri",
+      "pattern": "^https://\\S+$",
+      "title": "Agent endpoint"
     },
-    "obo": {
+    "preferences": {
       "type": "string",
-      "maxLength": 200,
-      "title": "Behalf of (OBO)",
-      "description": "The person or organization you represent."
+      "maxLength": 1000,
+      "title": "Preferences",
+      "description": "Free text. Channels, campaigns and other preferences are set during onboarding after your registration is confirmed."
     },
-    "channelPreferences": {
-      "$ref": "common.defs.schema.json#/$defs/channelList",
-      "x-exclude": [
-        "usps"
-      ],
-      "minItems": 1,
-      "title": "Which communication channels do you prefer we use?"
-    },
-    "intermediaries": {
-      "type": "array",
-      "uniqueItems": true,
-      "title": "Which third parties send email, voice, and SMS text messages to me on your behalf?",
-      "items": {
-        "oneOf": [
-          {
-            "const": "twilio",
-            "title": "Twilio"
-          },
-          {
-            "const": "mailchimp",
-            "title": "Mailchimp"
-          },
-          {
-            "const": "salesforce",
-            "title": "Salesforce"
-          },
-          {
-            "const": "zoom",
-            "title": "Zoom"
-          }
-        ]
-      }
-    },
-    "otherIntermediaries": {
-      "$ref": "common.defs.schema.json#/$defs/organizationNameList",
-      "title": "Other intermediaries (third parties)",
-      "description": "Enter each organization's name separately."
-    },
-    "campaigns": {
-      "$ref": "common.defs.schema.json#/$defs/campaignList",
-      "title": "Which campaigns would you like to subscribe to?"
-    },
-    "wantsTrustedSender": {
-      "$ref": "common.defs.schema.json#/$defs/triState",
-      "title": "Do you want {{CP_OBO}} to become a TrustedSender to your organization?"
-    },
-    "providesFrictionlessControls": {
-      "$ref": "common.defs.schema.json#/$defs/triState",
-      "title": "Will you provide frictionless controls for automated processes instead of blocking communication channels with CAPTCHAs, bot-mitigation tools, and unmonitored endpoints?"
-    },
-    "willSignDpa": {
-      "$ref": "common.defs.schema.json#/$defs/triState",
-      "title": "Will you sign a Data Processing Agreement ensuring that neither party will block agents, bots, and automated machine processes from designated endpoints?"
-    },
-    "submittedAt": {
+    "website": {
       "type": "string",
-      "format": "date-time",
-      "readOnly": true,
-      "title": "Submitted at"
+      "description": "Honeypot. Real submissions leave it out; the server discards a record that carries it."
     }
   }
 }

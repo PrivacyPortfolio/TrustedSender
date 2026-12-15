@@ -9,8 +9,8 @@
   "warnings": [],
   "meta": {
     "message_type": "form:general-unsubscribe@1.0.0",
-    "dictionary": "2.0.0-draft",
-    "script_csp_hash": "sha256-kx6+AGZxit4wiv4uFRdHUyd4s1qLGE9zZLqHaajcr5s=",
+    "dictionary": "3.0.0",
+    "script_csp_hash": "sha256-gwdaI0gca1jXU80bRESU9Z+rWJ+r6GC3jqiyHyCYYjQ=",
     "action": "https://api.example.invalid/unsubscribe"
   }
 }

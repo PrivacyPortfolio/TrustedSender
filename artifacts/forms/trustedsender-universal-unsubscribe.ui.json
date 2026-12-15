@@ -1,6 +1,6 @@
 {
-  "form": "trusted-sender-universal-unsubscribe",
-  "$comment": "The one field is the secret token issued with a Registration. Only its hash is stored; the system resolves the hash to a Registration, then validates and logs (eventAuthorization: a person who presents a token acts through the system). The unauthenticated filler is logged as actor system.",
+  "form": "universal-unsubscribe",
+  "$comment": "Two submissions share this form. Step 1 (page trustedsender-universal-unsubscribe.html) sends contactEmail and gets the same reply whether or not the address is registered. Step 2 (page trustedsender-universal-unsubscribe-confirm.html) sends only the token from the emailed link, after the person presses the confirm button; only its hash is stored, and the system resolves the hash to a Registration, then validates and logs (eventAuthorization: a person who presents a token acts through the system). The unauthenticated filler is logged as actor system. Option A in docs/unsubscribe-token-options.md. Which registrations end follows from the token: everything for a root Registration, channels or campaigns for a nested one.",
   "logs": [
     "FormSubmitted",
     "RegistrationStatusChanged"
@@ -21,10 +21,23 @@
   },
   "fields": [
     {
+      "name": "contactEmail",
+      "payload": "contactEmail",
+      "step": 1,
+      "required": true,
+      "maps": {
+        "identifier": {
+          "kind": "email",
+          "use": "contact"
+        }
+      }
+    },
+    {
       "name": "token",
       "payload": "token",
-      "prefill": "query:token",
+      "step": 2,
       "required": true,
+      "source": "url fragment: #token=...",
       "pattern": "[A-Za-z0-9_-]{16,128}",
       "maps": {
         "identifier": {
