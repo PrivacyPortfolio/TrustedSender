@@ -40,8 +40,51 @@ paths:
               schema:
                 $ref: "#/components/schemas/TrustedSenderActionResponse"
 
+  /oauth/token:
+    post:
+      operationId: issueAccessToken
+      summary: Exchange a signed client assertion for a short-lived access token
+      description: >
+        OAuth 2.0 client credentials with private_key_jwt (RFC 7523). The client signs an assertion with the
+        private key whose public half it registered during onboarding (which requires a second factor).
+        The assertion's audience is this endpoint's URL, it lives at most 5 minutes, and its jti works once.
+        Only ES256 and EdDSA are accepted. Every refusal returns the same invalid_client error.
+        A new client may only ask for read scopes and holds only the viewer role; both are widened by the
+        operator, never by the client. See code/TrustedSenderService/onboarding.py.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [grant_type, client_assertion_type, client_assertion]
+              properties:
+                grant_type: {type: string, enum: [client_credentials]}
+                client_assertion_type: {type: string, enum: ["urn:ietf:params:oauth:client-assertion-type:jwt-bearer"]}
+                client_assertion: {type: string, description: "JWT with iss = sub = client_id, aud = this URL, iat, exp, jti; header kid = the key's RFC 7638 thumbprint."}
+                scope: {type: string, description: "Space-separated scopes. Omit for everything granted."}
+      responses:
+        "200":
+          description: Access token. Responses are never cached.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [access_token, token_type, expires_in, scope]
+                properties:
+                  access_token: {type: string}
+                  token_type: {type: string, enum: [Bearer]}
+                  expires_in: {type: integer}
+                  scope: {type: string}
+        "400":
+          description: invalid_request, unsupported_grant_type or invalid_scope
+        "401":
+          description: invalid_client
   /trusted-sender/action:
     post:
+      security:
+        - clientAssertionOAuth: ["preferences:write"]
       summary: Submit a fine-grained TrustedSender action
       description: >
         Used by human-submitted preference-center forms and directly by Sender-side
@@ -77,6 +120,8 @@ paths:
 
   /trusted-sender/status/{sender_email}:
     get:
+      security:
+        - clientAssertionOAuth: ["preferences:read"]
       summary: Look up current trust status for a sender
       description: >
         Lets a sender or their agent check current standing before or after
@@ -100,6 +145,19 @@ paths:
           description: No record for this sender
 
 components:
+  securitySchemes:
+    clientAssertionOAuth:
+      type: oauth2
+      description: >
+        Client credentials, authenticated with a signed JWT (private_key_jwt) rather than a shared secret.
+        The scope a client holds decides which operation families it may call; the role it holds for an
+        Entity decides what it may decide for that Entity (the dictionary's representation roles).
+      flows:
+        clientCredentials:
+          tokenUrl: /oauth/token
+          scopes:
+            "preferences:read": Read status and activity. The default for every new client.
+            "preferences:write": Submit actions. Granted by the operator, never self-service.
   schemas:
     TransportType:
       type: string

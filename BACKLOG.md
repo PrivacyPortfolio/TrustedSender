@@ -189,6 +189,15 @@ Proposed by Claude. Priority and approach are the maintainer's call.
 17. **API authentication.** The preferences OpenAPI file declares no security scheme. Decide how a human
     submitter, and an agent acting for a Sender, prove they may act for an address or domain.
     Relates to items 14 and README decision 6.
+    Progress 2026-12-15 (maintainer: OAuth with a public/private key, 2FA at onboarding, least privilege by default). Built:
+    `oauth_clients.py`, `onboarding.py`, `totp.py`, `oauth_tokens.py`, `authorizer.py`, and the security scheme and `/oauth/token` in the
+    OpenAPI file. A client signs an assertion (`private_key_jwt`, ES256 or EdDSA); a new client holds the read scope and the `viewer` role.
+    TOTP gates onboarding and every key change; each API call is signed by the key alone, since a program cannot answer a prompt. Open:
+    - Lost phone, lost key, lost mailbox (see `docs/unsubscribe-token-options.md`, 'To decide'). WebAuthn would resist phishing better than TOTP.
+    - How an operator widens a client's scopes (no self-service path exists on purpose), and a `RepresentationStore` on DynamoDB.
+    - Onboarding and authorization outcomes (client onboarded, key added or revoked, token issued or refused) are not dictionary events yet.
+    `Onboarding` takes an `on_event` hook and emits plain names; mapping them to events needs a dictionary change (ask first, item 51).
+    - `KmsSigner` and `KmsSealer` are untested against real KMS. Package `cryptography` for the Lambda architecture.
 18. **Preferences handler does not run.** `trusted_sender_action.py` imports `services.trusted_sender_service`
     (no such package) and calls `process_action` (not defined). Rewrite against `process_event`, or remove it.
 19. **`trust_classifier.py` is missing.** Its test is in `code/EmailAnalysis/tests/` and `check.py` skips it.

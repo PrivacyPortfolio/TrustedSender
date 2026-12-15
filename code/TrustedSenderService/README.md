@@ -15,7 +15,12 @@ Logs TrustedSender events once, safely, and passes only their public form downst
 | `registration_intake.py` | Registration page payload to a pending TrustedSender; accept after verification |
 | `verification.py` | Single-use link that proves the contact address; sending is stubbed |
 | `confirm_handler.py` | Endpoint behind the confirm page; not deployed |
-| `tests/` | 76 tests (`pip install -r requirements-dev.txt` first). |
+| `oauth_clients.py` | A client is an Entity with a public key, an MFA state and least-privilege defaults (read scope, `viewer` role). Memory and DynamoDB stores, `create_table`. |
+| `onboarding.py` | Two factors, then a key: TOTP enrolment, then a public key registered with a fresh code. Five wrong codes lock for 15 minutes. |
+| `totp.py` | RFC 6238, standard library only. A code works once. |
+| `oauth_tokens.py` | `POST /oauth/token`: client credentials with `private_key_jwt` (ES256 or EdDSA only), single-use `jti`, short-lived access tokens signed by `LocalSigner` or `KmsSigner`. |
+| `authorizer.py` | Lambda authorizer: verifies the token, re-reads the client on every request (revocation is immediate), returns the context the API handler turns into a `Principal`. |
+| `tests/` | 76+ tests (`pip install -r requirements-dev.txt` first). |
 
 ## How an event travels
 
@@ -28,4 +33,4 @@ Stream and retry settings: `config/implementation_guides/aws/forwarder-event-sou
 
 ## Not built yet
 
-The role lookup store (`RepresentationStore`; only an in-memory test version exists), the SQS intake handler, the API front end and authorizer, MSK authentication.
+The role lookup store (`RepresentationStore`; only an in-memory test version exists), the SQS intake handler, the API handler behind the authorizer, MSK authentication. `KmsSigner` and `KmsSealer` have not been run against AWS.

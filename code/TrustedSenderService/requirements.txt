@@ -1,2 +1,4 @@
 boto3
 confluent-kafka   # only the forwarder's Kafka producer (build_from_env) needs it
+PyJWT          # OAuth client assertions and access tokens (oauth_tokens.py, authorizer.py)
+cryptography   # ES256 / EdDSA keys for PyJWT, and the local sealer
