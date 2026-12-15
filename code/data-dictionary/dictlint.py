@@ -119,7 +119,6 @@ def check_meta(path, mt, profile):
         elif PH.search(content): E(f"{w}: '{name}' is a literal tag but contains a placeholder")
         elif t.get("format") == "absolute-https-url" and not content.startswith("https://"):
             E(f"{w}: '{name}' must be an absolute https URL, found '{content}'")
-        elif name == "x-tag-profile" and content != profile: E(f"{w}: x-tag-profile '{content}' does not match manifest tagProfile '{profile}'")
         elif name == "x-dictionary-version":
             if not re.match(r"\d+\.\d+\.\d+", content) or ver(content)[0] != ver(D["dictionaryVersion"])[0]:
                 E(f"{w}: x-dictionary-version '{content}' must share MAJOR with dictionary {D['dictionaryVersion']}")

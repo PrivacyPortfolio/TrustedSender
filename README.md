@@ -55,6 +55,6 @@ config/                            how AWS, Google Workspace and Kafka are set u
 | `code/TransFormeR` | 23 Python tests on Linux; a browser test (needs `npm install` in that folder) | Printing the HTML receipt from a browser |
 | `code/EmailAnalysis` | `sns_intake.py` (17 tests, against mocked S3 and the real service) and `compare_eml.py` (7 tests) | `tls_audit.py`, received as-is and not run; `sns_intake.py` against a real Mail Manager notification |
 | `config/implementation_guides/aws/gate` | 20 tests: every request from both scripts is valid against AWS's Mail Manager API model, and the fork's order, failure policies and IAM scope are asserted | How AWS evaluates the policy (statement order, plaintext, per-recipient duplicates), the IAM permissions, whether Google accepts the relay, and anything that calls AWS. `trust_classifier.py` is not in the repo |
-| `code/FormIntake` | | Not deployed or tested (`BACKLOG.md` item 50) |
+| `code/FormIntake` | Deployed; three forms saved to Drive from local pages (2026-12-14) | From the live website (`BACKLOG.md` item 50) |
 | `artifacts/templates` | Placeholders and `x-` tags pass the linter | Rendering in real mail clients |
 | `artifacts/landing_pages` | | Drafts with TODOs (see the folder's README) |

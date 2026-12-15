@@ -2,7 +2,7 @@
   "message_type": "template:ccpa-limit-request@1",
   "kind": "template",
   "requires": {
-    "dictionary": "^2.0.0"
+    "dictionary": "^3.0.0"
   },
   "files": {
     "template": "../../../artifacts/templates/ccpa-limit-request.html"
