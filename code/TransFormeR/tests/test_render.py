@@ -20,7 +20,7 @@ class Dictionary(unittest.TestCase):
     def test_pin_mismatch(self):
         with self.assertRaises(R.DictionaryMismatch): render("html", pin="2.0.1")
     def test_manifest_requirement(self):
-        f = copy.deepcopy(FORM); f["manifest"]["requires"]["dictionary"] = "^3.0.0"
+        f = copy.deepcopy(FORM); f["manifest"]["requires"]["dictionary"] = "^4.0.0"
         with self.assertRaises(R.DictionaryMismatch): render("html", form=f)
 
 class Placeholders(unittest.TestCase):

@@ -1,6 +1,6 @@
 {
   "$comment": "Source of truth. Placeholder keys are GENERATED from this file by dictlint.py; never hand-edit a generated list. Semver: MINOR = additions, MAJOR = removal/rename/meaning change, PATCH = wording. Released keys are deprecated, never repurposed.",
-  "dictionaryVersion": "2.1.0",
+  "dictionaryVersion": "3.0.0",
   "budget": {
     "maxPlaceholderKeys": 96,
     "maxEventTypes": 32,
@@ -674,7 +674,7 @@
     "SEND-TIME SUPPRESSION: before any message is sent, every To, CC and BCC Identifier is checked against its subscription for the Message's campaign. A suppressed Identifier is removed from the recipient list (the message still goes to the others) and the log records the removal.",
     "RELATIVE ROLES: CP, CTP, IP and SP are roles within a Message or Action. Whoever initiates an Action takes the CP role in it, so a TrustedSender asking others to use their new address is the CP of that request.",
     "ADDRESS CHANGE: (a) any Trusted Identifier may request a change for its own Party's identifiers; (b) the request must come from an authenticated current Identifier (SPF/DKIM/DMARC aligned) and the new Identifier must separately prove control; (c) the new Identifier gets only the tag Provisioning assigns until both proofs exist; (d) the recipient may decline and nothing is enforced on them; (e) the old Identifier stays valid until its valid_to; (f) the organization's contact is notified. The old and new Identifiers are linked by supersedes/superseded_by.",
-    "META TAGS: a page is not a message. Tags that describe one message (M_ and CTP_ keys, the trust tag of the Identifier used) belong only to the message and interaction-page profiles. The page profile describes the operator and the resource using CP_ and R_ keys, so a fork changes one site config and every tag follows.",
+    "META TAGS: a page is not a message. Tags that describe one message (M_ and CTP_ keys) belong only to the message profile. The page profile describes the operator and the resource using CP_ and R_ keys, so a fork changes one site config and every tag follows.",
     "CONTROLS: a control attaches at the layer where it governs and its evidence where it was observed. Cooperative controls (enforced by the counterparty's server) need a reviewed backstop. Controls decided at connection time cannot live at message scope; there they are recorded as evidence. A party's capability, flexibility and controller are recorded as evidence, never in the catalog.",
     "IDS: a primary ID locates one object and is minted only by the module named in idKinds, from a random source, never derived from PII. A composite ID resolves to a tuple of primary IDs and is never a key; it is at least as restricted as its most restricted component. Visibility is public, private or secret."
   ],
@@ -814,6 +814,15 @@
         "add events.MessageClassified",
         "add eventAuthorization.events.MessageClassified"
       ]
+    },
+    {
+      "version": "3.0.0",
+      "changes": [
+        "Merged remove-tags.patch.json: 3 change(s).",
+        "replace metaTags.profiles REMOVES ['interaction-page']",
+        "replace metaTags.tags REMOVES ['x-tag-profile', 'x-trusted-sender-tag', 'x-legacy-endpoint']",
+        "replace principles REMOVES ['META TAGS: a page is not a message. Tags that describe one message (M_ and CTP_ keys, the trust tag of the Identifier used) belong only to the message and interaction-page profiles. The page profile describes the operator and the resource using CP_ and R_ keys, so a fork changes one site config and every tag follows.']"
+      ]
     }
   ],
   "campaign": {
@@ -900,18 +909,6 @@
         ],
         "required": []
       },
-      "interaction-page": {
-        "carrier": "web page reached from a message (e.g. universal unsubscribe)",
-        "keyPrefixes": [
-          "CP_",
-          "CTP_",
-          "IP_",
-          "SP_",
-          "M_",
-          "R_"
-        ],
-        "required": []
-      },
       "page": {
         "carrier": "static site page",
         "keyPrefixes": [
@@ -919,7 +916,6 @@
           "R_"
         ],
         "required": [
-          "x-tag-profile",
           "x-dictionary-version",
           "x-origin-domain",
           "x-operator"
@@ -927,19 +923,9 @@
       }
     },
     "tags": {
-      "x-tag-profile": {
-        "profiles": [
-          "message",
-          "interaction-page",
-          "page"
-        ],
-        "format": "profile-name",
-        "description": "Which profile this carrier follows. Must equal the manifest's tagProfile."
-      },
       "x-dictionary-version": {
         "profiles": [
           "message",
-          "interaction-page",
           "page"
         ],
         "format": "semver",
@@ -949,7 +935,6 @@
         "binds": "CP_domain",
         "profiles": [
           "message",
-          "interaction-page",
           "page"
         ],
         "description": "Domain the message or page originates from."
@@ -964,8 +949,7 @@
       "x-sender-system": {
         "binds": "CP_org_name",
         "profiles": [
-          "message",
-          "interaction-page"
+          "message"
         ],
         "description": "Organization sending the message. Pages use x-operator."
       },
@@ -986,48 +970,28 @@
       "x-message-uuid": {
         "binds": "M_message_uuid",
         "profiles": [
-          "message",
-          "interaction-page"
+          "message"
         ],
         "description": "Our message-id for the message this carrier belongs to. Not the RFC Message-ID header."
       },
       "x-template-id": {
         "binds": "M_message_type",
         "profiles": [
-          "message",
-          "interaction-page"
+          "message"
         ],
         "description": "Template or form identifier."
-      },
-      "x-trusted-sender-tag": {
-        "binds": "CP_trusted_sender_tag",
-        "profiles": [
-          "message",
-          "interaction-page"
-        ],
-        "description": "Trust tag of the Identifier used in this message (IDENTIFIER principle)."
       },
       "x-endpoint": {
         "profiles": [
           "message",
-          "interaction-page",
           "page"
         ],
         "format": "absolute-https-url",
         "description": "Full-schema action endpoint."
       },
-      "x-legacy-endpoint": {
-        "profiles": [
-          "message",
-          "interaction-page"
-        ],
-        "format": "absolute-https-url",
-        "description": "Paubox-compatible alias; not advertised on general pages."
-      },
       "x-schema-ref": {
         "profiles": [
           "message",
-          "interaction-page",
           "page"
         ],
         "format": "absolute-https-url",

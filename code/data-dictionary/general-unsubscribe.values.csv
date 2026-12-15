@@ -2,13 +2,10 @@ key,value
 x-origin-domain,privacyportfolio.com
 x-sender-system,Yo-AI Assurance Platform
 x-artifact,01a25091-6486-7937-ba0f-263b8c601f80
-x-tag-profile,
 x-dictionary-version,
 x-message-uuid,
 x-template-id,
-x-trusted-sender-tag,
 x-endpoint,
-x-legacy-endpoint,
 x-schema-ref,
 CP_sender_email,
 CP_sender_email_display_name,
@@ -105,3 +102,7 @@ R_resource_label,
 R_resource_url,
 R_resource_owner,
 R_resource_consumer,
+x-operator,
+x-contact,
+x-resource-type,
+x-agent-card,

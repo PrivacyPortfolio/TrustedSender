@@ -1,0 +1,130 @@
+{
+  "$comment": "Removes x-tag-profile, x-trusted-sender-tag, x-legacy-endpoint and the interaction-page profile (maintainer, 2026-12-14).",
+  "metaTags.profiles": {
+    "message": {
+      "carrier": "email template",
+      "keyPrefixes": [
+        "CP_",
+        "CTP_",
+        "IP_",
+        "SP_",
+        "M_",
+        "R_"
+      ],
+      "required": []
+    },
+    "page": {
+      "carrier": "static site page",
+      "keyPrefixes": [
+        "CP_",
+        "R_"
+      ],
+      "required": [
+        "x-dictionary-version",
+        "x-origin-domain",
+        "x-operator"
+      ]
+    }
+  },
+  "metaTags.tags": {
+    "x-dictionary-version": {
+      "profiles": [
+        "message",
+        "page"
+      ],
+      "format": "semver",
+      "description": "Dictionary version the tags were written against. Same MAJOR as dictionaryVersion."
+    },
+    "x-origin-domain": {
+      "binds": "CP_domain",
+      "profiles": [
+        "message",
+        "page"
+      ],
+      "description": "Domain the message or page originates from."
+    },
+    "x-operator": {
+      "binds": "CP_org_name",
+      "profiles": [
+        "page"
+      ],
+      "description": "Organization accountable for the site."
+    },
+    "x-sender-system": {
+      "binds": "CP_org_name",
+      "profiles": [
+        "message"
+      ],
+      "description": "Organization sending the message. Pages use x-operator."
+    },
+    "x-contact": {
+      "binds": "CP_contact_email",
+      "profiles": [
+        "page"
+      ],
+      "description": "Where to reach the accountable party."
+    },
+    "x-resource-type": {
+      "binds": "R_resource_type",
+      "profiles": [
+        "page"
+      ],
+      "description": "What the site is: Data|Tool|Service|Product."
+    },
+    "x-message-uuid": {
+      "binds": "M_message_uuid",
+      "profiles": [
+        "message"
+      ],
+      "description": "Our message-id for the message this carrier belongs to. Not the RFC Message-ID header."
+    },
+    "x-template-id": {
+      "binds": "M_message_type",
+      "profiles": [
+        "message"
+      ],
+      "description": "Template or form identifier."
+    },
+    "x-endpoint": {
+      "profiles": [
+        "message",
+        "page"
+      ],
+      "format": "absolute-https-url",
+      "description": "Full-schema action endpoint."
+    },
+    "x-schema-ref": {
+      "profiles": [
+        "message",
+        "page"
+      ],
+      "format": "absolute-https-url",
+      "description": "API schema an agent should read."
+    },
+    "x-agent-card": {
+      "profiles": [
+        "page"
+      ],
+      "format": "absolute-https-url",
+      "description": "Agent card for the platform's own agents."
+    }
+  },
+  "principles": [
+    "STANDARDS: Where a standard defines a wire interface (e.g. RFC 8058 one-click unsubscribe), the wire behavior is exactly what the standard requires and nothing more. No enhancements, no side uses of the request. Outcomes and evidence are recorded only in the event log, where they can be retrieved on request.",
+    "ONE-CLICK SCOPE: an UnsubscribeTokenPosted event produces one Unsubscribe action limited to the campaign of the Message the token is bound to. No scope extension.",
+    "RELATIONS: a relation type is stored on a Relationship between parties, never as an attribute of a single Party.",
+    "CAMPAIGNS: one catalog (common.defs campaignList). Every campaign can be subscribed to or unsubscribed from by any party with standing, on every form. A campaign is a project with tasks, not a tactic; a Message belongs to a Campaign and carries a Task-ID.",
+    "IDENTIFIER: trust tags, subscriptions and standing attach to the channel Identifier (an email address or phone number), never to a Party. An email is Trusted or UnTrusted, not the person.",
+    "TRUSTEDSENDER GUARD: a Trusted Identifier can leave the trusted-sender campaign only through the TrustedSender Universal Unsubscribe. The same request on any other form is not accepted: the response redirects to that form and the log records Outcome 'redirected'. Messages in the trusted-sender campaign carry no RFC 8058 one-click headers.",
+    "NO CASCADE: standing is per Identifier. An unsubscribe or limit by one Identifier never unsubscribes or limits another (a TrustedSender's unsubscribe does not unsubscribe its ESP or other intermediaries) unless that Identifier's holder acts separately or a recorded delegation exists.",
+    "CHAIN LIMIT: any Identifier in a Message's route may limit its own processing of any message it handles, for any reason, with no justification required. The log records it and the affected TrustedSender's contact is notified; notification only, nothing is enforced on the intermediary.",
+    "RECEIVED BASIS: standing on the 'received' basis requires that the Identifier appears in the Message's route or holds a token bound to that Message.",
+    "CHANNEL SUCCESSION: when an Identifier unsubscribes, the campaign may continue through other Identifiers that have their own standing (for example an intermediary or counsel). It never continues by re-adding the unsubscribed Identifier or by cascade.",
+    "SEND-TIME SUPPRESSION: before any message is sent, every To, CC and BCC Identifier is checked against its subscription for the Message's campaign. A suppressed Identifier is removed from the recipient list (the message still goes to the others) and the log records the removal.",
+    "RELATIVE ROLES: CP, CTP, IP and SP are roles within a Message or Action. Whoever initiates an Action takes the CP role in it, so a TrustedSender asking others to use their new address is the CP of that request.",
+    "ADDRESS CHANGE: (a) any Trusted Identifier may request a change for its own Party's identifiers; (b) the request must come from an authenticated current Identifier (SPF/DKIM/DMARC aligned) and the new Identifier must separately prove control; (c) the new Identifier gets only the tag Provisioning assigns until both proofs exist; (d) the recipient may decline and nothing is enforced on them; (e) the old Identifier stays valid until its valid_to; (f) the organization's contact is notified. The old and new Identifiers are linked by supersedes/superseded_by.",
+    "META TAGS: a page is not a message. Tags that describe one message (M_ and CTP_ keys) belong only to the message profile. The page profile describes the operator and the resource using CP_ and R_ keys, so a fork changes one site config and every tag follows.",
+    "CONTROLS: a control attaches at the layer where it governs and its evidence where it was observed. Cooperative controls (enforced by the counterparty's server) need a reviewed backstop. Controls decided at connection time cannot live at message scope; there they are recorded as evidence. A party's capability, flexibility and controller are recorded as evidence, never in the catalog.",
+    "IDS: a primary ID locates one object and is minted only by the module named in idKinds, from a random source, never derived from PII. A composite ID resolves to a tuple of primary IDs and is never a key; it is at least as restricted as its most restricted component. Visibility is public, private or secret."
+  ]
+}

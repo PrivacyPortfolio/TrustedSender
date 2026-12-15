@@ -1,12 +1,12 @@
 # Backlog
 
 1. Bind `x-sender-system` to `IP_org_name` and add `x-sender-domain` bound to `IP_domain` (direction agreed).
-2. Redefine `interaction-page` around request and response.
+2. **Done** (2026-12-14). The `interaction-page` profile is retired (dictionary 3.0.0). Was: Redefine `interaction-page` around request and response.
 3. Split template ID from form ID (proposed: manifest `template` and `x-template-id`).
 4. Report outcomes per channel for partial results.
 5. Define `x-artifact`: unique, on every public asset, pointing to a public manifest on the site. Require it, `x-tag-profile` and `x-dictionary-version` on every web page.
 6. Website integrity: file hashes and a signature in public manifests; fail the build if Terms or Privacy text changes without a new Effective Date.
-7. Review all tags: `metaTags.tags` below, plus the references elsewhere.
+7. **Done** (2026-12-14). `x-tag-profile`, `x-trusted-sender-tag` and `x-legacy-endpoint` are removed (dictionary 3.0.0). Was: Review all tags: `metaTags.tags` below, plus the references elsewhere.
 
 ## Tag references outside `metaTags.tags`
 
@@ -269,6 +269,8 @@ Proposed by Claude. Priority and approach are the maintainer's call.
     Checked 2026-12-14: `claude-v2-trustedsender-unregister.html` does not settle this. It also asks only for
     `registrationId`, while the UI file asks only for a secret `token`. The dictionary marks `registration-id`
     as public, and `FormIntake/Code.gs` hashes token fields but would store a `registrationId` as sent.
+    Decided (maintainer, 2026-12-14): a single-use link the contact requests by email, option A in
+    `docs/unsubscribe-token-options.md`. The page, UI file and schema still need to match it.
 39. **`phase1_` files: done** (2026-12-13). `gate_mailmanager.py storage` now creates the KMS key, bucket and role
     (tested against moto only). SES setup is `gate/ses_identity.py`. Dropped: the consumer (`sns_intake.py`
     replaces it), S3 eventing (nothing reads S3 events now) and the DNS script (`tls_audit.py` probes TLS).
@@ -340,6 +342,29 @@ Proposed by Claude. Priority and approach are the maintainer's call.
     The UI files still call its settings `receiptPdf`.
 49. **An empty file named `git` is in the repo root**, added in ffec836. Nothing seen that uses it.
     Proposed: `git rm git`.
-50. **Deploy and test `code/FormIntake/Code.gs`.** Not deployed, and `check.py` does not test it. It needs the
-    script properties `FOLDER_<form>` and `FOLDER_review`. Relates to item 30.
+50. **`code/FormIntake/Code.gs` deployed** (2026-12-14, maintainer, project UnsubscribeStub). All three forms
+    saved to their Drive folders from pages opened locally. Still to do: test from the live website, with
+    `generic_form_submission_handler.js` uploaded beside the two pages that load it. Relates to item 30.
+51. **Event log: a go-live condition** (maintainer, 2026-12-14). Nothing goes live until all activity is
+    logged correctly. Gaps and questions: `docs/event-log-notes.md`.
+52. **The general unsubscribe page can report success when nothing was saved.** It shows "Submitted." on any
+    HTTP 200, and `Code.gs` answers `ok: false` with that status. Check the reply body.
+53. **Record what a submission was filled in on.** Add `code/FormIntake/Code.gs` to the set, and have each
+    submission carry the artifact ID or set version.
+54. **Manifests are public in this repo.** The maintainer does not want them on a public website. Decide
+    whether the public repo is also a problem.
+
+## Maintainer comments on items 1, 3-6 and 8-11 (2026-12-14)
+
+- 1: drop `x-sender-domain`. Who fills `x-sender-system` depends on context. Proposed, not agreed: the
+  intermediary (`IP_org_name`).
+- 3, 5, 6: a changed hidden field, claim or handler must be detectable, with forensic integrity. Manifests
+  are not published on a website, and each records the dictionary version. Proposed: private signed
+  manifests, and an opaque `x-artifact` on the page.
+- 4: a TrustedSender should reach their submissions and related events by API, forms or email. Outcomes
+  per channel still need recording.
+- 8: proposed: return the text in the response, with the wording versioned with the form.
+- 9: add "unsubscribe applied" to the events and API if missing.
+- 10: the maintainer is exploring this separately with Gemini.
+- 11: `trust_classifier.py` is missing and covered email only. One script or one per artifact type is open.
 

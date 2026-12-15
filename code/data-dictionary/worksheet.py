@@ -33,7 +33,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("dictionary")
     ap.add_argument("--values", default="values.csv")
-    ap.add_argument("--profile", choices=["message", "interaction-page", "page"], default="page")
+    ap.add_argument("--profile", choices=["message", "page"], default="page")
     ap.add_argument("-o", "--out", default="worksheet.md")
     a = ap.parse_args()
     with open(a.dictionary, encoding="utf-8") as f:
@@ -65,8 +65,6 @@ def main():
     def value_of(tag):
         if values.get(tag):
             return values[tag]
-        if tag == "x-tag-profile":
-            return a.profile
         if tag == "x-dictionary-version":
             return d["dictionaryVersion"]
         return values.get(tags.get(tag, {}).get("binds", ""), "")
