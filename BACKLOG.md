@@ -386,4 +386,14 @@ Proposed by Claude. Priority and approach are the maintainer's call.
 - 9: add "unsubscribe applied" to the events and API if missing.
 - 10: the maintainer is exploring this separately with Gemini.
 - 11: `trust_classifier.py` is missing and covered email only. One script or one per artifact type is open.
-
+53. **Mail-handling policy as vendor-neutral events** (maintainer idea 2026-12-15; proposal drafted, nothing applied).
+    `code/data-dictionary/patches/mail-policy.patch.json` adds `MailPolicyChanged` (decision `change-mail-policy`, owner
+    only) and `MailPolicyApplied` (system); events 20 to 22 of 32. Dry run: 5 adds, 1 replace, no removals; applied in a
+    scratch copy it moved the dictionary to 3.1.0 with 0 lint errors. `policy_adapter.py` and the AWS adapter are skeletons that
+    depend on it. To decide:
+    - Apply the patch (`python dictpatch.py patches/mail-policy.patch.json --apply`), or change it first.
+    - Whether to also add the `ChangeMailPolicy` action once the API route exists (it would be a lint warning until then).
+    - Whether `toSha256` and `appliedSha256` should be public evidence, so a counterparty can check which rules were in force.
+    Not built: the wiring (system entity, SpecStore on S3, AppliedStore on DynamoDB), the API route, address-list import jobs,
+    drift detection (someone edits the gateway by hand), and the other vendors' adapters. The open vendor questions are in the
+    AWS gate README, 'Not checked'.
