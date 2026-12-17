@@ -2,7 +2,7 @@
 // The status element is found by role, so a page can name its ids however it likes.
 // A page sets its endpoint with data-endpoint on the form. An empty data-endpoint means "not
 // deployed yet" and nothing is sent. A form with no data-endpoint attribute keeps using the
-// legacy Apps Script URL below (BACKLOG item 30: replace or remove it).
+// legacy Apps Script URL below, which keeps the deployed forms working (see the notes in BACKLOG.md).
 const ACTION_URL = form.hasAttribute('data-endpoint') ? form.dataset.endpoint : 'https://script.google.com/macros/s/AKfycbzqlfg2j19wA_uTGY7fngoDBsMs5oFNKFWvLdOblW-vYRFCfEaZxsYFG_4QmMoZDws/exec';
 const status = form.querySelector('[role="status"]');
 
