@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<title>Confirm universal unsubscribe</title>
+<style>
+:root{
+  --bg:#ebf0f3; --surface:#fbfcfd; --ink:#13202a; --muted:#53636f;
+  --line:#c3cfd8; --accent:#0e6b8a; --accent-ink:#fff; --err:#b3261e; --ok:#1d6b45;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#0f171d;--surface:#16212a;--ink:#e6edf1;--muted:#9aabb7;--line:#2e3f4b;--accent:#4cb8d8;--accent-ink:#06161d;--err:#ff8a80;--ok:#6fd3a0;color-scheme:dark}
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 1rem/1.55 var(--sans);padding:clamp(1rem,4vw,3rem) 1rem}
+main{max-width:40rem;margin:0 auto}
+h1{font-size:clamp(1.7rem,5vw,2.3rem);line-height:1.15;font-weight:600;margin:0 0 .75rem;letter-spacing:-.01em}
+.lede{color:var(--muted);margin:0 0 2rem;max-width:60ch}
+input:focus-visible,textarea:focus-visible,button:focus-visible,.choice:has(input:focus-visible){outline:3px solid var(--accent);outline-offset:2px}
+[hidden]{display:none!important}
+.err{color:var(--err);font-size:.875rem;margin:.35rem 0 0}
+button{font:inherit;font-weight:600;background:var(--accent);color:var(--accent-ink);border:0;border-radius:4px;padding:.75rem 1.4rem;cursor:pointer}
+button.alt{background:transparent;color:var(--ink);border:1px solid var(--line);font-weight:500;padding:.5rem .9rem}
+button:disabled{opacity:.6;cursor:progress}
+.fine{color:var(--muted);font-size:.875rem;margin:1rem 0 0}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:clamp(1.1rem,4vw,2rem)}
+.panel p{margin:0 0 1rem}
+.panel p:last-child{margin-bottom:0}
+</style>
+</head>
+<body>
+<!-- data-endpoint: URL of the unsubscribe confirm handler once it is deployed. Empty until then. -->
+<main id="confirm" data-endpoint="">
+  <h1>Confirm universal unsubscribe</h1>
+  <p class="lede">Someone asked to end the TrustedSender registration for this email address on every channel. Confirm only if it was you.</p>
+  <div class="panel">
+    <p><button type="button" id="go" disabled>Confirm unsubscribe</button></p>
+    <p id="status" role="status"></p>
+    <p class="fine">If it was not you, close this page. Nothing changes.</p>
+  </div>
+  <noscript><p class="err">Turn on JavaScript to confirm your unsubscribe.</p></noscript>
+</main>
+<script>
+(function () {
+  "use strict";
+  var endpoint = document.getElementById("confirm").dataset.endpoint;
+  var button = document.getElementById("go");
+  var status = document.getElementById("status");
+  var token = new URLSearchParams(location.hash.slice(1)).get("token");
+  // keep the token out of the address bar and browser history
+  if (token) history.replaceState(null, "", location.pathname);
+
+  function say(text, isError) {
+    status.textContent = text;
+    status.className = isError ? "err" : "";
+  }
+  if (!token) return say("This link is incomplete. Open the whole link from your email.", true);
+  button.disabled = false;
+
+  // Nothing is sent until the button is pressed: mail scanners open links.
+  button.addEventListener("click", function () {
+    if (!endpoint) return say("Confirmation is not available yet. Keep the email and try again later.", true);
+    button.disabled = true;
+    say("Confirming…");
+    fetch(endpoint, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({token: token})})
+      .then(function (r) {
+        if (r.ok) { button.hidden = true; return say("Done. Your registration has ended on every channel."); }
+        if (r.status === 400) return say("This link has expired or was already used. Ask for a new link.", true);
+        throw new Error(r.status);
+      })
+      .catch(function () {
+        button.disabled = false;
+        say("We could not reach the server. Try again.", true);
+      });
+  });
+}());
+</script>
+</body>
+</html>

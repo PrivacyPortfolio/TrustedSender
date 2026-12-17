@@ -40,8 +40,125 @@ paths:
               schema:
                 $ref: "#/components/schemas/TrustedSenderActionResponse"
 
+  /trusted-sender/policy/{kind}:
+    parameters:
+      - name: kind
+        in: path
+        required: true
+        schema: {$ref: "#/components/schemas/MailPolicyKind"}
+    get:
+      operationId: getMailPolicy
+      summary: Read the current mail-handling policy of one kind
+      description: >
+        Needs the decision change-mail-policy for the Entity (the owner role by default): the dictionary has no
+        separate read decision for policy yet. 404 if none has been set.
+      security:
+        - clientAssertionOAuth: ["policy:read"]
+      parameters:
+        - {name: acted_for, in: query, required: true, schema: {$ref: "#/components/schemas/EntityId"}}
+      responses:
+        "200":
+          description: The current policy. The ETag is its SHA-256 (canonical JSON, see policy_adapter.py).
+          headers:
+            ETag: {schema: {type: string}}
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/MailPolicyResponse"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+    put:
+      operationId: putMailPolicy
+      summary: Decide a new mail-handling policy of one kind
+      description: >
+        Records the DECISION (logs MailPolicyChanged) and answers 202. It does not change any gateway: a separate
+        applier reads the log and applies it, and logs MailPolicyApplied, so 202 means decided and on the record,
+        never in force. Needs the decision change-mail-policy for the Entity. Say what you replace: If-Match with the
+        current ETag, or If-None-Match: * for the first policy (428 if neither, 412 if stale). Idempotency-Key is
+        required; a retry with the same key returns the same event. Putting what is already current answers 200
+        unchanged and logs nothing.
+      security:
+        - clientAssertionOAuth: ["policy:write"]
+      parameters:
+        - {name: Idempotency-Key, in: header, required: true, schema: {type: string, minLength: 1, maxLength: 200, pattern: "^[\\x21-\\x7e]+$"}}
+        - {name: If-Match, in: header, required: false, schema: {type: string}}
+        - {name: If-None-Match, in: header, required: false, schema: {type: string, enum: ["*"]}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/MailPolicyChange"}
+      responses:
+        "200":
+          description: Already the current policy. Nothing was logged.
+          headers:
+            ETag: {schema: {type: string}}
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/MailPolicyAccepted"}
+        "202":
+          description: Decided and logged; not yet applied. status is logged, or duplicate for a retry.
+          headers:
+            ETag: {schema: {type: string}}
+            Location: {schema: {type: string}}
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/MailPolicyAccepted"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+        "412": {$ref: "#/components/responses/Error"}
+        "413": {$ref: "#/components/responses/Error"}
+        "415": {$ref: "#/components/responses/Error"}
+        "428": {$ref: "#/components/responses/Error"}
+  /oauth/token:
+    post:
+      operationId: issueAccessToken
+      summary: Exchange a signed client assertion for a short-lived access token
+      description: >
+        OAuth 2.0 client credentials with private_key_jwt (RFC 7523). The client signs an assertion with the
+        private key whose public half it registered during onboarding (which requires a second factor).
+        The assertion's audience is this endpoint's URL, it lives at most 5 minutes, and its jti works once.
+        Only ES256 and EdDSA are accepted. Every refusal returns the same invalid_client error.
+        A new client may only ask for read scopes and holds only the viewer role; both are widened by the
+        operator, never by the client. See code/TrustedSenderService/onboarding.py.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [grant_type, client_assertion_type, client_assertion]
+              properties:
+                grant_type: {type: string, enum: [client_credentials]}
+                client_assertion_type: {type: string, enum: ["urn:ietf:params:oauth:client-assertion-type:jwt-bearer"]}
+                client_assertion: {type: string, description: "JWT with iss = sub = client_id, aud = this URL, iat, exp, jti; header kid = the key's RFC 7638 thumbprint."}
+                scope: {type: string, description: "Space-separated scopes. Omit for everything granted."}
+      responses:
+        "200":
+          description: Access token. Responses are never cached.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [access_token, token_type, expires_in, scope]
+                properties:
+                  access_token: {type: string}
+                  token_type: {type: string, enum: [Bearer]}
+                  expires_in: {type: integer}
+                  scope: {type: string}
+        "400":
+          description: invalid_request, unsupported_grant_type or invalid_scope
+        "401":
+          description: invalid_client
   /trusted-sender/action:
     post:
+      security:
+        - clientAssertionOAuth: ["preferences:write"]
       summary: Submit a fine-grained TrustedSender action
       description: >
         Used by human-submitted preference-center forms and directly by Sender-side
@@ -77,6 +194,8 @@ paths:
 
   /trusted-sender/status/{sender_email}:
     get:
+      security:
+        - clientAssertionOAuth: ["preferences:read"]
       summary: Look up current trust status for a sender
       description: >
         Lets a sender or their agent check current standing before or after
@@ -100,6 +219,27 @@ paths:
           description: No record for this sender
 
 components:
+  responses:
+    Error:
+      description: An error. The body is an ErrorResponse; its code says which.
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/ErrorResponse"}
+  securitySchemes:
+    clientAssertionOAuth:
+      type: oauth2
+      description: >
+        Client credentials, authenticated with a signed JWT (private_key_jwt) rather than a shared secret.
+        The scope a client holds decides which operation families it may call; the role it holds for an
+        Entity decides what it may decide for that Entity (the dictionary's representation roles).
+      flows:
+        clientCredentials:
+          tokenUrl: /oauth/token
+          scopes:
+            "preferences:read": Read status and activity. The default for every new client.
+            "preferences:write": Submit actions. Granted by the operator, never self-service.
+            "policy:read": Read mail-handling policy. Granted by the operator, never self-service.
+            "policy:write": Decide mail-handling policy. Granted by the operator, never self-service.
   schemas:
     TransportType:
       type: string
@@ -283,6 +423,66 @@ components:
           type: string
           format: date-time
 
+    EntityId:
+      type: string
+      pattern: "^ent_[0-9A-HJKMNP-TV-Z]{26}$"
+    MailPolicyKind:
+      type: string
+      enum: [connection, handling, addresses]
+      description: >
+        connection: who may connect and how. handling: what the gateway does with a message (it always copies first).
+        addresses: sender lists.
+    ConnectionPolicySpec:
+      type: object
+      additionalProperties: false
+      required: [recipients]
+      properties:
+        recipients: {type: array, minItems: 1, items: {type: string}, description: "Addresses or @domain patterns the gateway accepts mail for."}
+        minTls: {type: string, enum: ["1.2", "1.3"], default: "1.2"}
+        maxMessageBytes: {type: integer, minimum: 1, default: 31457280}
+        denyIps: {type: array, items: {type: string}, description: "CIDR ranges refused at connection, IPv4 or IPv6."}
+    HandlingPolicySpec:
+      type: object
+      additionalProperties: false
+      properties:
+        onBlock: {type: string, enum: [discard, reject], default: discard, description: "discard drops silently; reject bounces, which risks backscatter to a forged sender."}
+    AddressPolicySpec:
+      type: object
+      additionalProperties: false
+      properties:
+        allow: {type: array, items: {type: string}}
+        hold: {type: array, items: {type: string}}
+        block: {type: array, items: {type: string}, description: "Dropped at the edge, after the message is copied."}
+    MailPolicyChange:
+      type: object
+      additionalProperties: false
+      required: [acted_for, policy]
+      properties:
+        acted_for: {$ref: "#/components/schemas/EntityId"}
+        policy:
+          oneOf:
+            - {$ref: "#/components/schemas/ConnectionPolicySpec"}
+            - {$ref: "#/components/schemas/HandlingPolicySpec"}
+            - {$ref: "#/components/schemas/AddressPolicySpec"}
+          description: "The spec for the {kind} in the path."
+    MailPolicyResponse:
+      type: object
+      required: [policy_kind, acted_for, etag, event_id, policy]
+      properties:
+        policy_kind: {$ref: "#/components/schemas/MailPolicyKind"}
+        acted_for: {$ref: "#/components/schemas/EntityId"}
+        etag: {type: string, description: "SHA-256 of the canonical JSON of the policy."}
+        event_id: {type: string, description: "The MailPolicyChanged event that set it."}
+        policy: {type: object}
+    MailPolicyAccepted:
+      type: object
+      required: [status, policy_kind, etag, event_id]
+      properties:
+        status: {type: string, enum: [logged, duplicate, unchanged]}
+        policy_kind: {$ref: "#/components/schemas/MailPolicyKind"}
+        etag: {type: string}
+        event_id: {type: string}
+        applied: {type: boolean, description: "Always false in a 202: the applier acts later."}
     ErrorResponse:
       type: object
       properties:
@@ -292,4 +492,6 @@ components:
         message:
           type: string
         code:
+          type: string
+        request_id:
           type: string

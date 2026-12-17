@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>TrustedSender Universal Unsubscribe</title>
+<meta name="description" content="End a TrustedSender registration on every channel with one request. Open to people, organizations, and AI agents acting on their behalf.">
+<style>
+:root{
+  --bg:#ebf0f3; --surface:#fbfcfd; --ink:#13202a; --muted:#53636f;
+  --line:#c3cfd8; --accent:#0e6b8a; --accent-ink:#fff; --err:#b3261e; --ok:#1d6b45;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#0f171d;--surface:#16212a;--ink:#e6edf1;--muted:#9aabb7;--line:#2e3f4b;--accent:#4cb8d8;--accent-ink:#06161d;--err:#ff8a80;--ok:#6fd3a0;color-scheme:dark}
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 1rem/1.55 var(--sans);padding:clamp(1rem,4vw,3rem) 1rem}
+main{max-width:40rem;margin:0 auto}
+h1{font-size:clamp(1.7rem,5vw,2.3rem);line-height:1.15;font-weight:600;margin:0 0 .75rem;letter-spacing:-.01em}
+.lede{color:var(--muted);margin:0 0 2rem;max-width:60ch}
+form{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:clamp(1.1rem,4vw,2rem)}
+fieldset{border:0;margin:0 0 1.5rem;padding:0}
+legend,label.l{display:block;font-weight:500;margin:0 0 .4rem;padding:0}
+.req::after{content:" (required)";color:var(--muted);font-weight:400;font-size:.875rem}
+.opt::after{content:" (optional)";color:var(--muted);font-weight:400;font-size:.875rem}
+.hint{display:block;color:var(--muted);font-size:.875rem;margin:-.2rem 0 .5rem}
+input[type=text],input[type=email],input[type=url],textarea{width:100%;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:.6rem .7rem}
+textarea{min-height:5.5rem;resize:vertical}
+input:focus-visible,textarea:focus-visible,button:focus-visible,.choice:has(input:focus-visible){outline:3px solid var(--accent);outline-offset:2px}
+.choices{display:grid;grid-template-columns:1fr 1fr;gap:.6rem}
+.choice{display:flex;gap:.6rem;align-items:center;border:1px solid var(--line);border-radius:4px;padding:.65rem .8rem;cursor:pointer;background:var(--bg)}
+.choice:has(input:checked){border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.choice input{accent-color:var(--accent);margin:0}
+.group{border-top:1px solid var(--line);padding-top:1.5rem;margin-top:.5rem}
+[hidden]{display:none!important}
+.hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+.err{color:var(--err);font-size:.875rem;margin:.35rem 0 0}
+button{font:inherit;font-weight:600;background:var(--accent);color:var(--accent-ink);border:0;border-radius:4px;padding:.75rem 1.4rem;cursor:pointer}
+button.alt{background:transparent;color:var(--ink);border:1px solid var(--line);font-weight:500;padding:.5rem .9rem}
+button:disabled{opacity:.6;cursor:progress}
+.fine{color:var(--muted);font-size:.875rem;margin:1rem 0 0}
+#receipt{margin-top:1.5rem;background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--ok);border-radius:6px;padding:1.25rem}
+#receipt h2{margin:0 0 .25rem;font-size:1.15rem}
+#receipt dl{display:grid;grid-template-columns:max-content 1fr;gap:.25rem 1rem;margin:1rem 0;font-size:.9rem}
+#receipt dt{color:var(--muted)} #receipt dd{margin:0;font-family:var(--mono);word-break:break-all}
+pre{background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:.8rem;overflow-x:auto;font:.8rem/1.5 var(--mono);margin:0 0 .8rem;max-height:16rem}
+.actions{display:flex;gap:.6rem;flex-wrap:wrap}
+@media (max-width:30rem){.choices{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Universal unsubscribe</h1>
+  <p class="lede">
+    One request ends your TrustedSender registration on every channel, not one channel at a time.
+    Enter the email address that is on the registration and we will send a single-use link to it.
+    Anyone can ask for the link, including an AI agent or someone acting for you. Only the person who can open
+    that mailbox can use it.
+  </p>
+
+  <!-- data-endpoint: URL of the request handler once it is deployed. Empty until then, and nothing is sent. -->
+  <form id="trusted-sender-universal-unsubscribe-form" method="post" data-form="universal-unsubscribe" data-version="1.0" data-endpoint="">
+    <input type="hidden" name="formVersion" value="1.0">
+    <div class="hp" aria-hidden="true"><label>Leave this field empty <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
+
+    <fieldset class="field">
+      <label class="l req" for="contactEmail">Email address on the registration</label>
+      <input type="email" id="contactEmail" name="contactEmail" autocomplete="email" maxlength="254" required>
+    </fieldset>
+
+    <button type="submit" id="submit">Send me the link</button>
+    <p class="fine" id="trusted-sender-universal-unsubscribe-status" role="status" aria-live="polite"></p>
+    <p class="fine">Nothing changes until you press the confirm button on the page the link opens. We give the same reply whether or not the address is registered.</p>
+  </form>
+
+  <section id="receipt" hidden aria-live="polite" tabindex="-1">
+    <h2>Check your email</h2>
+    <p class="fine" style="margin:0">If that address has a TrustedSender registration, we have sent it a link. The link works once and expires. If nothing arrives, check your spam folder or ask again.</p>
+  </section>
+</main>
+
+<!-- Machine-readable description of this form for AI agents -->
+<script type="application/schema+json" id="form-schema">
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Universal Unsubscribe: request a link",
+  "description": "Ask for a single-use link that ends a TrustedSender registration, and any registrations nested under it, on every channel. The link is emailed to the registered address; opening it and pressing its confirm button completes the unsubscribe. Open to anyone, including agents acting on behalf of others.",
+  "type": "object",
+  "required": ["formType", "formVersion", "contactEmail"],
+  "properties": {
+    "formType": {"type": "string", "const": "universal-unsubscribe"},
+    "formVersion": {"type": "string", "const": "1.0"},
+    "contactEmail": {"type": "string", "format": "email", "maxLength": 254}
+  },
+  "x-serverAssigned": {
+    "messageId": "UUIDv7 minted by the server for this submission",
+    "receivedAt": "ISO 8601 UTC datetime from the server clock"
+  }
+}
+</script>
+
+<script>
+// generic_form_submission_handler.js (loaded below) expects a global `form` and collectFormData().
+const form = document.getElementById('trusted-sender-universal-unsubscribe-form');
+
+function collectFormData(f) {
+  const v = n => f.elements[n].value.trim();
+  // No IDs or timestamps: the server mints and records those.
+  const rec = { formType: f.dataset.form, formVersion: v('formVersion'), contactEmail: v('contactEmail') };
+  if (v('website')) rec.website = v('website'); // honeypot: server should discard records that carry this
+  return rec;
+}
+
+const statusEl = document.getElementById('trusted-sender-universal-unsubscribe-status');
+const submitBtn = document.getElementById('submit');
+const receipt = document.getElementById('receipt');
+
+// Block double-clicks; re-enable if the handler reports an error.
+form.addEventListener('submit', () => { submitBtn.disabled = true; });
+new MutationObserver(() => {
+  const t = statusEl.textContent;
+  if (t === 'Submitted.') { form.hidden = true; receipt.hidden = false; receipt.focus(); receipt.scrollIntoView({ block: 'start' }); }
+  else if (t) { submitBtn.disabled = false; }
+}).observe(statusEl, { childList: true, characterData: true, subtree: true });
+</script>
+<script src="generic_form_submission_handler.js"></script>
+</body>
+</html>

@@ -1,6 +1,6 @@
 {
   "$comment": "Source of truth. Placeholder keys are GENERATED from this file by dictlint.py; never hand-edit a generated list. Semver: MINOR = additions, MAJOR = removal/rename/meaning change, PATCH = wording. Released keys are deprecated, never repurposed.",
-  "dictionaryVersion": "3.0.0",
+  "dictionaryVersion": "3.1.0",
   "budget": {
     "maxPlaceholderKeys": 96,
     "maxEventTypes": 32,
@@ -466,6 +466,37 @@
         "rulesSha256"
       ],
       "meaning": "A received message was classified. action = allow | hold | block. senderClass is the class of the matched Sender Identifier. rulesSha256 identifies the rules and lists used. A later change of decision is a new event; earlier ones are never edited."
+    },
+    "MailPolicyChanged": {
+      "logType": "mail_policy.changed",
+      "evidence": [
+        "policyKind",
+        "fromSha256",
+        "toSha256",
+        "specUri",
+        "summary"
+      ],
+      "meaning": "A representative changed the mail-handling policy of the Entity's gateway. policyKind = connection | handling | addresses. toSha256 identifies the new policy: the SHA-256 of its canonical JSON (see policy_adapter.py). fromSha256 is the policy it replaces, absent for the first. specUri locates the saved spec. The event records the decision, not that a gateway applied it: each gateway that applies it logs MailPolicyApplied. A later change is a new event; earlier ones are never edited.",
+      "publicEvidence": [
+        "policyKind"
+      ]
+    },
+    "MailPolicyApplied": {
+      "logType": "mail_policy.applied",
+      "evidence": [
+        "changedEventId",
+        "policyKind",
+        "implementation",
+        "outcome",
+        "appliedSha256",
+        "reasonCode",
+        "notes"
+      ],
+      "meaning": "A gateway implementation applied, or failed to apply, the policy named by a MailPolicyChanged event. outcome = applied | unchanged | superseded | failed (superseded: a newer change was already applied). appliedSha256 is the policy now in force on that gateway. implementation names the kind of gateway, never its resource ids. reasonCode says why a change failed. notes records anything the gateway emulated or could not express.",
+      "publicEvidence": [
+        "policyKind",
+        "outcome"
+      ]
     }
   },
   "actions": {
@@ -822,6 +853,18 @@
         "replace metaTags.profiles REMOVES ['interaction-page']",
         "replace metaTags.tags REMOVES ['x-tag-profile', 'x-trusted-sender-tag', 'x-legacy-endpoint']",
         "replace principles REMOVES ['META TAGS: a page is not a message. Tags that describe one message (M_ and CTP_ keys, the trust tag of the Identifier used) belong only to the message and interaction-page profiles. The page profile describes the operator and the resource using CP_ and R_ keys, so a fork changes one site config and every tag follows.']"
+      ]
+    },
+    {
+      "version": "3.1.0",
+      "changes": [
+        "Merged mail-policy.patch.json: 6 change(s).",
+        "add representation.decisions.change-mail-policy",
+        "replace representation.roles.owner",
+        "add events.MailPolicyChanged",
+        "add events.MailPolicyApplied",
+        "add eventAuthorization.events.MailPolicyChanged",
+        "add eventAuthorization.events.MailPolicyApplied"
       ]
     }
   ],
@@ -1747,7 +1790,8 @@
       "set-preferences": "change the Registration's program preferences",
       "view-activity": "read the events accountable to the Registration",
       "manage-representatives": "add or remove representatives and their roles",
-      "close-registration": "revoke the Registration"
+      "close-registration": "revoke the Registration",
+      "change-mail-policy": "change how the Entity's mail gateway accepts, copies and disposes of inbound mail"
     },
     "roles": {
       "owner": [
@@ -1756,7 +1800,8 @@
         "set-preferences",
         "view-activity",
         "manage-representatives",
-        "close-registration"
+        "close-registration",
+        "change-mail-policy"
       ],
       "manager": [
         "declare-sender",
@@ -1843,6 +1888,13 @@
         "decision": "close-registration"
       },
       "MessageClassified": {
+        "by": "system"
+      },
+      "MailPolicyChanged": {
+        "by": "role",
+        "decision": "change-mail-policy"
+      },
+      "MailPolicyApplied": {
         "by": "system"
       }
     }

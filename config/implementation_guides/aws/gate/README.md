@@ -37,6 +37,18 @@ Why the relay replaces the recipient: an unauthenticated relay can only deliver 
 | Does a blocked CIDR beat a matching ALLOW? | Put your own IP in `blocked_cidrs`, `apply`, then try to send |
 | Does a plaintext connection count as below the minimum TLS version? | `python ../../../../code/EmailAnalysis/tls_audit.py --host <A-record hostname> --rcpt <address>` |
 | Does a message with several allowed recipients produce one object per recipient? | Send a canary to two allowed addresses. If so, dedupe on Message-ID plus content hash: the service's retry key alone will not do it, because each object has a different key |
+| Does an address list accept `@example.org` domain entries, and what are its member limits? | `mailmanager_policy_adapter.py` sends entries as written; register one domain entry in dev and read it back with `ListMembersOfAddressList` |
+| Does `Drop` end evaluation of the remaining rules for that recipient, as documented? | Put your own address on the block list, send a canary, and check the S3 copy exists but nothing was delivered or announced twice |
+| Does the traffic policy refusing a connection leave any record? | Send from a denied range in dev, then look in CloudWatch and the ingress point's metrics. If there is none, refusals cannot appear in the event log |
+| Does a failed `PublishToSns` (policy `CONTINUE`) leave the `EmailReceived` event to the sweeper? | Break the topic policy in dev, send a canary, confirm the S3 object exists and the sweeper logs the event |
+| Does `Bounce` then `Drop` send one bounce, and what does it do to the sender's reputation score? | Set `on_block` to `reject` in dev with a throwaway sender |
+
+## Policy adapter
+
+`gate/mailmanager_policy_adapter.py` applies a vendor-neutral policy (`code/TrustedSenderService/policy_adapter.py`) to this
+gate: it updates the traffic policy, the rule set and the sender block list, and leaves their creation to
+`gate_mailmanager.py up`. It is a skeleton: requests are validated against the boto3 model in
+`gate/tests/test_mailmanager_policy_adapter.py`, and nothing has run against AWS. It logs what it does with the events added in dictionary 3.1.0.
 
 ## Missing, or not yet connected
 

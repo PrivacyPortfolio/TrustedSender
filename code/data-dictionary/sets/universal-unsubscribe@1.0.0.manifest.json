@@ -1,5 +1,5 @@
 {
-  "$comment": "Pilot set. Draft: the schema, UI and page describe different forms (BACKLOG.md, item 29). Paths are from the repo root.",
+  "$comment": "Pilot set. Draft. Two pages, as in docs/unsubscribe-token-options.md option A: the page asks for the registered email address and a single-use link is sent; the confirm page reads the token from the link and acts only when its button is pressed. The schema, UI and pages now describe the same form (BACKLOG item 29). Paths are from the repo root.",
   "set": "universal-unsubscribe",
   "version": "1.0.0",
   "status": "draft",
@@ -7,29 +7,35 @@
     "schema": {
       "version": "1.0.0",
       "path": "artifacts/forms/trustedsender-universal-unsubscribe.schema.json",
-      "sha256": "881efa023dc1f438cef29760dbaa158338e4af4c3937b3d0e661eed05ec89af7"
+      "sha256": "12480dd07f7c27e3a4f615ee0b1b5facb58cdb61a1910793099179ab988878d4"
     },
     "ui": {
       "version": "1.0.0",
       "path": "artifacts/forms/trustedsender-universal-unsubscribe.ui.json",
-      "sha256": "e1efbee662b11a357a5ebbf8457b0766d4b886395316fa0dac2d9e90b197f4a5"
+      "sha256": "a2927437cec4c6288f87db7cc792d03b6585c5cf164fd2e5fea444d19b4dafa2"
     },
     "page": {
       "version": "1.0.0",
-      "path": "artifacts/landing_pages/privacyportfolio.com/trusted_sender/universal_unsubscribe/trustedsender-unregister.html",
-      "servedAs": "trustedsender-unregister.html",
-      "sha256": "4798405bb8a0b7919f6436edb18896e587091a29eec2bf4ef5b1509ad65aa511"
+      "path": "artifacts/landing_pages/privacyportfolio.com/trusted_sender/universal_unsubscribe/trustedsender-universal-unsubscribe.html",
+      "servedAs": "trustedsender-universal-unsubscribe.html",
+      "sha256": "34ddeb74a8c5e5e1a09ed04037677c216285c0c50f5cd1934b23c539e41d824e"
+    },
+    "confirmPage": {
+      "version": "1.0.0",
+      "path": "artifacts/landing_pages/privacyportfolio.com/trusted_sender/universal_unsubscribe/trustedsender-universal-unsubscribe-confirm.html",
+      "servedAs": "trustedsender-universal-unsubscribe-confirm.html",
+      "sha256": "45ba11cba287f4e0b4a86cb98a73490136c2df7953f1d2544e8932f1cd25d56f"
     },
     "submitScript": {
       "version": "1.0.0",
       "path": "code/TransFormeR/generic_form_submission_handler.js",
       "servedAs": "generic_form_submission_handler.js",
-      "sha256": "dfedfb915bdd6a6110f10eafbf7c7eb9371ee1dd1269a1b08227eac8003bb809"
+      "sha256": "93ff783c4839e74af2c73aca3a644285b4b29f140f0970c3cbb2eac8996d1e2d"
     },
     "dictionary": {
-      "version": "3.0.0",
+      "version": "3.1.0",
       "path": "code/data-dictionary/dictionary.source.json",
-      "sha256": "79de195bab442db2b8ff35470b820ba447a560e79e3ee483a2f483c8161cdffd"
+      "sha256": "99575480d41902cd92be3634a9093a996b001d483fd6824a97c317e680b59b88"
     }
   }
 }

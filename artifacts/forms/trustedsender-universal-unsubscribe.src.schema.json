@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.com/schemas/trustedsender-universal-unsubscribe/1.0.0.json",
+  "title": "TrustedSender Universal Unsubscribe",
+  "description": "One request ends a TrustedSender registration, and any registrations nested under it, on every channel. Step 1 asks for a single-use link, which is emailed to the registered address. Step 2 sends the token from that link when the person presses its confirm button. Security, account, legal and breach notices required by law or contract continue regardless. Do not enter health information in any field.",
+  "oneOf": [
+    {
+      "title": "Step 1: request a link",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "formType",
+        "formVersion",
+        "contactEmail"
+      ],
+      "properties": {
+        "formType": {
+          "const": "universal-unsubscribe",
+          "readOnly": true
+        },
+        "formVersion": {
+          "const": "1.0",
+          "readOnly": true,
+          "title": "Form version"
+        },
+        "contactEmail": {
+          "$ref": "common.defs.schema.json#/$defs/emailAddress",
+          "title": "Email address on the registration"
+        },
+        "website": {
+          "type": "string",
+          "description": "Honeypot. Real submissions leave it out; the server discards a record that carries it."
+        }
+      }
+    },
+    {
+      "title": "Step 2: confirm with the token from the link",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "token"
+      ],
+      "properties": {
+        "token": {
+          "$ref": "common.defs.schema.json#/$defs/unsubscribeToken",
+          "title": "Single-use token",
+          "description": "Arrives after # in the emailed link, never in the query string. Only its hash is stored."
+        }
+      }
+    }
+  ]
+}

@@ -10,7 +10,7 @@ business processes. `README.md` explains the parts and how they connect.
 
 This repository does not establish that any endpoint is live. Treat URLs in specs and pages
 (for example `https://yo-ai.ai/api/v1`) as intended addresses, and do not send requests to them
-to test something. One form script holds what looks like a real endpoint (`BACKLOG.md`, item 30).
+to test something. One form script, `generic_form_submission_handler.js`, holds what looks like a real endpoint (see the notes in `BACKLOG.md`).
 
 ## Start here
 
@@ -55,7 +55,7 @@ The dictionary lint reports 0 errors. Keep it that way, and do not silence the l
 
 ## Ask the maintainer first
 
-- Changing the dictionary, the linter, or the manifest layout. These are due for discussion (item 16).
+- Changing the dictionary, the linter, or the manifest layout.
 - Anything that calls AWS, including `up`, `apply` and `down` in the gate scripts, and `race_check.py`.
   The gate scripts' `plan` command makes no AWS calls.
 - Changing what `public_projection` lets out of the system, or who may log an event.

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""yoai_render: render a form (later: a template) from schema + UI + data, pinned to a dictionary version.
+"""form_render: render a form (later: a template) from schema + UI + data, pinned to a dictionary version.
 
     render_form(form, target, data, ctx, dictionary, pinned) -> Result(output, content_type, trace, warnings, meta)
 
@@ -219,7 +219,8 @@ def _html_form(form, R, prefill, action):
                 raise RenderError(f"unsupported widget '{w}' for field '{fn}'")
         out.append("</fieldset>"); parts.append("\n".join(out))
     script = _SCRIPT.replace("__ACTION__", json.dumps(action or "")).replace("__STRINGS__", json.dumps(strings)) \
-                    .replace("__FORM__", json.dumps(ui["form"]))
+                    .replace("__FORM__", json.dumps(ui["form"])) \
+                    .replace("__FORM_ID__", json.dumps(ui["form"] + "-form")).replace("__STATUS_ID__", json.dumps(ui["form"] + "-status"))
     digest = "sha256-" + base64.b64encode(hashlib.sha256(script.encode()).digest()).decode()
     doc = f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -228,10 +229,10 @@ def _html_form(form, R, prefill, action):
 <h1>{e(title)}</h1>
 {f'<p class="lede">{e(desc)}</p>' if desc else ''}
 <noscript><p role="alert">This form needs JavaScript enabled to submit.</p></noscript>
-<form id="yoai-form" novalidate>
+<form id="{e(ui["form"])}-form" novalidate>
 {chr(10).join(parts)}
 <button type="submit">{e(strings["submit"])}</button>
-<p id="yoai-status" role="status" aria-live="polite"></p>
+<p id="{e(ui["form"])}-status" role="status" aria-live="polite"></p>
 </form></main>
 <script>{script}</script></body></html>
 """
@@ -246,7 +247,7 @@ _CSS = ("body{font:16px/1.5 system-ui,sans-serif;margin:0;color:#1a1a1a;backgrou
 
 # Builds the JSON body from the DOM, per the schema's field names. Contains no org-specific text.
 _SCRIPT = """(function(){
-var ACTION=__ACTION__,S=__STRINGS__,FORM=__FORM__,f=document.getElementById('yoai-form'),st=document.getElementById('yoai-status');
+var ACTION=__ACTION__,S=__STRINGS__,FORM=__FORM__,f=document.getElementById(__FORM_ID__),st=document.getElementById(__STATUS_ID__);
 var q=new URLSearchParams(location.search),pre=false;
 f.querySelectorAll('[data-prefill]').forEach(function(i){var k=i.getAttribute('data-prefill').split(':')[1],v=q.get(k);
  if(v){i.value=v;if(i.hasAttribute('data-readonly-when-prefilled'))i.readOnly=true;i.closest('.field').hidden=false;pre=true;}});

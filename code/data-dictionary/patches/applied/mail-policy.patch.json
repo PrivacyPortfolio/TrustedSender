@@ -1,0 +1,51 @@
+{
+  "$comment": "PROPOSAL for review; nothing is applied until dictpatch.py --apply. Mail-handling policy as vendor-neutral events. 2 events, 1 decision, 0 actions (budget: events 20 -> 22 of 32). A policy is three kinds that map to different vendor calls: connection (who may connect and how: recipients accepted, minimum TLS, refused IP ranges, size limit), handling (what the gateway does with every message: copy first, then the disposition of blocked senders) and addresses (sender lists). Each kind is identified by the SHA-256 of its canonical JSON, so any implementation can check it applied the same policy: the portability anchor. The event records the DECISION; each gateway that applies it logs its own MailPolicyApplied, so one change can fan out to several gateways. No vendor resource ids or API names enter the dictionary; 'implementation' is a short label such as aws-ses-mailmanager. Membership changes already have events (SenderDeclared, SenderRemoved): an adapter projects them into the vendor's lists and reports the result as MailPolicyApplied with policyKind=addresses. No action is added: it would be unmapped (a lint warning) until the API route exists; add ChangeMailPolicy with that route. Left out on purpose: reads (Get*/List*), tagging, and create/delete of the vendor's resources, which are setup (IaC and the cloud audit log), not business facts.",
+  "representation.decisions.change-mail-policy": "change how the Entity's mail gateway accepts, copies and disposes of inbound mail",
+  "representation.roles.owner": [
+    "declare-sender",
+    "remove-sender",
+    "set-preferences",
+    "view-activity",
+    "manage-representatives",
+    "close-registration",
+    "change-mail-policy"
+  ],
+  "events.MailPolicyChanged": {
+    "logType": "mail_policy.changed",
+    "evidence": [
+      "policyKind",
+      "fromSha256",
+      "toSha256",
+      "specUri",
+      "summary"
+    ],
+    "meaning": "A representative changed the mail-handling policy of the Entity's gateway. policyKind = connection | handling | addresses. toSha256 identifies the new policy: the SHA-256 of its canonical JSON (see policy_adapter.py). fromSha256 is the policy it replaces, absent for the first. specUri locates the saved spec. The event records the decision, not that a gateway applied it: each gateway that applies it logs MailPolicyApplied. A later change is a new event; earlier ones are never edited.",
+    "publicEvidence": [
+      "policyKind"
+    ]
+  },
+  "events.MailPolicyApplied": {
+    "logType": "mail_policy.applied",
+    "evidence": [
+      "changedEventId",
+      "policyKind",
+      "implementation",
+      "outcome",
+      "appliedSha256",
+      "reasonCode",
+      "notes"
+    ],
+    "meaning": "A gateway implementation applied, or failed to apply, the policy named by a MailPolicyChanged event. outcome = applied | unchanged | superseded | failed (superseded: a newer change was already applied). appliedSha256 is the policy now in force on that gateway. implementation names the kind of gateway, never its resource ids. reasonCode says why a change failed. notes records anything the gateway emulated or could not express.",
+    "publicEvidence": [
+      "policyKind",
+      "outcome"
+    ]
+  },
+  "eventAuthorization.events.MailPolicyChanged": {
+    "by": "role",
+    "decision": "change-mail-policy"
+  },
+  "eventAuthorization.events.MailPolicyApplied": {
+    "by": "system"
+  }
+}

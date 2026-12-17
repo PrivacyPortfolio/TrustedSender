@@ -20,8 +20,8 @@ revokes the old. Works without waiting for email, but the secret sits in mailbox
 **C. Short code on request.** As A, but the contact types a code into the same page. It needs a short
 life and a strict limit on guesses, so it is more work than A for little gain here.
 
-Agents using the Preferences API need their own credential (`BACKLOG.md` item 17). That is a separate
-decision.
+Agents using the Preferences API have their own credential: OAuth client credentials with a signed assertion
+(`code/TrustedSenderService/oauth_tokens.py`; open follow-ups in `BACKLOG.md` item 56). That is separate from this token.
 
 ## Rules for any option
 

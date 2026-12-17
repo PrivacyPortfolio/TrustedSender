@@ -167,6 +167,11 @@ class MemoryRepresentations:
         return {r for (rep, ent, r, vf, vt) in self._rows
                 if rep == representative and ent == entity and vf <= at_ms and (vt is None or at_ms < vt)}
 
+    def end(self, representative: str, entity: str, role: str, at_ms: int):
+        """Close every open row of this role at at_ms. Rows are kept: the past stays answerable."""
+        self._rows = [(rep, ent, r, vf, at_ms) if (rep, ent, r) == (representative, entity, role) and (vt is None or vt > at_ms)
+                      else (rep, ent, r, vf, vt) for (rep, ent, r, vf, vt) in self._rows]
+
 
 def _field(role: str) -> str:
     return role.replace("-", "_")
@@ -338,6 +343,19 @@ class TrustedSenderService:
             raise EventValidationError(errs)
         return event
 
+    def _roles_held(self, principal: Principal, entity: str) -> set:
+        roles = set(self._reps.roles(principal.entity_id, entity, self._clock()))
+        if principal.entity_id == entity:
+            roles.add(self._self_role)  # a Person acting for themselves is their own representative
+        return roles
+
+    def held_decisions(self, principal: Principal, entity: str) -> set:
+        """The decisions this principal may make for this Entity right now: what process_event would check for a
+        role-gated event. For callers that must refuse before doing anything else (the API's read routes)."""
+        if principal.actor_type == "system":
+            return set()
+        return {d for role in self._roles_held(principal, entity) for d in self._policy.get(role, ())}
+
     def _authorize(self, ev: dict, principal: Principal) -> dict:
         if principal.actor_type not in ACTOR_TYPES:
             raise NotAuthorized(f"unknown principal type '{principal.actor_type}'")
@@ -353,10 +371,7 @@ class TrustedSenderService:
             raise NotAuthorized(f"{ev['type']} must be logged by a human or agent acting under a role")
         decision = rule["decision"]
         entity = ev["acted_for"]
-        roles = set(self._reps.roles(principal.entity_id, entity, self._clock()))
-        if principal.entity_id == entity:
-            roles.add(self._self_role)  # a Person acting for themselves is their own representative
-        for role in sorted(roles):
+        for role in sorted(self._roles_held(principal, entity)):
             if decision in self._policy.get(role, ()):
                 return {"by": "role", "role": role, "decision": decision, "policy": self._policy_name}
         raise NotAuthorized(f"no role held for this Entity grants '{decision}'")

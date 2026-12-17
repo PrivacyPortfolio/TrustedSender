@@ -71,7 +71,7 @@
 <p class="lede">Unsubscribe from emails, phone calls, or SMS text messages sent by Yo-AI to the telephone number or email address you submit on your own behalf. This request applies only to the single email address or telephone number you provide.</p>
 <noscript><p role="alert">This form needs JavaScript enabled to submit.</p></noscript>
 
-                            <form id="yoai-form" novalidate>
+                            <form id="general-unsubscribe-form" novalidate>
                                 <fieldset data-section="identify">
                                     <legend>Who are you?</legend>
                                     <p class="help">Enter your email address or your telephone number.</p>
@@ -107,7 +107,7 @@
 
                                     <input type="hidden" name="formVersion" value="1.0.0">
                                     <button type="submit">Submit</button>
-                                    <p id="yoai-status" role="status" aria-live="polite"></p>
+                                    <p id="general-unsubscribe-status" role="status" aria-live="polite"></p>
                                 </form>
 
                     
@@ -177,7 +177,7 @@
     </div>    
     <!-- end of my footer -->
 <script>(function(){
-var ACTION="https://script.google.com/macros/s/AKfycbzqlfg2j19wA_uTGY7fngoDBsMs5oFNKFWvLdOblW-vYRFCfEaZxsYFG_4QmMoZDws/exec",S={"submitted": "Submitted.", "failed": "Could not submit. Please try again.", "submit": "Submit"},FORM="general-unsubscribe",f=document.getElementById('yoai-form'),st=document.getElementById('yoai-status');
+var ACTION="https://script.google.com/macros/s/AKfycbzqlfg2j19wA_uTGY7fngoDBsMs5oFNKFWvLdOblW-vYRFCfEaZxsYFG_4QmMoZDws/exec",S={"submitted": "Submitted.", "failed": "Could not submit. Please try again.", "submit": "Submit"},FORM="general-unsubscribe",f=document.getElementById('general-unsubscribe-form'),st=document.getElementById('general-unsubscribe-status');
 var q=new URLSearchParams(location.search),pre=false;
 f.querySelectorAll('[data-prefill]').forEach(function(i){var k=i.getAttribute('data-prefill').split(':')[1],v=q.get(k);
  if(v){i.value=v;if(i.hasAttribute('data-readonly-when-prefilled'))i.readOnly=true;i.closest('.field').hidden=false;pre=true;}});

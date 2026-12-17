@@ -5,7 +5,7 @@
 <h1>General Unsubscribe Form</h1>
 <p class="lede">Unsubscribe from emails, phone calls, or SMS text messages sent by Example Sender Org to the telephone number or email address you submit on your own behalf. This request applies only to the single email address or telephone number you provide.</p>
 <noscript><p role="alert">This form needs JavaScript enabled to submit.</p></noscript>
-<form id="yoai-form" novalidate>
+<form id="general-unsubscribe-form" novalidate>
 <fieldset data-section="identify"><legend>Who are you?</legend>
 <p class="help">Enter your email address or your telephone number. We will verify it before anything takes effect.</p>
 <div class="field" data-combine="emailOrPhone"><label for="f-combined">Email address or telephone number</label><input id="f-combined" type="text" inputmode="email" autocomplete="username" data-route-email="submitterEmail" data-route-phone="submitterPhone"></div>
@@ -23,10 +23,10 @@
 </fieldset>
 <input type="hidden" name="formVersion" value="1.0.0">
 <button type="submit">Submit</button>
-<p id="yoai-status" role="status" aria-live="polite"></p>
+<p id="general-unsubscribe-status" role="status" aria-live="polite"></p>
 </form></main>
 <script>(function(){
-var ACTION="https://api.example.invalid/unsubscribe",S={"submitted": "Submitted.", "failed": "Could not submit. Please try again.", "submit": "Submit"},FORM="general-unsubscribe",f=document.getElementById('yoai-form'),st=document.getElementById('yoai-status');
+var ACTION="https://api.example.invalid/unsubscribe",S={"submitted": "Submitted.", "failed": "Could not submit. Please try again.", "submit": "Submit"},FORM="general-unsubscribe",f=document.getElementById("general-unsubscribe-form"),st=document.getElementById("general-unsubscribe-status");
 var q=new URLSearchParams(location.search),pre=false;
 f.querySelectorAll('[data-prefill]').forEach(function(i){var k=i.getAttribute('data-prefill').split(':')[1],v=q.get(k);
  if(v){i.value=v;if(i.hasAttribute('data-readonly-when-prefilled'))i.readOnly=true;i.closest('.field').hidden=false;pre=true;}});
