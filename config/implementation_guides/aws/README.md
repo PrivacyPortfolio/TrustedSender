@@ -8,6 +8,7 @@
 
 | Script | What it does |
 |---|---|
+| `sam/` | SAM template for the Preferences API (`template.yaml`) and `package_lambda.py`, which builds its code folder |
 | `gate/gate_mailmanager.py` | `storage` creates the KMS key, mail bucket and role; `up` creates the gate |
 | `gate/ses_identity.py` | SES sending identity, DKIM, custom MAIL FROM, required TLS |
 
