@@ -21,6 +21,7 @@ CHECKS = [
     ("artifact sets", "code/data-dictionary", [PY, "setcheck.py"]),
     ("set checker tests", "code/data-dictionary", DISCOVER),
     ("TrustedSenderService tests", "code/TrustedSenderService", DISCOVER),
+    ("TrustedSenderPreferences API tests", "code/TrustedSenderPreferences", DISCOVER),
     ("Rewards-Seeker example", "code/examples/rewards_seeker", DISCOVER),
     ("TransFormeR tests", "code/TransFormeR", DISCOVER),
     ("AWS gate and fork request shapes", "config/implementation_guides/aws/gate", DISCOVER),

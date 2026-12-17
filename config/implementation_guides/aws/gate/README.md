@@ -48,8 +48,7 @@ Why the relay replaces the recipient: an unauthenticated relay can only deliver 
 `gate/mailmanager_policy_adapter.py` applies a vendor-neutral policy (`code/TrustedSenderService/policy_adapter.py`) to this
 gate: it updates the traffic policy, the rule set and the sender block list, and leaves their creation to
 `gate_mailmanager.py up`. It is a skeleton: requests are validated against the boto3 model in
-`gate/tests/test_mailmanager_policy_adapter.py`, and nothing has run against AWS. It needs the dictionary proposal
-`code/data-dictionary/patches/mail-policy.patch.json` to log what it does.
+`gate/tests/test_mailmanager_policy_adapter.py`, and nothing has run against AWS. It logs what it does with the events added in dictionary 3.1.0.
 
 ## Missing, or not yet connected
 

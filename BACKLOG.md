@@ -198,8 +198,13 @@ Proposed by Claude. Priority and approach are the maintainer's call.
     - Onboarding and authorization outcomes (client onboarded, key added or revoked, token issued or refused) are not dictionary events yet.
     `Onboarding` takes an `on_event` hook and emits plain names; mapping them to events needs a dictionary change (ask first, item 51).
     - `KmsSigner` and `KmsSealer` are untested against real KMS. Package `cryptography` for the Lambda architecture.
+    Progress 2026-12-16: the router (`api_router.py`) takes the caller only from the authorizer, checks the scope each operation declares,
+    then the role (`held_decisions`, or the processor). New scopes `policy:read` and `policy:write` are operator-granted, like `preferences:write`.
 18. **Preferences handler does not run.** `trusted_sender_action.py` imports `services.trusted_sender_service`
     (no such package) and calls `process_action` (not defined). Rewrite against `process_event`, or remove it.
+    Progress 2026-12-16: `api_router.py` is the working replacement for this handler, and the policy route runs on it. The `/trusted-sender/action`,
+    status and unsubscribe operations are not moved yet; `trusted_sender_action.py` is still the broken stub, and `app.OPERATIONS` is where they go
+    (`test_router_contract.py` lists them as served elsewhere until then).
 19. **`trust_classifier.py` is missing.** Its test is in `code/EmailAnalysis/tests/` and `check.py` skips it.
     Decided 2026-12-12:
     - Each file keeps its own version; a set records which versions belong together.
@@ -386,14 +391,15 @@ Proposed by Claude. Priority and approach are the maintainer's call.
 - 9: add "unsubscribe applied" to the events and API if missing.
 - 10: the maintainer is exploring this separately with Gemini.
 - 11: `trust_classifier.py` is missing and covered email only. One script or one per artifact type is open.
-53. **Mail-handling policy as vendor-neutral events** (maintainer idea 2026-12-15; proposal drafted, nothing applied).
-    `code/data-dictionary/patches/mail-policy.patch.json` adds `MailPolicyChanged` (decision `change-mail-policy`, owner
-    only) and `MailPolicyApplied` (system); events 20 to 22 of 32. Dry run: 5 adds, 1 replace, no removals; applied in a
-    scratch copy it moved the dictionary to 3.1.0 with 0 lint errors. `policy_adapter.py` and the AWS adapter are skeletons that
-    depend on it. To decide:
-    - Apply the patch (`python dictpatch.py patches/mail-policy.patch.json --apply`), or change it first.
-    - Whether to also add the `ChangeMailPolicy` action once the API route exists (it would be a lint warning until then).
+55. **Mail-handling policy as vendor-neutral events** (maintainer idea 2026-12-15). Dictionary patch APPLIED 2026-12-16 with the
+    maintainer's approval (3.1.0): `MailPolicyChanged` (decision `change-mail-policy`, owner only) and `MailPolicyApplied` (system).
+    Built: `policy_adapter.py` (neutral model, canonical SHA-256, applier), the AWS Mail Manager adapter, the API router
+    (`code/TrustedSenderPreferences/api_router.py`) and `GET`/`PUT /trusted-sender/policy/{kind}`, and DynamoDB/S3 stores. Nothing has run
+    against real AWS. To decide:
+    - `domainEvents.trusted_sender.policy_changed` is still unmapped. If it means a change to a gateway policy, map it to
+      `event:MailPolicyChanged`; its source file (`config/conversion_guides/paubox/map-TS-to-Paubox.txt`) is not in the repo.
     - Whether `toSha256` and `appliedSha256` should be public evidence, so a counterparty can check which rules were in force.
-    Not built: the wiring (system entity, SpecStore on S3, AppliedStore on DynamoDB), the API route, address-list import jobs,
-    drift detection (someone edits the gateway by hand), and the other vendors' adapters. The open vendor questions are in the
-    AWS gate README, 'Not checked'.
+    - A separate read decision for policy (today reading needs `change-mail-policy`, because `readDecisions` holds only `view-activity`).
+    - Whether to add a `ChangeMailPolicy` action (it is a lint warning until mapped to an operationId; the route now exists).
+    Not built: deployment wiring for the applier (system entity, stream mapping), the policy applied-status read route, address-list import
+    jobs, drift detection (someone edits the gateway by hand), other vendors' adapters. Open vendor questions: the AWS gate README, 'Not checked'.

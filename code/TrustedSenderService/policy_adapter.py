@@ -1,8 +1,8 @@
 """policy_adapter.py -- vendor-neutral mail-handling policy, the adapter contract, and the driver that applies it.
 
 SKELETON. The shapes are settled enough to build on; the vendor side is in config/implementation_guides/<vendor>/.
-Depends on the dictionary proposal code/data-dictionary/patches/mail-policy.patch.json (MailPolicyChanged and
-MailPolicyApplied). Until that is applied, the parts that log events cannot run.
+Depends on the dictionary change code/data-dictionary/patches/applied/mail-policy.patch.json (MailPolicyChanged and
+MailPolicyApplied), applied in dictionary 3.1.0.
 
 Why this exists. A mail gateway (AWS SES Mail Manager, a Postfix box, Exchange Online, ...) is configured with
 vendor-specific calls: CreateRuleSet, UpdateTrafficPolicy, RegisterMemberToAddressList. The dictionary does not
@@ -160,17 +160,30 @@ def digest(policy) -> str:
     return hashlib.sha256(canonical_json(policy).encode("ascii")).hexdigest()
 
 
-def parse_canonical(text: str):
-    """Canonical JSON text -> a policy object. Raises PolicyError."""
+def policy_from_spec(kind: str, spec):
+    """The 'policy' part of a spec (what an API caller sends) -> a policy object. Raises PolicyError."""
     try:
-        doc = json.loads(text)
-        kind, spec = doc["kind"], doc["policy"]
-        if doc["specVersion"] != SPEC_VERSION:
-            raise PolicyError(f"unsupported specVersion {doc['specVersion']!r}")
+        if kind not in _KINDS:
+            raise PolicyError(f"unknown policy kind {kind!r}")
+        if not isinstance(spec, dict):
+            raise PolicyError("the policy must be an object")
         unknown = set(spec) - set(_FIELDS[kind])
         if unknown:
             raise PolicyError(f"unknown fields: {sorted(unknown)}")
         return _KINDS[kind](**{_FIELDS[kind][k]: v for k, v in spec.items()})
+    except PolicyError:
+        raise
+    except (KeyError, TypeError, ValueError) as exc:
+        raise PolicyError(f"not a policy spec: {exc}") from exc
+
+
+def parse_canonical(text: str):
+    """Canonical JSON text -> a policy object. Raises PolicyError."""
+    try:
+        doc = json.loads(text)
+        if doc["specVersion"] != SPEC_VERSION:
+            raise PolicyError(f"unsupported specVersion {doc['specVersion']!r}")
+        return policy_from_spec(doc["kind"], doc["policy"])
     except PolicyError:
         raise
     except (KeyError, TypeError, ValueError) as exc:
@@ -206,6 +219,8 @@ class SpecStore(Protocol):
         """Save the canonical JSON under its digest. Returns the digest. Writing it twice is harmless."""
     def get(self, kind: str, sha256: str) -> str | None:
         """The canonical JSON text, or None."""
+    def uri(self, kind: str, sha256: str) -> str:
+        """Where the spec lives, for the MailPolicyChanged 'specUri' evidence."""
 
 
 class AppliedStore(Protocol):
@@ -225,6 +240,9 @@ class MemorySpecStore:
 
     def get(self, kind, sha256):
         return self._specs.get((kind, sha256))
+
+    def uri(self, kind, sha256):
+        return f"memory://policies/{kind}/{sha256}.json"
 
 
 class MemoryAppliedStore:

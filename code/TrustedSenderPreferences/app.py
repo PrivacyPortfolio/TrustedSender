@@ -1,0 +1,65 @@
+"""app.py -- builds the router and is the Lambda entry for every API operation except /oauth/token (its own Lambda).
+
+Two ways to wire it:
+  build_deps(...)   from explicit clients: what the tests use (with moto) and what an IaC test can use
+  from_env()        from environment variables, once per Lambda container:
+      EVENTS_TABLE      the event table (dynamodb_store.create_table)
+      STATE_TABLE       the shared state table (oauth_clients.create_table): policy heads, representations, clients
+      POLICY_BUCKET     the bucket for policy specs; POLICY_KMS_KEY_ARN optional
+      DICTIONARY_PATH   the packaged dictionary.source.json (default: next to this file)
+      API_BASE_PATH     the stage prefix if the API uses a named stage, e.g. /prod (default none)
+
+The service is built with no publisher: the event table's stream and forwarder.py publish, so an API request never
+waits on Kafka. Not run against AWS yet."""
+from __future__ import annotations
+
+import json
+import logging
+import os
+
+import policy_routes
+import trusted_sender_service as tss
+from api_router import Deps, Operation, Router
+from dynamodb_store import DynamoDBStore
+from policy_stores import DynamoPolicyHeads, S3SpecStore
+from representation_store import DynamoRepresentations
+
+OPERATIONS: list[Operation] = [*policy_routes.OPERATIONS]    # one list per module that owns operations
+_log = logging.getLogger("api")
+_router: Router | None = None
+
+
+def _emit(line: dict) -> None:
+    _log.info(json.dumps(line, separators=(",", ":"), sort_keys=True))
+
+
+def build_deps(*, ddb, s3, events_table: str, state_table: str, bucket: str, dictionary: dict,
+               kms_key_id: str | None = None, clock=None, log=_emit) -> Deps:
+    service = tss.TrustedSenderService(dictionary, DynamoDBStore(ddb, events_table), None,
+                                       DynamoRepresentations(ddb, state_table), clock=clock)
+    return Deps(service=service, specs=S3SpecStore(s3, bucket, kms_key_id),
+                heads=DynamoPolicyHeads(ddb, state_table), log=log)
+
+
+def build_router(deps: Deps, base_path: str = "") -> Router:
+    return Router(OPERATIONS, deps, base_path=base_path)
+
+
+def from_env() -> Router:  # pragma: no cover - needs AWS
+    import boto3
+    path = os.environ.get("DICTIONARY_PATH") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "dictionary.source.json")
+    with open(path, encoding="utf-8") as f:
+        dictionary = json.load(f)
+    deps = build_deps(ddb=boto3.client("dynamodb"), s3=boto3.client("s3"), events_table=os.environ["EVENTS_TABLE"],
+                      state_table=os.environ["STATE_TABLE"], bucket=os.environ["POLICY_BUCKET"], dictionary=dictionary,
+                      kms_key_id=os.environ.get("POLICY_KMS_KEY_ARN"))
+    return build_router(deps, os.environ.get("API_BASE_PATH", ""))
+
+
+def handler(event, context=None, *, router: Router | None = None):
+    global _router
+    if router is None:
+        if _router is None:
+            _router = from_env()
+        router = _router
+    return router.handle(event, context)

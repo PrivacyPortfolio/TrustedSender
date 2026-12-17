@@ -1,7 +1,7 @@
 """Neutral policy model, canonical digest, and the applier.
 
-The applier tests log real MailPolicyChanged / MailPolicyApplied events, so they need the dictionary proposal
-code/data-dictionary/patches/mail-policy.patch.json to be applied. Without it they SKIP (and say so) rather than fail."""
+The applier tests log real MailPolicyChanged / MailPolicyApplied events, so they need dictionary 3.1.0 or later. On an older
+dictionary they SKIP (and say so) rather than fail."""
 import json
 import os
 import sys
@@ -16,7 +16,7 @@ DICT_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..",
 with open(DICT_PATH, encoding="utf-8") as f:
     D = json.load(f)
 HAS_EVENTS = pa.CHANGED in D["events"] and pa.APPLIED in D["events"]
-NEEDS_PATCH = unittest.skipUnless(HAS_EVENTS, "needs code/data-dictionary/patches/mail-policy.patch.json applied")
+NEEDS_PATCH = unittest.skipUnless(HAS_EVENTS, "needs a dictionary with MailPolicyChanged and MailPolicyApplied (3.1.0 or later)")
 
 NOW = 1_796_000_000_000
 SYSTEM, OWNER, ORG = idmint.mint_entity_id(), idmint.mint_entity_id(), idmint.mint_entity_id()

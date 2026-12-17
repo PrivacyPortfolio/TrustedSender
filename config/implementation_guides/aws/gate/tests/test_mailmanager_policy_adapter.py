@@ -3,8 +3,7 @@ Mail Manager API model that ships with boto3, and the properties the design depe
 last, failure policies, TLS on every ALLOW, only the difference sent to the address list). Proves the requests are
 well-formed, not how AWS evaluates them. Needs boto3 (the tests skip without it).
 
-The end-to-end test at the bottom logs real events, so it needs the dictionary proposal
-code/data-dictionary/patches/mail-policy.patch.json applied, and skips otherwise."""
+The end-to-end test at the bottom logs real events, so it needs dictionary 3.1.0 or later, and skips otherwise."""
 import importlib.util
 import json
 import os
@@ -285,7 +284,7 @@ class EndToEndTests(unittest.TestCase):
 
     def test_policy_change_reaches_the_gateway_and_is_logged(self):
         if not self.has_events:
-            self.skipTest("needs code/data-dictionary/patches/mail-policy.patch.json applied")
+            self.skipTest("needs a dictionary with MailPolicyChanged and MailPolicyApplied (3.1.0 or later)")
         tss, idmint = self.tss, __import__("idmint")
         now, owner, org, system = 1_796_000_000_000, idmint.mint_entity_id(), idmint.mint_entity_id(), idmint.mint_entity_id()
         reps, store = tss.MemoryRepresentations(), tss.MemoryStore()
