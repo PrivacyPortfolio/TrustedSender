@@ -50,6 +50,8 @@ gate: it updates the traffic policy, the rule set and the sender block list, and
 `gate_mailmanager.py up`. It is a skeleton: requests are validated against the boto3 model in
 `gate/tests/test_mailmanager_policy_adapter.py`, and nothing has run against AWS. It logs what it does with the events added in dictionary 3.1.0.
 
+`gate/applier_app.py` is the Lambda entry that the events table's stream calls for each `MailPolicyChanged`: it builds the applier from the DynamoDB and S3 stores and this adapter, with the settings the template passes as environment variables. `gate/tests/test_applier_app.py` runs a policy change through the real API router, the stream-shaped event, the applier and a fake Mail Manager on moto. The resources that run it are `EnableApplier` in `../sam/template.yaml`; its README lists what it needs first.
+
 ## Missing, or not yet connected
 
 - **Nothing delivers allowed mail from S3 to your Google mailbox.** The script says a cutover today would capture mail but not deliver it. Do not change the MX until that path exists.

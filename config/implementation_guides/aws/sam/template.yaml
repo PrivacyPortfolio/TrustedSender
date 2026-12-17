@@ -1,9 +1,10 @@
 AWSTemplateFormatVersion: "2010-09-09"
 Transform: AWS::Serverless-2016-10-31
 Description: >-
-  TrustedSender Preferences API: HTTP API, three Lambdas (API, token endpoint, authorizer), the event and state
-  tables, the policy-spec bucket and the token-signing key. Does not create the mail bucket (the gate's `storage`
-  command does), the registry table (BACKLOG 40), the forwarder, the sweeper or the applier.
+  TrustedSender Preferences API: HTTP API, three Lambdas (API, token endpoint, authorizer), the event, state and
+  registry tables, the policy-spec bucket and the token-signing key. Optionally (EnableApplier) the mail-policy
+  applier that carries a decided policy change to SES Mail Manager. Does not create the mail bucket (the gate's
+  `storage` command does), the forwarder or the sweeper.
 
 Parameters:
   TokenIssuer:
@@ -65,9 +66,82 @@ Parameters:
     Type: Number
     Default: 90
     AllowedValues: [1, 3, 5, 7, 14, 30, 60, 90, 120, 150, 180, 365, 400, 545, 731, 1096, 1827, 2192, 2557, 2922, 3288, 3653]
+  EnableApplier:
+    Type: String
+    Default: "false"
+    AllowedValues: ["true", "false"]
+    Description: >-
+      "true" creates the applier: a Lambda the events table's stream calls for each MailPolicyChanged. It needs the
+      parameters below, all filled in, and the SNS topic the gate's rules publish to (BACKLOG 45).
+  SystemEntityId:
+    Type: String
+    Default: ""
+    AllowedPattern: '^(ent_\S+)?$'
+    Description: >-
+      The 'ent_...' id every system event is logged under. Make one once (`python -c "import idmint;
+      print(idmint.mint_entity_id())"` in code/TrustedSenderService) and use the same one for sns_intake.py.
+  GateTrafficPolicyId:
+    Type: String
+    Default: ""
+    Description: gate_tp_id from .gate_state.json
+  GateRuleSetId:
+    Type: String
+    Default: ""
+    Description: gate_rs_id from .gate_state.json
+  GateRoleArn:
+    Type: String
+    Default: ""
+    AllowedPattern: '^(arn:\S+)?$'
+    Description: role_arn from .gate_state.json, the role Mail Manager assumes for S3 and SNS
+  GateKmsArn:
+    Type: String
+    Default: ""
+    AllowedPattern: '^(arn:\S+)?$'
+    Description: kms_arn from .gate_state.json
+  MailBucket:
+    Type: String
+    Default: ""
+    Description: bucket from .gate_state.json, the mail bucket the rules write to (not the policy bucket)
+  NotificationTopicArn:
+    Type: String
+    Default: ""
+    AllowedPattern: '^(arn:\S+)?$'
+    Description: The SNS topic the rules publish message headers to, which sns_intake.py reads through its queue.
+  InboundPrefix:
+    Type: String
+    Default: raw/inbound/
+  BlockListName:
+    Type: String
+    Default: ts-block
+  BounceSender:
+    Type: String
+    Default: ""
+    Description: >-
+      Only for a handling policy that rejects blocked senders. A sending address; stack parameters are readable by
+      anyone who can read the stack, so use a role address, never a person's.
+  AlarmTopicArn:
+    Type: String
+    Default: ""
+    AllowedPattern: '^(arn:\S+)?$'
+    Description: Optional SNS topic the dead-letter alarm notifies. Without one the alarm only changes state.
+
+Rules:
+  ApplierNeedsItsSettings:
+    RuleCondition: !Equals [!Ref EnableApplier, "true"]
+    Assertions:
+      - {Assert: !Not [!Equals [!Ref SystemEntityId, ""]], AssertDescription: "EnableApplier needs SystemEntityId"}
+      - {Assert: !Not [!Equals [!Ref GateTrafficPolicyId, ""]], AssertDescription: "EnableApplier needs GateTrafficPolicyId"}
+      - {Assert: !Not [!Equals [!Ref GateRuleSetId, ""]], AssertDescription: "EnableApplier needs GateRuleSetId"}
+      - {Assert: !Not [!Equals [!Ref GateRoleArn, ""]], AssertDescription: "EnableApplier needs GateRoleArn"}
+      - {Assert: !Not [!Equals [!Ref GateKmsArn, ""]], AssertDescription: "EnableApplier needs GateKmsArn"}
+      - {Assert: !Not [!Equals [!Ref MailBucket, ""]], AssertDescription: "EnableApplier needs MailBucket"}
+      - {Assert: !Not [!Equals [!Ref NotificationTopicArn, ""]], AssertDescription: "EnableApplier needs NotificationTopicArn"}
 
 Conditions:
   HasPolicyKey: !Not [!Equals [!Ref PolicyKmsKeyArn, ""]]
+  ApplierEnabled: !Equals [!Ref EnableApplier, "true"]
+  ApplierReadsKey: !And [!Condition ApplierEnabled, !Condition HasPolicyKey]
+  HasAlarmTopic: !Not [!Equals [!Ref AlarmTopicArn, ""]]
 
 Globals:
   Function:
@@ -123,6 +197,22 @@ Resources:
       TimeToLiveSpecification:
         AttributeName: expires_at
         Enabled: true
+
+  RegistryTable:                    # who is behind an address and what class it has: registry.py, BACKLOG 40
+    Type: AWS::DynamoDB::Table      # Nothing writes to it yet: no Lambda here has access until the registry has a caller.
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      DeletionProtectionEnabled: true
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+      AttributeDefinitions:
+        - {AttributeName: pk, AttributeType: S}
+        - {AttributeName: sk, AttributeType: S}
+      KeySchema:
+        - {AttributeName: pk, KeyType: HASH}
+        - {AttributeName: sk, KeyType: RANGE}
 
   # ---- Policy specs ---------------------------------------------------------------------------------------------
   PolicyBucket:
@@ -334,6 +424,149 @@ Resources:
               Action: dynamodb:GetItem
               Resource: !GetAtt StateTable.Arn
 
+  # ---- Mail-policy applier (optional) -----------------------------------------------------------------------------------
+  # MailPolicyChanged in the event log -> stream -> ApplierFunction -> Mail Manager, then MailPolicyApplied in the log.
+  ApplierLogs:
+    Type: AWS::Logs::LogGroup
+    Condition: ApplierEnabled
+    Properties: {RetentionInDays: !Ref LogRetentionDays}
+
+  ApplierDeadLetterQueue:           # holds the position of a record the applier gave up on, never its content
+    Type: AWS::SQS::Queue
+    Condition: ApplierEnabled
+    Properties:
+      SqsManagedSseEnabled: true
+      MessageRetentionPeriod: 1209600
+
+  ApplierDeadLetterAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Condition: ApplierEnabled
+    Properties:
+      AlarmDescription: A MailPolicyChanged the applier gave up on; the gateway does not match the decided policy.
+      Namespace: AWS/SQS
+      MetricName: ApproximateNumberOfMessagesVisible
+      Dimensions:
+        - {Name: QueueName, Value: !GetAtt ApplierDeadLetterQueue.QueueName}
+      Statistic: Maximum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: !If [HasAlarmTopic, [!Ref AlarmTopicArn], !Ref "AWS::NoValue"]
+
+  ApplierFunction:
+    Type: AWS::Serverless::Function
+    Condition: ApplierEnabled
+    Properties:
+      Handler: applier_app.handler
+      Description: TrustedSender mail-policy applier (events stream to SES Mail Manager)
+      Timeout: 60                     # a policy change can be a few hundred address-list calls
+      LoggingConfig: {LogGroup: !Ref ApplierLogs}
+      Environment:
+        Variables:
+          EVENTS_TABLE: !Ref EventsTable
+          STATE_TABLE: !Ref StateTable
+          POLICY_BUCKET: !Ref PolicyBucket
+          POLICY_KMS_KEY_ARN: !If [HasPolicyKey, !Ref PolicyKmsKeyArn, !Ref "AWS::NoValue"]
+          SYSTEM_ENTITY_ID: !Ref SystemEntityId
+          GATE_TRAFFIC_POLICY_ID: !Ref GateTrafficPolicyId
+          GATE_RULE_SET_ID: !Ref GateRuleSetId
+          GATE_ROLE_ARN: !Ref GateRoleArn
+          GATE_KMS_ARN: !Ref GateKmsArn
+          MAIL_BUCKET: !Ref MailBucket
+          NOTIFICATION_TOPIC_ARN: !Ref NotificationTopicArn
+          INBOUND_PREFIX: !Ref InboundPrefix
+          BLOCK_LIST_NAME: !Ref BlockListName
+          BOUNCE_SENDER: !Ref BounceSender
+      Policies:
+        - Version: "2012-10-17"
+          Statement:
+            # Written out here, not through SAM's DynamoDB event, which attaches a managed policy covering every stream.
+            - Sid: ReadThisStreamOnly
+              Effect: Allow
+              Action: [dynamodb:DescribeStream, dynamodb:GetRecords, dynamodb:GetShardIterator]
+              Resource: !GetAtt EventsTable.StreamArn
+            - Sid: ListStreams             # an event source mapping needs it and it cannot be limited to one stream
+              Effect: Allow
+              Action: dynamodb:ListStreams
+              Resource: "*"
+            - Sid: EventLogAddAndRead      # reads the changed event, adds MailPolicyApplied (read back after the write)
+              Effect: Allow
+              Action: [dynamodb:PutItem, dynamodb:GetItem]
+              Resource: !GetAtt EventsTable.Arn
+            - Sid: StateAppliedAndRoles
+              Effect: Allow
+              Action: [dynamodb:PutItem, dynamodb:GetItem]
+              Resource: !GetAtt StateTable.Arn
+            - Sid: ReadPolicySpecs
+              Effect: Allow
+              Action: s3:GetObject
+              Resource: !Sub "${PolicyBucket.Arn}/policies/*"
+            - Sid: ListSoAMissingSpecIsNotFoundNotDenied
+              Effect: Allow
+              Action: s3:ListBucket
+              Resource: !GetAtt PolicyBucket.Arn
+              Condition: {StringLike: {"s3:prefix": ["policies/*"]}}
+            - Sid: GaveUpRecords
+              Effect: Allow
+              Action: sqs:SendMessage
+              Resource: !GetAtt ApplierDeadLetterQueue.Arn
+            # Mail Manager. Action names and resource ARN shapes are from memory of the SES docs, not checked: a wrong
+            # one shows up as AccessDenied in the applier's first run. gate_mailmanager.py created the policy and rule set.
+            - Sid: MailManagerTrafficPolicy
+              Effect: Allow
+              Action: [ses:GetTrafficPolicy, ses:UpdateTrafficPolicy]
+              Resource: !Sub "arn:${AWS::Partition}:ses:${AWS::Region}:${AWS::AccountId}:mailmanager-traffic-policy/${GateTrafficPolicyId}"
+            - Sid: MailManagerRuleSet
+              Effect: Allow
+              Action: [ses:GetRuleSet, ses:UpdateRuleSet]
+              Resource: !Sub "arn:${AWS::Partition}:ses:${AWS::Region}:${AWS::AccountId}:mailmanager-rule-set/${GateRuleSetId}"
+            - Sid: MailManagerBlockList
+              Effect: Allow
+              Action: [ses:CreateAddressList, ses:GetAddressList, ses:ListMembersOfAddressList,
+                       ses:RegisterMemberToAddressList, ses:DeregisterMemberFromAddressList]
+              Resource: !Sub "arn:${AWS::Partition}:ses:${AWS::Region}:${AWS::AccountId}:mailmanager-address-list/*"
+            - Sid: MailManagerFindTheBlockList
+              Effect: Allow
+              Action: ses:ListAddressLists
+              Resource: "*"
+            - Sid: HandTheRuleActionsRoleToMailManager
+              Effect: Allow
+              Action: iam:PassRole
+              Resource: !Ref GateRoleArn
+              Condition: {StringEquals: {"iam:PassedToService": ses.amazonaws.com}}
+            - !If
+              - ApplierReadsKey
+              - Sid: DecryptPolicySpecs
+                Effect: Allow
+                Action: kms:Decrypt
+                Resource: !Ref PolicyKmsKeyArn
+              - !Ref "AWS::NoValue"
+
+  # Written as a mapping resource, not a SAM event, for the reason above. In order and without bisecting: a batch is
+  # retried from the record that failed; a change older than one already applied is skipped by the applier itself.
+  ApplierStreamMapping:
+    Type: AWS::Lambda::EventSourceMapping
+    Condition: ApplierEnabled
+    Properties:
+      FunctionName: !Ref ApplierFunction
+      EventSourceArn: !GetAtt EventsTable.StreamArn
+      StartingPosition: TRIM_HORIZON
+      BatchSize: 10
+      MaximumBatchingWindowInSeconds: 0
+      ParallelizationFactor: 1
+      MaximumRetryAttempts: 10
+      MaximumRecordAgeInSeconds: 3600
+      BisectBatchOnFunctionError: false
+      FunctionResponseTypes: [ReportBatchItemFailures]
+      DestinationConfig:
+        OnFailure:
+          Destination: !GetAtt ApplierDeadLetterQueue.Arn
+      FilterCriteria:
+        Filters:
+          - Pattern: '{"eventName":["INSERT"],"dynamodb":{"NewImage":{"kind":{"S":["event"]},"type":{"S":["MailPolicyChanged"]}}}}'
+
 Outputs:
   ApiEndpoint:
     Value: !Sub "https://${HttpApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}"
@@ -343,3 +576,10 @@ Outputs:
   StateTableName: {Value: !Ref StateTable}
   PolicyBucketName: {Value: !Ref PolicyBucket}
   TokenSigningKeyId: {Value: !Ref TokenSigningKey}
+  RegistryTableName: {Value: !Ref RegistryTable}
+  ApplierFunctionName:
+    Condition: ApplierEnabled
+    Value: !Ref ApplierFunction
+  ApplierDeadLetterQueueUrl:
+    Condition: ApplierEnabled
+    Value: !Ref ApplierDeadLetterQueue

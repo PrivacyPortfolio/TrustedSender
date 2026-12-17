@@ -1,0 +1,209 @@
+"""applier_app.py on mocked AWS: a policy change made through the real API router, carried by a stream-shaped event into the
+real applier, stores and adapter, with a fake Mail Manager that checks every request against boto3's API model.
+Proves the wiring and that the pieces agree with each other (what the API writes, the applier reads), not how AWS behaves:
+the stream event is built by hand from the stored item. Skips without boto3 and moto."""
+import importlib.util
+import json
+import os
+import subprocess
+import sys
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.join(HERE, "..", "..", "..", "..", "..")
+for path in (os.path.join(HERE, ".."), os.path.join(ROOT, "code", "TrustedSenderService"),
+             os.path.join(ROOT, "code", "TrustedSenderPreferences"),
+             os.path.join(ROOT, "code", "TrustedSenderPreferences", "tests")):
+    if path not in sys.path:
+        sys.path.insert(0, path)
+
+try:
+    import boto3
+    from moto import mock_aws
+except ImportError:  # pragma: no cover
+    boto3 = None
+
+if boto3 is not None:
+    import app as api
+    import applier_app
+    import dynamodb_store
+    import oauth_clients
+    import policy_adapter as pa
+    import representation_store as rs
+    import support as s
+    from test_mailmanager_policy_adapter import CFG, FakeMM, client_error
+
+ENV = {"GATE_TRAFFIC_POLICY_ID": "tp-1", "GATE_RULE_SET_ID": "rs-1", "GATE_ROLE_ARN": "arn:aws:iam::123456789012:role/gate",
+       "GATE_KMS_ARN": "arn:aws:kms:us-east-1:123456789012:key/k", "MAIL_BUCKET": "mail", "NOTIFICATION_TOPIC_ARN": "arn:aws:sns:us-east-1:123456789012:t"}
+
+
+@unittest.skipIf(boto3 is None, "needs boto3 and moto")
+class ConfigTests(unittest.TestCase):
+    def test_all_required_names_are_reported_together(self):
+        with self.assertRaises(RuntimeError) as cm:
+            applier_app.config_from_env({"MAIL_BUCKET": "m"})
+        for name in ("GATE_TRAFFIC_POLICY_ID", "GATE_RULE_SET_ID", "GATE_ROLE_ARN", "GATE_KMS_ARN", "NOTIFICATION_TOPIC_ARN"):
+            self.assertIn(name, str(cm.exception))
+        self.assertNotIn("MAIL_BUCKET", str(cm.exception))
+
+    def test_blank_optional_values_keep_the_adapters_defaults(self):
+        cfg = applier_app.config_from_env({**ENV, "INBOUND_PREFIX": "", "BLOCK_LIST_NAME": "", "BOUNCE_SENDER": ""})
+        self.assertEqual((cfg.inbound_prefix, cfg.block_list_name, cfg.bounce_sender, cfg.traffic_policy_id, cfg.bucket),
+                         ("raw/inbound/", "ts-block", None, "tp-1", "mail"))
+
+    def test_optional_values_are_used(self):
+        cfg = applier_app.config_from_env({**ENV, "BLOCK_LIST_NAME": "mine", "INBOUND_PREFIX": "in/"})
+        self.assertEqual((cfg.block_list_name, cfg.inbound_prefix), ("mine", "in/"))
+
+
+@unittest.skipIf(boto3 is None, "needs boto3 and moto")
+class StreamToGatewayTests(unittest.TestCase):
+    def setUp(self):
+        self.mock = mock_aws()
+        self.mock.start()
+        self.ddb = boto3.client("dynamodb", region_name="us-east-1")
+        self.s3 = boto3.client("s3", region_name="us-east-1")
+        dynamodb_store.create_table(self.ddb, "events")
+        oauth_clients.create_table(self.ddb, "state")
+        self.s3.create_bucket(Bucket="specs")
+        self.clock, self.logs = s.Clock(), []
+        self.deps = api.build_deps(ddb=self.ddb, s3=self.s3, events_table="events", state_table="state", bucket="specs",
+                                   dictionary=s.DICTIONARY, clock=self.clock, log=self.logs.append)
+        self.router = api.build_router(self.deps)
+        self.org, self.owner, self.system = (s.idmint.mint_entity_id() for _ in range(3))
+        rs.DynamoRepresentations(self.ddb, "state").add(self.owner, self.org, "owner", s.NOW - 1)
+        self.fake, self.applier_logs, self.seq = FakeMM(existing_lists=[CFG.block_list_name]), [], 0
+        self.applier, self.store = applier_app.build_applier(
+            ddb=self.ddb, s3=self.s3, mailmanager=self.fake, events_table="events", state_table="state", policy_bucket="specs",
+            dictionary=s.DICTIONARY, config=CFG, system_entity_id=self.system, clock=self.clock, log=self.applier_logs.append)
+
+    def tearDown(self):
+        self.mock.stop()
+
+    def put(self, block, key, **headers):
+        self.clock.ms += 10
+        out = api.handler(s.api_event("PUT", "/trusted-sender/policy/addresses", entity=self.owner,
+                                      headers={"Idempotency-Key": key, **headers}, body={"acted_for": self.org, "policy": {"block": block}}),
+                          router=self.router)
+        self.assertEqual(out["statusCode"], 202, out["body"])
+        return json.loads(out["body"])
+
+    def stream_event(self, event_id, *, type_=None):
+        """What the events table's stream delivers for an insert: the stored item, as DynamoDB writes it."""
+        image = self.ddb.get_item(TableName="events", Key={"pk": {"S": f"EVENT#{event_id}"}}, ConsistentRead=True)["Item"]
+        if type_:
+            image["type"] = {"S": type_}
+        self.seq += 1
+        return {"Records": [{"eventName": "INSERT", "dynamodb": {"NewImage": image, "SequenceNumber": str(100 + self.seq)}}]}
+
+    def applied_events(self):
+        items = self.ddb.scan(TableName="events")["Items"]
+        return [self.store.get(i["event_id"]["S"]) for i in items if i.get("type", {}).get("S") == pa.APPLIED]
+
+    def test_a_decided_change_reaches_the_gateway_and_is_logged_once(self):
+        body = self.put(["a@x.example"], "k1", **{"If-None-Match": "*"})
+        event = self.stream_event(body["event_id"])
+        self.assertEqual(self.applier_handler(event), {"batchItemFailures": []})
+        self.assertEqual(self.fake.members, ["a@x.example"])
+        (applied,) = self.applied_events()
+        self.assertEqual((applied["actor_type"], applied["actor"], applied["evidence"]["outcome"], applied["evidence"]["appliedSha256"]),
+                         ("system", self.system, "applied", body["etag"]))
+        self.assertEqual(applier_app.DynamoAppliedStore(self.ddb, "state").last("aws-ses-mailmanager", "addresses")["sha256"], body["etag"])
+        # the stream delivers at least once: the same record again changes nothing and logs nothing new
+        calls = len(self.fake.calls)
+        self.assertEqual(self.applier_handler(event), {"batchItemFailures": []})
+        self.assertEqual((len(self.applied_events()), self.fake.members), (1, ["a@x.example"]))
+        self.assertTrue(set(self.fake.calls[calls:]) <= {"list_address_lists", "list_members_of_address_list", "get_address_list"})
+
+    def test_an_older_change_arriving_late_is_superseded_not_applied(self):
+        first = self.put(["a@x.example"], "k1", **{"If-None-Match": "*"})
+        second = self.put(["b@x.example"], "k2", **{"If-Match": f'"{first["etag"]}"'})
+        self.applier_handler(self.stream_event(second["event_id"]))
+        self.applier_handler(self.stream_event(first["event_id"]))
+        self.assertEqual(self.fake.members, ["b@x.example"])
+        self.assertEqual(sorted(e["evidence"]["outcome"] for e in self.applied_events()), ["applied", "superseded"])
+
+    def test_other_events_are_ignored(self):
+        body = self.put(["a@x.example"], "k1", **{"If-None-Match": "*"})
+        self.assertEqual(self.applier_handler(self.stream_event(body["event_id"], type_="EmailReceived")), {"batchItemFailures": []})
+        self.assertEqual((self.fake.calls, self.applied_events()), ([], []))
+
+    def test_a_missing_spec_is_a_logged_failure_not_a_retry(self):
+        body = self.put(["a@x.example"], "k1", **{"If-None-Match": "*"})
+        self.s3.delete_object(Bucket="specs", Key=f"policies/addresses/{body['etag']}.json")
+        self.assertEqual(self.applier_handler(self.stream_event(body["event_id"])), {"batchItemFailures": []})
+        (applied,) = self.applied_events()
+        self.assertEqual((applied["evidence"]["outcome"], applied["evidence"]["reasonCode"]), ("failed", "spec_not_found"))
+        self.assertEqual(self.fake.members, [])
+
+    def test_a_throttled_gateway_asks_the_stream_to_retry_from_that_record(self):
+        body = self.put(["a@x.example"], "k1", **{"If-None-Match": "*"})
+        event = self.stream_event(body["event_id"])
+        self.fake.fail = client_error("ThrottlingException")
+        out = self.applier_handler(event)
+        self.assertEqual(out, {"batchItemFailures": [{"itemIdentifier": event["Records"][0]["dynamodb"]["SequenceNumber"]}]})
+        self.assertEqual(self.applied_events(), [])                 # nothing logged, nothing remembered: the retry starts clean
+        self.fake.fail = None
+        self.assertEqual(self.applier_handler(event), {"batchItemFailures": []})
+        self.assertEqual((len(self.applied_events()), self.fake.members), (1, ["a@x.example"]))
+
+    def test_no_address_reaches_the_applier_logs(self):
+        body = self.put(["secret.person@example.com"], "k1", **{"If-None-Match": "*"})
+        self.applier_handler(self.stream_event(body["event_id"]))
+        self.assertTrue(self.applier_logs)
+        self.assertNotIn("secret.person", json.dumps(self.applier_logs))
+
+    def test_info_lines_are_not_hidden_by_the_runtimes_default_log_level(self):
+        import logging
+        self.assertTrue(logging.getLogger("applier").isEnabledFor(logging.INFO))
+
+    def applier_handler(self, event):
+        self.clock.ms += 10
+        return applier_app.handler(event, applier=self.applier, store=self.store)
+
+
+SAM = os.path.join(HERE, "..", "..", "sam")
+
+
+def _load_packager():
+    spec = importlib.util.spec_from_file_location("package_lambda", os.path.join(SAM, "package_lambda.py"))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+@unittest.skipIf(boto3 is None, "needs boto3 and moto")
+class TemplateAgreesWithCodeTests(unittest.TestCase):
+    """The template is YAML with CloudFormation tags, so these read it as text: enough to catch a renamed variable or event."""
+
+    @classmethod
+    def setUpClass(cls):
+        with open(os.path.join(SAM, "template.yaml"), encoding="utf-8") as f:
+            cls.text = f.read()
+
+    def test_every_variable_the_applier_reads_is_set_by_the_template(self):
+        block = self.text[self.text.index("  ApplierFunction:"):self.text.index("  ApplierStreamMapping:")]
+        names = ["EVENTS_TABLE", "STATE_TABLE", "POLICY_BUCKET", "POLICY_KMS_KEY_ARN", "SYSTEM_ENTITY_ID",
+                 *applier_app.REQUIRED.values(), *applier_app.OPTIONAL.values()]
+        self.assertEqual([n for n in names if f"          {n}:" not in block], [])
+
+    def test_the_stream_filter_matches_the_event_the_api_logs(self):
+        self.assertIn(f'"type":{{"S":["{pa.CHANGED}"]}}', self.text)
+        self.assertIn('"eventName":["INSERT"]', self.text)
+
+    def test_the_package_holds_every_module_the_handlers_import(self):
+        packager = _load_packager()
+        listed = {name for names in packager.MODULES.values() for name in names}
+        code = ("import sys, os; sys.path[:0] = sys.argv[1:]\n"
+                "import app, authorizer, oauth_tokens, applier_app\n"
+                "import json; print(json.dumps(sorted(m for m, v in sys.modules.items() if getattr(v, '__file__', None)"
+                " and os.path.dirname(os.path.abspath(v.__file__)) in [os.path.abspath(a) for a in sys.argv[1:]])))")
+        out = subprocess.run([sys.executable, "-c", code, *packager.MODULES], capture_output=True, text=True, check=False)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        needed = set(json.loads(out.stdout.strip().splitlines()[-1]))
+        self.assertEqual(sorted(needed - listed), [], "imported by a handler but not packaged")
+        self.assertEqual(sorted(listed - needed), [], "packaged but no handler imports it")
+
+
+if __name__ == "__main__":
+    unittest.main()

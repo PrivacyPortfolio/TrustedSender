@@ -18,11 +18,13 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "..", "..", "..", ".."))
 SERVICE = os.path.join(REPO, "code", "TrustedSenderService")
 PREFS = os.path.join(REPO, "code", "TrustedSenderPreferences")
+GATE = os.path.join(REPO, "config", "implementation_guides", "aws", "gate")
 DICTIONARY = os.path.join(REPO, "code", "data-dictionary", "dictionary.source.json")
-# What app, authorizer and oauth_tokens import, found by importing them. test_package_lambda would be the place to keep it honest.
+# What app, authorizer, oauth_tokens and applier_app import, found by importing them.
 MODULES = {SERVICE: ["authorizer", "dynamodb_store", "idmint", "oauth_clients", "oauth_tokens", "onboarding",
                      "policy_adapter", "policy_stores", "representation_store", "totp", "trusted_sender_service"],
-           PREFS: ["api_router", "app", "policy_routes"]}
+           PREFS: ["api_router", "app", "policy_routes"],
+           GATE: ["applier_app", "mailmanager_policy_adapter"]}
 PLATFORM = {"x86_64": "manylinux2014_x86_64", "arm64": "manylinux2014_aarch64"}
 SKIP_REQUIREMENTS = {"boto3", "confluent-kafka"}
 

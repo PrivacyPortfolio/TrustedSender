@@ -20,7 +20,7 @@ Logs TrustedSender events once, safely, and passes only their public form downst
 | `totp.py` | RFC 6238, standard library only. A code works once. |
 | `oauth_tokens.py` | `POST /oauth/token`: client credentials with `private_key_jwt` (ES256 or EdDSA only), single-use `jti`, short-lived access tokens signed by `LocalSigner` or `KmsSigner`. |
 | `authorizer.py` | Lambda authorizer: verifies the token, re-reads the client on every request (revocation is immediate), returns the context the API handler turns into a `Principal`. |
-| `policy_adapter.py` | SKELETON. Vendor-neutral mail policy (connection, handling, addresses), its canonical SHA-256, the adapter contract, and `PolicyApplier`, which turns a logged `MailPolicyChanged` into a gateway change and a `MailPolicyApplied` event. Needs `data-dictionary/patches/mail-policy.patch.json`. The AWS implementation is `config/implementation_guides/aws/gate/mailmanager_policy_adapter.py`. |
+| `policy_adapter.py` | SKELETON. Vendor-neutral mail policy (connection, handling, addresses), its canonical SHA-256, the adapter contract, and `PolicyApplier`, which turns a logged `MailPolicyChanged` into a gateway change and a `MailPolicyApplied` event. Needs `data-dictionary/patches/mail-policy.patch.json`. The AWS implementation is `config/implementation_guides/aws/gate/mailmanager_policy_adapter.py`, and its Lambda entry is `applier_app.py` in the same folder. |
 | `tests/` | 76+ tests (`pip install -r requirements-dev.txt` first). |
 
 ## How an event travels
