@@ -116,6 +116,34 @@ yours to do or decide. What future work should know, but nobody has to fix, is u
     Proposed (maintainer): for a registered sender, allow an exception if the image matches an expected baseline known to
     hold no hidden scripts or malware. Attachments are otherwise kept only as the unmodified original and are not
     accessible. Decide how a baseline is defined, stored and compared, and who may register one.
+67. **Mail sent through an intermediary has no basis for "allow".** The classifier allows only on a DKIM signature aligned
+    with the From domain, and a service that sends on someone's behalf usually signs with its own domain, so its mail stays
+    held. Intended (decided, maintainer): `sender_org_inference.py` names the organization the intermediary sends for, the
+    intermediary's sending address is added to that organization's registration, and the registered contact is told by a
+    TrustedSenderPreferences change event. Today only the inference helper exists, and it works on an exported CSV, not on live
+    mail. Not built: a registration field for the intermediary's address (the dictionary has IntermediaryParty and
+    on-behalf-of, but no address field), the connecting address on `EmailReceived` (`sns_intake.py` does not record it; check
+    that the gate's notification carries it), a classifier rule that uses it, and the change event. To settle: a service's
+    addresses are shared by all its customers, so the address alone does not show which organization sent the message. The
+    dictionary changes need a patch (ask first).
+68. **Own-domain mail needs a provenance header** (decided, maintainer). Today any signed, aligned message from an owned
+    domain is allowed (`own-domain-authenticated`), so a compromised mailbox, or an agent sending as a user, passes. To decide:
+    the header's name and format, whether the DKIM signature must cover it so it cannot be added after signing, and who adds
+    and checks it. Related: 41, one From address per agent.
+69. **Forwarded and list mail, and releases done by forwarding.** The classifier judges the outer message only. SPF, ARC and
+    SRS are not evaluated, and a forward from an allowed sender is judged as that sender's message whatever it contains.
+    Releasing a held message by forwarding it from another address (the earlier manual workaround) works but leaves no
+    logged decision. To decide: how forwarded and list mail is judged, and that every release is a logged decision (33).
+70. **No count reconciliation, and no alarm on the oldest undecided message.** Nothing compares the S3 objects with the
+    `EmailReceived` and `MessageClassified` events, and nothing alarms when a message waits too long. With every message
+    held until it is classified, a stalled stage holds all mail silently. Needs 45 (queue, dead-letter queue, alarms).
+71. **The classifier does not say when it hit a limit, and its lists are not kept.** A message with more than five DKIM
+    signatures, or one dkimpy cannot parse, is held under the ordinary reasons. Give limits a reason code of their own; the
+    codes are in `trust_classifier.py` only, not in the dictionary. A decision records the hash of the lists it used, but
+    nothing stores the lists by that hash, so a later reader cannot see them (33).
+72. **Agent reads of message content are not logged.** Agents are meant to read a derived copy, one message at a time, with
+    every read an event. Not built: the derived copy, the read path and the read event. Until then "no AI reads the mail, or
+    every read is logged" (S6 in `docs/acceptance-standards.md`) cannot be shown.
 
 ## API, authentication and policy
 
