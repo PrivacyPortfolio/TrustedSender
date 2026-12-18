@@ -150,22 +150,14 @@ the following controls are used to assign a trust levels to each unique address 
 to send me email from your organization: {{CTP_org_name}}
 </p>
 
-This template is in my Paubox Email API Template Library. 
+This template is in my TrustedSender Template Library. 
 I send it to every UntrustedSender discovered in my inbox whether they were invited OR NOT.
-The primary control the first paragraph refers to is the Paubox "Inbound Security" feature,
+The primary control the first paragraph refers to is the TrustedSenderPreferences API,
 which natively quarantines email without the required encryption protocols, sensitive personal information in its content, or other customized Data Loss Prevention (DLP) rules.
 
 I quarantine EVERY EMAIL BY DEFAULT, AFTER ALLOWING white-listed TrustedSenders IN.
-Paubox sends Quarantine Reports and DLP Notifications to my administrative email address at
-craig-erickson@privacyportfolio.com, which is NOT secured by Paubox. 
-These emails are used to trigger a lambda function that:
-parses the emails for quarantined messages,
-looks up the message-id,
-retrieves the email from quarantine,
-saves the original email and header.
-appends it to the Yo-AI platform log,
-and sends it back to Yo-AI as a forwarded message from craig-erickson@privacyportfolio.com,
-which bypasses my default quarantine rule because I am registered as a TrustedSender.
+TrustedSender sends Quarantine Reports and DLP Notifications to my administrative email address at
+craig-erickson@privacyportfolio.com, which is NOT secured by TrustedSender. 
 
 The next step (before sending the trustedsender_request_response) 
 is letting my Yo-AI agents analyze each downloaded email message.
@@ -184,7 +176,7 @@ and some are human interpretations - often influenced by emotional responses.
 Just to recap this section,
 a Sender email inbound to yo-ai.ai is quarantined and analyzed,
 but INSTEAD OF directly replying from inside my 'live inbox',
-I send an out-of-band response from the Paubox Email API
+I send an out-of-band response from the TrustedSenderPreferences API
 so I can track opens, blocks, reads, etc.
 And so can my agents.
 No decision is made at this point about whether to ALLOW, BLOCK, or CULTIVATE the Sender.
@@ -210,9 +202,10 @@ Or maybe I made a mistake -- and sent the wrong information to the wrong person!
 </pre>
 
 I use a <a href="Template_Placeholder_DataDictionary.md">Template_Placeholder_DataDictionary.md for:
- Paubox Email API Templates
- Paubox Marketing API Templates
- Paubox Forms
+ TrustedSender Email Templates
+ TrustedSender Webpage Templates
+ TrustedSender Forms
+ TrustedSenderPreferences API
 This helps me keep subscriber information secure and accurate.
 
 Too many placeholders can also be an issue:
@@ -225,10 +218,9 @@ This solution uses only two placeholders.
 TrustedSenders are subscribers who consented to entrust me and my agents with their data.
 They are identifiable by mapping the 
 <meta name="x-recipient-id" content="{{CTP_sender_id}}"> in the email header
-to the 
-subscriber_uuid in Paubox
+to the trustedsender_id
 to minimize exposing personally-identifiable information in the templates, 
-in the Paubox platform, 
+in the TrustedSender platform, 
 or in your Contacts -- the first place where hackers and AI Agents look.
 
 This mapping is confidential, secure, and subject to change in real-time!
@@ -248,9 +240,8 @@ to receive CONSOLIDATED REPORTS on ALL Senders associated with an Organization o
 TrustedSenders can ALSO configure their communication preferences,
 to include voice and SMS text messages, chats, videos, and meetings.
 I use RingCentral for these other communication channels, which generates and sends email summaries
-to my inbox at yo-ai.ai where it is processed through the Paubox email gateway like any other email message:
+to my inbox at yo-ai.ai where it is processed through the TrustedSender email gateway like any other email message:
 saved, logged, and analyzed.
-Paubox also handles attachments, applying its native security capabilities to determine if they are malformed, malicious, or contains sensitive personal information.
 
 TrustedSenders can configure their communication preferences UNIVERSALLY -- meaning they can unsubscribe
 TO ALL COMMUNICATION CHANNELS.
@@ -258,7 +249,7 @@ TO ALL COMMUNICATION CHANNELS.
 
 ** Building Your Own TrustedSender Program **
 I built my TrustedSender Program using MY preferred tools.
-While there's nothing stopping you from running your own the Yo-AI Assurance Platform, Paubox Email Gateway, RingCentral tenant, or AWS cloud environment -- you SHOULD be able to implement a TrustedSender Program with the TOOLS YOU PREFER.
+You SHOULD be able to implement a TrustedSender Program with the TOOLS YOU PREFER.
 (I haven't tried it yet, but I'm available to assist you.)
  
 
@@ -274,16 +265,4 @@ TrustedSender can be used to:
 - detect changes in ownership, branding, infrastructure, vendors.
 - provide evidence you are NOT VIOLATING any agreements or policies with the Sender.
 
-** WHAT YOU CAN DO WITH TrustedSender **
-If you DON'T have Paubox:
-    Request a QR code to get $250 discount on a subscription plan.
-    Request assistance for integrating the TrustedSender Program with other email gateway solutions.
-If you DON'T have RingCentral:
-    Request a QR code to get a $300 discount on a subscription plan.
-    Request assistance for integrating the TrustedSender Program with other telecommunications solutions
-    such as Twilio Voice, SMS, or Chat.
-If you DON'T have Yo-AI: 
-    Clone, modify, and host the Yo-AI Assurance Platform in your environment.
-    Request assistance for integrating the TrustedSender Program with other AI Agent platforms.
-If you DON'T have AWS:
     Replace or refactor lambda functions with similar serverless functions or cloud APIs suited for your environment. Do it yourself or request assistance if needed.
