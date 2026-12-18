@@ -26,6 +26,41 @@ Canaries, in order: a signed message over TLS 1.2 or higher; a message from a se
 
 Why the relay replaces the recipient: an unauthenticated relay can only deliver to a domain verified in SES, and the test address is not a mailbox anywhere. The visible `To` header is not changed.
 
+## Canary test: does the relay deliver the message intact?
+
+Run stages 1 and 2 above with real senders, and compare each relayed message with a copy that went straight to Google. It needs `inbound-test.yo-ai.ai` delegated to a Route 53 zone with an MX at the test endpoint (`../hosting-and-dns.md`), because SPF and DMARC mean something only for mail from a real provider. It creates billable resources (`up`) and the test topic is unencrypted: ask the maintainer first, and send test mail only.
+
+**Before anything else, clear the Workspace trust left by any previous gateway.** An inbound gateway entry makes Google treat those IP addresses as internal: the message headers then show `configured <ip> as internal address` and no ordinary `dmarc=` result, so the control would not be a control. In the Admin console look at the inbound gateway (Apps, Google Workspace, Gmail, Spam, phishing, and malware), IP allowlists and routing rules, and at the domain's SPF record for an `include:` of the old provider. Note the settings before removing them. Do not add Mail Manager's addresses yet: the first run should show the unadjusted result.
+
+**Run**
+
+1. `python fork_test_mailmanager.py plan` (no AWS calls), then `up` and `status`. Send one canary; one S3 object and one `EmailReceived` event should appear.
+2. Set `RELAY_HOST=smtp.google.com`, `RELAY_RECIPIENT=<your mailbox>`, `RELAY_MAIL_FROM=PRESERVE`, and run `up` again. Repeat every canary with `RELAY_MAIL_FROM=REPLACE`. Finish with `down`.
+
+**Send** each as its own message, since Gmail may merge two copies of one message:
+
+| Name | From | To | Why |
+|---|---|---|---|
+| A, direct | Gmail | your real address | the control |
+| A, relayed | Gmail, within a minute of the control | `test@inbound-test.yo-ai.ai` | the same message through the relay |
+| B | a domain you control with SPF, no DKIM, DMARC `p=none` | `test@inbound-test.yo-ai.ai` | its DMARC can pass only through SPF |
+
+**Compare**
+
+1. The stored copy (S3, `raw/inbound-test/`) with the delivered copy: `python code/EmailAnalysis/compare_eml.py stored.eml delivered.eml`. The result should be `UNALTERED`.
+2. Gmail's Show original for each: the SPF, DKIM and DMARC lines, the address Google checked, and the envelope domain it checked. Put the relayed copy beside the direct control.
+3. The folder: Inbox or Spam.
+
+**Failure signs**
+
+- `compare_eml.py` reports `ALTERED`.
+- `dkim=neutral` or `fail (body hash did not verify)` on a relayed copy whose direct control passes. A gateway that changes the body after signing produces exactly this.
+- DMARC fails on A while it passes on the direct control.
+
+Adding a header does not break DKIM unless the header is one the signature covers (its `h=` list); changing the body does.
+
+**Predictions, not yet observed.** Google checks SPF against the relay's address, which is not in the sender's SPF record, so SPF will not pass for the original domain with `PRESERVE`; with `REPLACE` it can pass only for the replaced domain and would not align with From. DMARC for A should pass through DKIM, so it says nothing about SPF. DMARC for B should fail. B's result decides whether Google must be told to trust Mail Manager's addresses; whether those addresses are fixed is not known.
+
 ## Checked
 
 `python -m unittest test_gate_mailmanager test_fork_test_mailmanager` (also run by `check.py`): every request the scripts build is valid against the Mail Manager API model that ships with boto3, and the names it relies on exist there (`SENDER_IP`, `TLS_PROTOCOL`, `RECIPIENT`, `CIDR_MATCHES`, `MINIMUM_TLS_VERSION`, `TLS1_2`, `TLS1_3`). The model gives the maximum message size no upper limit, so confirm Mail Manager's real limit.
