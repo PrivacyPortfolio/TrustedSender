@@ -141,11 +141,12 @@ yours to do or decide. What future work should know, but nobody has to fix, is u
       `view-activity`.
     - Whether to add a `ChangeMailPolicy` action (a lint warning until it has an operationId; the route now exists).
 
-    Built, not deployed: the applier's Lambda entry (`gate/applier_app.py`) and its template resources (`EnableApplier` in
-    `config/implementation_guides/aws/sam/template.yaml`). It needs a system entity id (the one `sns_intake.py` uses) and the
-    gate's SNS topic (45) first. Not built: a way to re-send a record the stream gave up on (it lands in a dead-letter
-    queue), a route that reads applied status, address-list import jobs, drift detection (someone edits the gateway by
-    hand), other vendors' adapters. Open vendor questions are in the AWS gate README, "Not checked".
+    Built, not deployed: the applier's Lambda entry (`gate/applier_app.py`), its template resources (`EnableApplier` in
+    `config/implementation_guides/aws/sam/template.yaml`) and `gate/replay_policy.py`, which applies the decided changes that
+    have no `MailPolicyApplied` (what lands in the dead-letter queue). The applier needs a system entity id (the one
+    `sns_intake.py` uses) and the gate's SNS topic (45) first. Not built: a route that reads applied status, address-list
+    import jobs, drift detection (someone edits the gateway by hand), other vendors' adapters. Open vendor questions are in
+    the AWS gate README, "Not checked".
 56. **OAuth clients: follow-ups.** Built: `oauth_clients.py`, `onboarding.py`, `totp.py`, `oauth_tokens.py`,
     `authorizer.py`. Open:
     - Lost phone, lost key, lost mailbox (see `docs/unsubscribe-token-options.md`, "To decide"). WebAuthn would resist

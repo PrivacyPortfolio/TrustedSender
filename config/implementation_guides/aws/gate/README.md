@@ -52,6 +52,8 @@ gate: it updates the traffic policy, the rule set and the sender block list, and
 
 `gate/applier_app.py` is the Lambda entry that the events table's stream calls for each `MailPolicyChanged`: it builds the applier from the DynamoDB and S3 stores and this adapter, with the settings the template passes as environment variables. `gate/tests/test_applier_app.py` runs a policy change through the real API router, the stream-shaped event, the applier and a fake Mail Manager on moto. The resources that run it are `EnableApplier` in `../sam/template.yaml`; its README lists what it needs first.
 
+`gate/replay_policy.py` applies the decided changes that have no `MailPolicyApplied`, which is what to run when the dead-letter alarm goes off. It is a dry run unless given `--apply`, applies oldest first as the stream would have, stops at a transient error, and prints only event ids, kinds and outcomes. Its tests are `gate/tests/test_replay_policy.py`.
+
 ## Missing, or not yet connected
 
 - **Nothing delivers allowed mail from S3 to your Google mailbox.** The script says a cutover today would capture mail but not deliver it. Do not change the MX until that path exists.

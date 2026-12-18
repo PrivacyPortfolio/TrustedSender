@@ -56,8 +56,9 @@ class ConfigTests(unittest.TestCase):
         self.assertEqual((cfg.block_list_name, cfg.inbound_prefix), ("mine", "in/"))
 
 
-@unittest.skipIf(boto3 is None, "needs boto3 and moto")
-class StreamToGatewayTests(unittest.TestCase):
+class AppliedWorld:
+    """Mocked AWS with the real API, applier and stores wired as the template wires them; other test files reuse it."""
+
     def setUp(self):
         self.mock = mock_aws()
         self.mock.start()
@@ -100,6 +101,13 @@ class StreamToGatewayTests(unittest.TestCase):
         items = self.ddb.scan(TableName="events")["Items"]
         return [self.store.get(i["event_id"]["S"]) for i in items if i.get("type", {}).get("S") == pa.APPLIED]
 
+    def applier_handler(self, event):
+        self.clock.ms += 10
+        return applier_app.handler(event, applier=self.applier, store=self.store)
+
+
+@unittest.skipIf(boto3 is None, "needs boto3 and moto")
+class StreamToGatewayTests(AppliedWorld, unittest.TestCase):
     def test_a_decided_change_reaches_the_gateway_and_is_logged_once(self):
         body = self.put(["a@x.example"], "k1", **{"If-None-Match": "*"})
         event = self.stream_event(body["event_id"])
@@ -156,10 +164,6 @@ class StreamToGatewayTests(unittest.TestCase):
     def test_info_lines_are_not_hidden_by_the_runtimes_default_log_level(self):
         import logging
         self.assertTrue(logging.getLogger("applier").isEnabledFor(logging.INFO))
-
-    def applier_handler(self, event):
-        self.clock.ms += 10
-        return applier_app.handler(event, applier=self.applier, store=self.store)
 
 
 SAM = os.path.join(HERE, "..", "..", "sam")

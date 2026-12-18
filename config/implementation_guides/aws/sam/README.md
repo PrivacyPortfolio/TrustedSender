@@ -26,7 +26,7 @@ To turn it on, set `EnableApplier=true` and fill in: `SystemEntityId`, the five 
 Before it can do anything useful:
 - **The SNS topic must exist.** A `handling` policy rewrites the rule set so rule 1 copies every message to S3 and publishes its headers to the topic. The gate does not create that topic yet (BACKLOG 45).
 - **`SystemEntityId`** should be the id `sns_intake.py` uses, so every system event has one actor.
-- **No way to re-send a record the stream gave up on exists.** The dead-letter queue says that one was lost, not how to apply it again. Applying is safe to repeat, so a small script that feeds the stored `MailPolicyChanged` events to the applier would do it.
+- **A record the stream gave up on needs `gate/replay_policy.py`.** The dead-letter queue says that one was lost, not which. The script lists the `MailPolicyChanged` events that have no `MailPolicyApplied` (a dry run unless you pass `--apply`) and applies them oldest first, as the stream would have. Its docstring says how to run it; it scans the events table, so it needs credentials no Lambda role has.
 
 ## Permissions
 
