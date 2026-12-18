@@ -51,9 +51,10 @@ yours to do or decide. What future work should know, but nobody has to fix, is u
 
 ## Mail path: gate, intake, classifier, registry
 
-19. **`trust_classifier.py` is missing.** Its test is in `code/EmailAnalysis/tests/` and `check.py` skips it. Rebuild it
-    when work on `code/EmailAnalysis` starts. "The classifier" means the step that judges a received message (allow, hold
-    or block) and logs `MessageClassified` (see 33).
+19. **`trust_classifier.py` is rebuilt from its test; nothing calls it yet.** `code/EmailAnalysis/trust_classifier.py` judges one
+    raw message against allow and block lists (`check.py` runs its tests). Not built: the step that fetches the message,
+    calls it and logs `MessageClassified` (33), and where its lists come from. The `addresses` policy holds allow, hold and
+    block addresses, but no domain entries, expiry or subdomain flag, which the classifier's lists have.
 33. **Inbound decision step: what is left.** It runs inside our system, reads the internal `EmailReceived` record by
     `event_id`, and logs `MessageClassified`; the public schema may show that it happened, but not the result. To do:
     - Connect the sender lookup, `lookup()` in `code/TrustedSenderService/registry.py`, to the classifier (19).
