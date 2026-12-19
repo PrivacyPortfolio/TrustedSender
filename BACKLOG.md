@@ -144,6 +144,13 @@ yours to do or decide. What future work should know, but nobody has to fix, is u
 72. **Agent reads of message content are not logged.** Agents are meant to read a derived copy, one message at a time, with
     every read an event. Not built: the derived copy, the read path and the read event. Until then "no AI reads the mail, or
     every read is logged" (S6 in `docs/acceptance-standards.md`) cannot be shown.
+73. **`gate apply` and the applier each replace the whole rule list, so each undoes the other.** Mail Manager's
+    `update_rule_set` replaces every rule. `gate_mailmanager.py apply` sends `inbound-store`, plus `journal-copy` when
+    capture is on. The applier's adapter (`mailmanager_policy_adapter.py`) sends `ts-copy` and the two block rules. Whichever
+    ran last wins: an `apply` after the applier removes an applied block list and the copy's SNS publish, and the applier
+    with capture on removes `journal-copy`. Seen in the code of both builders; not run against Mail Manager. To check, apply
+    one builder's rules and then the other's to a fake and compare the rule names. Proposed, not decided: one builder owns
+    the rule list, and `gate apply` leaves rules alone unless given `--rules`.
 
 ## API, authentication and policy
 
@@ -203,8 +210,10 @@ yours to do or decide. What future work should know, but nobody has to fix, is u
     copy it.
 59. **Make "append-only" enforceable.** The code only adds events (conditional puts), but DynamoDB is not append-only by
     itself: a role with `UpdateItem` or `DeleteItem` could change an item. Give the writer role `PutItem` and
-    `TransactWriteItems` only, no human or other role write access, deletion protection and point-in-time recovery, and the
-    Object Lock copy (47). Then test a restore.
+    `GetItem` (`process_event` reads back the event it wrote) and no other write action, no human or other role write access,
+    deletion protection and point-in-time recovery, and the Object Lock copy (47). `TransactWriteItems` has no IAM action
+    of its own; the IAM documentation says each write inside it is checked as its own action, here `PutItem`. Not yet tried
+    against real DynamoDB: run one transaction with only `PutItem` and `GetItem` granted. Then test a restore.
 60. **Audit every module for events and event logging** (maintainer, "at some point"), against the checklist in 51.
 61. **`forwarder.py` tests.** `tests/test_forwarder.py` exists. Maintainer: it "will need some tests". Say which: against a
     real DynamoDB stream and Kafka, or more cases against the mocks?
