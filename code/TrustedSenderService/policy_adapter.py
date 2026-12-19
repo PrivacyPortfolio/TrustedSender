@@ -370,8 +370,8 @@ class PolicyApplier:
 
 
 def handler(event, context=None, *, applier: PolicyApplier | None = None, store=None) -> dict:
-    """Lambda entry. The wiring (which adapter, which stores, which system entity) belongs to the deployment
-    template; it is not built yet."""
+    """Lambda entry for a caller that has built its own applier and store. The AWS wiring (the Mail Manager adapter, the
+    DynamoDB and S3 stores, the system entity) is config/implementation_guides/aws/gate/applier_app.py."""
     if applier is None or store is None:
         raise NotImplementedError("wire a PolicyApplier and an EventStore in the deployment template")
     return applier.handle_stream(event, store)

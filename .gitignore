@@ -23,3 +23,5 @@ tree-files.txt
 
 # Local AWS setup state (account-specific, never commit)
 .gate_state.json
+# Lambda package built by config/implementation_guides/aws/sam/package_lambda.py
+config/implementation_guides/aws/sam/build/

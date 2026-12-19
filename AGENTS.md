@@ -30,6 +30,7 @@ The dictionary lint reports 0 errors. Keep it that way, and do not silence the l
 | `code/TrustedSenderService/` | Event processor, store, forwarder, publisher | Tested against mocks only |
 | `code/TransFormeR/` | Renders forms from schemas | Tested |
 | `code/EmailAnalysis/` | Mail intake, comparison, TLS audit | Partly tested; see `README.md`, Status |
+| `docs/acceptance-standards.md` | Ten checks the system must pass, each with a test and a status | Keep the status current when a test lands |
 | `code/TrustedSenderPreferences/` | OpenAPI contract and a handler | Contract only; the handler does not run |
 | `artifacts/` | Forms, pages, templates | Drafts |
 | `config/` | Vendor setup and conversion guides | AWS in progress; others mostly placeholders |

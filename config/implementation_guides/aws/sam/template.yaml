@@ -1,0 +1,585 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: >-
+  TrustedSender Preferences API: HTTP API, three Lambdas (API, token endpoint, authorizer), the event, state and
+  registry tables, the policy-spec bucket and the token-signing key. Optionally (EnableApplier) the mail-policy
+  applier that carries a decided policy change to SES Mail Manager. Does not create the mail bucket (the gate's
+  `storage` command does), the forwarder or the sweeper.
+
+Parameters:
+  TokenIssuer:
+    Type: String
+    AllowedPattern: '^https://\S+$'
+    Description: The "iss" claim of access tokens, for example https://api.example.org
+  TokenAudience:
+    Type: String
+    AllowedPattern: '^https://\S+$'
+    Description: The "aud" claim access tokens must carry, for example https://api.example.org/trusted-sender
+  TokenUrl:
+    Type: String
+    AllowedPattern: '^https://\S+/oauth/token$'
+    Description: >-
+      The public URL of POST /oauth/token. Clients put it in the "aud" of their client assertion. Pass it in
+      because the function cannot read its own API's address without a circular reference.
+  TokenPublicJwks:
+    Type: String
+    Default: "[]"
+    Description: >-
+      JSON list of the public JWKs that verify access tokens (the public half of TokenSigningKey). The default,
+      an empty list, makes the authorizer refuse every request. Fill it in after the first deploy and deploy again.
+  AuthorizerCacheSeconds:
+    Type: Number
+    Default: 0
+    MinValue: 0
+    MaxValue: 60
+    Description: >-
+      How long API Gateway reuses an authorizer decision for the same Authorization header. A disabled client or
+      changed role can keep working for this long. 0 asks the authorizer on every request.
+  ApiRateLimit:
+    Type: Number
+    Default: 10
+    Description: Requests per second for every route (starting value, not a measured one).
+  ApiBurstLimit:
+    Type: Number
+    Default: 20
+    Description: Burst for every route (starting value, not a measured one).
+  TokenRateLimit:
+    Type: Number
+    Default: 2
+    Description: Requests per second for POST /oauth/token (starting value, not a measured one).
+  TokenBurstLimit:
+    Type: Number
+    Default: 5
+    Description: Burst for POST /oauth/token (starting value, not a measured one).
+  PolicyKmsKeyArn:
+    Type: String
+    Default: ""
+    Description: >-
+      Optional customer-managed KMS key for policy specs. Empty means the bucket's SSE-S3 encryption. The key's own
+      policy must allow the account to use it (the default key policy does).
+  Architecture:
+    Type: String
+    Default: x86_64
+    AllowedValues: [x86_64, arm64]
+    Description: Must match what package_lambda.py was run with (--arch).
+  LogRetentionDays:
+    Type: Number
+    Default: 90
+    AllowedValues: [1, 3, 5, 7, 14, 30, 60, 90, 120, 150, 180, 365, 400, 545, 731, 1096, 1827, 2192, 2557, 2922, 3288, 3653]
+  EnableApplier:
+    Type: String
+    Default: "false"
+    AllowedValues: ["true", "false"]
+    Description: >-
+      "true" creates the applier: a Lambda the events table's stream calls for each MailPolicyChanged. It needs the
+      parameters below, all filled in, and the SNS topic the gate's rules publish to (BACKLOG 45).
+  SystemEntityId:
+    Type: String
+    Default: ""
+    AllowedPattern: '^(ent_\S+)?$'
+    Description: >-
+      The 'ent_...' id every system event is logged under. Make one once (`python -c "import idmint;
+      print(idmint.mint_entity_id())"` in code/TrustedSenderService) and use the same one for sns_intake.py.
+  GateTrafficPolicyId:
+    Type: String
+    Default: ""
+    Description: gate_tp_id from .gate_state.json
+  GateRuleSetId:
+    Type: String
+    Default: ""
+    Description: gate_rs_id from .gate_state.json
+  GateRoleArn:
+    Type: String
+    Default: ""
+    AllowedPattern: '^(arn:\S+)?$'
+    Description: role_arn from .gate_state.json, the role Mail Manager assumes for S3 and SNS
+  GateKmsArn:
+    Type: String
+    Default: ""
+    AllowedPattern: '^(arn:\S+)?$'
+    Description: kms_arn from .gate_state.json
+  MailBucket:
+    Type: String
+    Default: ""
+    Description: bucket from .gate_state.json, the mail bucket the rules write to (not the policy bucket)
+  NotificationTopicArn:
+    Type: String
+    Default: ""
+    AllowedPattern: '^(arn:\S+)?$'
+    Description: The SNS topic the rules publish message headers to, which sns_intake.py reads through its queue.
+  InboundPrefix:
+    Type: String
+    Default: raw/inbound/
+  BlockListName:
+    Type: String
+    Default: ts-block
+  BounceSender:
+    Type: String
+    Default: ""
+    Description: >-
+      Only for a handling policy that rejects blocked senders. A sending address; stack parameters are readable by
+      anyone who can read the stack, so use a role address, never a person's.
+  AlarmTopicArn:
+    Type: String
+    Default: ""
+    AllowedPattern: '^(arn:\S+)?$'
+    Description: Optional SNS topic the dead-letter alarm notifies. Without one the alarm only changes state.
+
+Rules:
+  ApplierNeedsItsSettings:
+    RuleCondition: !Equals [!Ref EnableApplier, "true"]
+    Assertions:
+      - {Assert: !Not [!Equals [!Ref SystemEntityId, ""]], AssertDescription: "EnableApplier needs SystemEntityId"}
+      - {Assert: !Not [!Equals [!Ref GateTrafficPolicyId, ""]], AssertDescription: "EnableApplier needs GateTrafficPolicyId"}
+      - {Assert: !Not [!Equals [!Ref GateRuleSetId, ""]], AssertDescription: "EnableApplier needs GateRuleSetId"}
+      - {Assert: !Not [!Equals [!Ref GateRoleArn, ""]], AssertDescription: "EnableApplier needs GateRoleArn"}
+      - {Assert: !Not [!Equals [!Ref GateKmsArn, ""]], AssertDescription: "EnableApplier needs GateKmsArn"}
+      - {Assert: !Not [!Equals [!Ref MailBucket, ""]], AssertDescription: "EnableApplier needs MailBucket"}
+      - {Assert: !Not [!Equals [!Ref NotificationTopicArn, ""]], AssertDescription: "EnableApplier needs NotificationTopicArn"}
+
+Conditions:
+  HasPolicyKey: !Not [!Equals [!Ref PolicyKmsKeyArn, ""]]
+  ApplierEnabled: !Equals [!Ref EnableApplier, "true"]
+  ApplierReadsKey: !And [!Condition ApplierEnabled, !Condition HasPolicyKey]
+  HasAlarmTopic: !Not [!Equals [!Ref AlarmTopicArn, ""]]
+
+Globals:
+  Function:
+    Runtime: python3.13           # package_lambda.py defaults to 3.13 too
+    Architectures: [!Ref Architecture]
+    CodeUri: build/lambda          # made by package_lambda.py
+    MemorySize: 256
+    Timeout: 10
+
+Resources:
+  # ---- Tables -------------------------------------------------------------------------------------------------
+  # Keep these in step with dynamodb_store.create_table and oauth_clients.create_table.
+  EventsTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      DeletionProtectionEnabled: true
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+      AttributeDefinitions:
+        - {AttributeName: pk, AttributeType: S}
+        - {AttributeName: unpublished, AttributeType: S}
+        - {AttributeName: recorded_at_ms, AttributeType: N}
+      KeySchema:
+        - {AttributeName: pk, KeyType: HASH}
+      GlobalSecondaryIndexes:
+        - IndexName: unpublished-index
+          KeySchema:
+            - {AttributeName: unpublished, KeyType: HASH}
+            - {AttributeName: recorded_at_ms, KeyType: RANGE}
+          Projection: {ProjectionType: ALL}
+      StreamSpecification:
+        StreamViewType: NEW_IMAGE
+      TimeToLiveSpecification:
+        AttributeName: expires_at
+        Enabled: true
+
+  StateTable:                       # heads, roles, clients, applied state, assertion ids (jti)
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      DeletionProtectionEnabled: true
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+      AttributeDefinitions:
+        - {AttributeName: pk, AttributeType: S}
+      KeySchema:
+        - {AttributeName: pk, KeyType: HASH}
+      TimeToLiveSpecification:
+        AttributeName: expires_at
+        Enabled: true
+
+  RegistryTable:                    # who is behind an address and what class it has: registry.py, BACKLOG 40
+    Type: AWS::DynamoDB::Table      # Nothing writes to it yet: no Lambda here has access until the registry has a caller.
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      DeletionProtectionEnabled: true
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+      AttributeDefinitions:
+        - {AttributeName: pk, AttributeType: S}
+        - {AttributeName: sk, AttributeType: S}
+      KeySchema:
+        - {AttributeName: pk, KeyType: HASH}
+        - {AttributeName: sk, KeyType: RANGE}
+
+  # ---- Policy specs ---------------------------------------------------------------------------------------------
+  PolicyBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      OwnershipControls:
+        Rules: [{ObjectOwnership: BucketOwnerEnforced}]
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      VersioningConfiguration: {Status: Enabled}
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - BucketKeyEnabled: true
+            ServerSideEncryptionByDefault: !If
+              - HasPolicyKey
+              - {SSEAlgorithm: "aws:kms", KMSMasterKeyID: !Ref PolicyKmsKeyArn}
+              - {SSEAlgorithm: AES256}
+
+  PolicyBucketTlsOnly:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref PolicyBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: DenyPlainHttp
+            Effect: Deny
+            Principal: "*"
+            Action: "s3:*"
+            Resource: [!GetAtt PolicyBucket.Arn, !Sub "${PolicyBucket.Arn}/*"]
+            Condition: {Bool: {"aws:SecureTransport": "false"}}
+
+  # ---- Access-token signing key (the private half never leaves KMS) ----------------------------------------------
+  TokenSigningKey:
+    Type: AWS::KMS::Key
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      Description: TrustedSender access-token signing key (ES256)
+      KeySpec: ECC_NIST_P256
+      KeyUsage: SIGN_VERIFY
+      KeyPolicy:                    # IAM policies on the roles below grant the use; the account root manages the key
+        Version: "2012-10-17"
+        Statement:
+          - Sid: AccountAdministration
+            Effect: Allow
+            Principal: {AWS: !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:root"}
+            Action: "kms:*"
+            Resource: "*"
+
+  # ---- Log groups (retention set; function logs never hold bodies, see api_router.py) -------------------------------
+  ApiLogs:
+    Type: AWS::Logs::LogGroup
+    Properties: {RetentionInDays: !Ref LogRetentionDays}
+  TokenLogs:
+    Type: AWS::Logs::LogGroup
+    Properties: {RetentionInDays: !Ref LogRetentionDays}
+  AuthorizerLogs:
+    Type: AWS::Logs::LogGroup
+    Properties: {RetentionInDays: !Ref LogRetentionDays}
+  AccessLogs:
+    Type: AWS::Logs::LogGroup
+    Properties: {RetentionInDays: !Ref LogRetentionDays}
+
+  # ---- The API ----------------------------------------------------------------------------------------------------
+  HttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      Auth:
+        DefaultAuthorizer: TrustedSenderAuthorizer      # every route needs it unless it says NONE
+        Authorizers:
+          TrustedSenderAuthorizer:
+            AuthorizerPayloadFormatVersion: "2.0"
+            EnableSimpleResponses: true
+            FunctionArn: !GetAtt AuthorizerFunction.Arn
+            Identity:
+              Headers: [Authorization]
+              ReauthorizeEvery: !Ref AuthorizerCacheSeconds   # HTTP APIs cache for 300 s unless this is set
+      DefaultRouteSettings:
+        ThrottlingRateLimit: !Ref ApiRateLimit
+        ThrottlingBurstLimit: !Ref ApiBurstLimit
+      RouteSettings:
+        "POST /oauth/token":
+          ThrottlingRateLimit: !Ref TokenRateLimit
+          ThrottlingBurstLimit: !Ref TokenBurstLimit
+      # No path, query or client address: /trusted-sender/status/{sender_email} puts an address in the path.
+      AccessLogSettings:
+        DestinationArn: !GetAtt AccessLogs.Arn
+        Format: >-
+          {"requestId":"$context.requestId","method":"$context.httpMethod","routeKey":"$context.routeKey",
+          "status":"$context.status","latencyMs":"$context.responseLatency",
+          "integrationError":"$context.integrationErrorMessage","authorizerError":"$context.authorizer.error"}
+
+  # ---- Lambdas ------------------------------------------------------------------------------------------------------
+  # One router Lambda answers every route except the token endpoint; the router does its own 404/405 and scope checks,
+  # so the catch-all route keeps the template from becoming a second copy of the OpenAPI paths.
+  ApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: app.handler
+      Description: TrustedSender Preferences API router
+      LoggingConfig: {LogGroup: !Ref ApiLogs}
+      Environment:
+        Variables:
+          EVENTS_TABLE: !Ref EventsTable
+          STATE_TABLE: !Ref StateTable
+          POLICY_BUCKET: !Ref PolicyBucket
+          POLICY_KMS_KEY_ARN: !If [HasPolicyKey, !Ref PolicyKmsKeyArn, !Ref "AWS::NoValue"]
+      Events:
+        Any:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /$default
+            Method: x-amazon-apigateway-any-method
+      Policies:
+        - Version: "2012-10-17"
+          Statement:
+            # Append-only log: this role can add events and read one back, nothing else (BACKLOG 59).
+            # TransactWriteItems has no IAM action of its own; the two Puts inside it need dynamodb:PutItem.
+            - Sid: EventLogAddAndReadBack
+              Effect: Allow
+              Action: [dynamodb:PutItem, dynamodb:GetItem]
+              Resource: !GetAtt EventsTable.Arn
+            - Sid: StateHeadsRolesApplied
+              Effect: Allow
+              Action: [dynamodb:PutItem, dynamodb:GetItem]
+              Resource: !GetAtt StateTable.Arn
+            - Sid: PolicySpecs
+              Effect: Allow
+              Action: [s3:PutObject, s3:GetObject]
+              Resource: !Sub "${PolicyBucket.Arn}/policies/*"
+            - Sid: ListSoAMissingSpecIsNotFoundNotDenied   # without it S3 answers 403, not NoSuchKey, for a missing key
+              Effect: Allow
+              Action: s3:ListBucket
+              Resource: !GetAtt PolicyBucket.Arn
+              Condition: {StringLike: {"s3:prefix": ["policies/*"]}}
+            - !If
+              - HasPolicyKey
+              - Sid: PolicyKey
+                Effect: Allow
+                Action: [kms:GenerateDataKey, kms:Decrypt]
+                Resource: !Ref PolicyKmsKeyArn
+              - !Ref "AWS::NoValue"
+
+  AuthorizerInvokePermission:       # SAM does not create this one for an HTTP API authorizer
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref AuthorizerFunction
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub "arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${HttpApi}/authorizers/*"
+
+  TokenFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: oauth_tokens.token_handler
+      Description: TrustedSender OAuth token endpoint (private_key_jwt)
+      LoggingConfig: {LogGroup: !Ref TokenLogs}
+      Environment:
+        Variables:
+          CLIENTS_TABLE: !Ref StateTable        # the clients live in the state table
+          TOKEN_ISSUER: !Ref TokenIssuer
+          TOKEN_AUDIENCE: !Ref TokenAudience
+          TOKEN_URL: !Ref TokenUrl
+          TOKEN_SIGNING_KEY_ID: !Ref TokenSigningKey
+      Events:
+        Token:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /oauth/token
+            Method: POST
+            Auth: {Authorizer: NONE}            # callers have no token yet; the client assertion is the credential
+      Policies:
+        - Version: "2012-10-17"
+          Statement:
+            - Sid: ClientsAndAssertionIds          # get_item for the client; put_item for jti claims and client saves
+              Effect: Allow
+              Action: [dynamodb:GetItem, dynamodb:PutItem]
+              Resource: !GetAtt StateTable.Arn
+            - Sid: SignAccessTokens
+              Effect: Allow
+              Action: [kms:Sign, kms:GetPublicKey]
+              Resource: !GetAtt TokenSigningKey.Arn
+
+  AuthorizerFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: authorizer.handler
+      Description: TrustedSender Lambda authorizer (verifies access tokens)
+      LoggingConfig: {LogGroup: !Ref AuthorizerLogs}
+      Environment:
+        Variables:
+          CLIENTS_TABLE: !Ref StateTable
+          TOKEN_ISSUER: !Ref TokenIssuer
+          TOKEN_AUDIENCE: !Ref TokenAudience
+          TOKEN_PUBLIC_JWKS: !Ref TokenPublicJwks
+      Policies:
+        - Version: "2012-10-17"
+          Statement:
+            - Sid: ReadClients
+              Effect: Allow
+              Action: dynamodb:GetItem
+              Resource: !GetAtt StateTable.Arn
+
+  # ---- Mail-policy applier (optional) -----------------------------------------------------------------------------------
+  # MailPolicyChanged in the event log -> stream -> ApplierFunction -> Mail Manager, then MailPolicyApplied in the log.
+  ApplierLogs:
+    Type: AWS::Logs::LogGroup
+    Condition: ApplierEnabled
+    Properties: {RetentionInDays: !Ref LogRetentionDays}
+
+  ApplierDeadLetterQueue:           # holds the position of a record the applier gave up on, never its content
+    Type: AWS::SQS::Queue
+    Condition: ApplierEnabled
+    Properties:
+      SqsManagedSseEnabled: true
+      MessageRetentionPeriod: 1209600
+
+  ApplierDeadLetterAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Condition: ApplierEnabled
+    Properties:
+      AlarmDescription: A MailPolicyChanged the applier gave up on; the gateway does not match the decided policy.
+      Namespace: AWS/SQS
+      MetricName: ApproximateNumberOfMessagesVisible
+      Dimensions:
+        - {Name: QueueName, Value: !GetAtt ApplierDeadLetterQueue.QueueName}
+      Statistic: Maximum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: !If [HasAlarmTopic, [!Ref AlarmTopicArn], !Ref "AWS::NoValue"]
+
+  ApplierFunction:
+    Type: AWS::Serverless::Function
+    Condition: ApplierEnabled
+    Properties:
+      Handler: applier_app.handler
+      Description: TrustedSender mail-policy applier (events stream to SES Mail Manager)
+      Timeout: 60                     # a policy change can be a few hundred address-list calls
+      LoggingConfig: {LogGroup: !Ref ApplierLogs}
+      Environment:
+        Variables:
+          EVENTS_TABLE: !Ref EventsTable
+          STATE_TABLE: !Ref StateTable
+          POLICY_BUCKET: !Ref PolicyBucket
+          POLICY_KMS_KEY_ARN: !If [HasPolicyKey, !Ref PolicyKmsKeyArn, !Ref "AWS::NoValue"]
+          SYSTEM_ENTITY_ID: !Ref SystemEntityId
+          GATE_TRAFFIC_POLICY_ID: !Ref GateTrafficPolicyId
+          GATE_RULE_SET_ID: !Ref GateRuleSetId
+          GATE_ROLE_ARN: !Ref GateRoleArn
+          GATE_KMS_ARN: !Ref GateKmsArn
+          MAIL_BUCKET: !Ref MailBucket
+          NOTIFICATION_TOPIC_ARN: !Ref NotificationTopicArn
+          INBOUND_PREFIX: !Ref InboundPrefix
+          BLOCK_LIST_NAME: !Ref BlockListName
+          BOUNCE_SENDER: !Ref BounceSender
+      Policies:
+        - Version: "2012-10-17"
+          Statement:
+            # Written out here, not through SAM's DynamoDB event, which attaches a managed policy covering every stream.
+            - Sid: ReadThisStreamOnly
+              Effect: Allow
+              Action: [dynamodb:DescribeStream, dynamodb:GetRecords, dynamodb:GetShardIterator]
+              Resource: !GetAtt EventsTable.StreamArn
+            - Sid: ListStreams             # an event source mapping needs it and it cannot be limited to one stream
+              Effect: Allow
+              Action: dynamodb:ListStreams
+              Resource: "*"
+            - Sid: EventLogAddAndRead      # reads the changed event, adds MailPolicyApplied (read back after the write)
+              Effect: Allow
+              Action: [dynamodb:PutItem, dynamodb:GetItem]
+              Resource: !GetAtt EventsTable.Arn
+            - Sid: StateAppliedAndRoles
+              Effect: Allow
+              Action: [dynamodb:PutItem, dynamodb:GetItem]
+              Resource: !GetAtt StateTable.Arn
+            - Sid: ReadPolicySpecs
+              Effect: Allow
+              Action: s3:GetObject
+              Resource: !Sub "${PolicyBucket.Arn}/policies/*"
+            - Sid: ListSoAMissingSpecIsNotFoundNotDenied
+              Effect: Allow
+              Action: s3:ListBucket
+              Resource: !GetAtt PolicyBucket.Arn
+              Condition: {StringLike: {"s3:prefix": ["policies/*"]}}
+            - Sid: GaveUpRecords
+              Effect: Allow
+              Action: sqs:SendMessage
+              Resource: !GetAtt ApplierDeadLetterQueue.Arn
+            # Mail Manager. Action names and resource ARN shapes are from memory of the SES docs, not checked: a wrong
+            # one shows up as AccessDenied in the applier's first run. gate_mailmanager.py created the policy and rule set.
+            - Sid: MailManagerTrafficPolicy
+              Effect: Allow
+              Action: [ses:GetTrafficPolicy, ses:UpdateTrafficPolicy]
+              Resource: !Sub "arn:${AWS::Partition}:ses:${AWS::Region}:${AWS::AccountId}:mailmanager-traffic-policy/${GateTrafficPolicyId}"
+            - Sid: MailManagerRuleSet
+              Effect: Allow
+              Action: [ses:GetRuleSet, ses:UpdateRuleSet]
+              Resource: !Sub "arn:${AWS::Partition}:ses:${AWS::Region}:${AWS::AccountId}:mailmanager-rule-set/${GateRuleSetId}"
+            - Sid: MailManagerBlockList
+              Effect: Allow
+              Action: [ses:CreateAddressList, ses:GetAddressList, ses:ListMembersOfAddressList,
+                       ses:RegisterMemberToAddressList, ses:DeregisterMemberFromAddressList]
+              Resource: !Sub "arn:${AWS::Partition}:ses:${AWS::Region}:${AWS::AccountId}:mailmanager-address-list/*"
+            - Sid: MailManagerFindTheBlockList
+              Effect: Allow
+              Action: ses:ListAddressLists
+              Resource: "*"
+            - Sid: HandTheRuleActionsRoleToMailManager
+              Effect: Allow
+              Action: iam:PassRole
+              Resource: !Ref GateRoleArn
+              Condition: {StringEquals: {"iam:PassedToService": ses.amazonaws.com}}
+            - !If
+              - ApplierReadsKey
+              - Sid: DecryptPolicySpecs
+                Effect: Allow
+                Action: kms:Decrypt
+                Resource: !Ref PolicyKmsKeyArn
+              - !Ref "AWS::NoValue"
+
+  # Written as a mapping resource, not a SAM event, for the reason above. In order and without bisecting: a batch is
+  # retried from the record that failed; a change older than one already applied is skipped by the applier itself.
+  ApplierStreamMapping:
+    Type: AWS::Lambda::EventSourceMapping
+    Condition: ApplierEnabled
+    Properties:
+      FunctionName: !Ref ApplierFunction
+      EventSourceArn: !GetAtt EventsTable.StreamArn
+      StartingPosition: TRIM_HORIZON
+      BatchSize: 10
+      MaximumBatchingWindowInSeconds: 0
+      ParallelizationFactor: 1
+      MaximumRetryAttempts: 10
+      MaximumRecordAgeInSeconds: 3600
+      BisectBatchOnFunctionError: false
+      FunctionResponseTypes: [ReportBatchItemFailures]
+      DestinationConfig:
+        OnFailure:
+          Destination: !GetAtt ApplierDeadLetterQueue.Arn
+      FilterCriteria:
+        Filters:
+          - Pattern: '{"eventName":["INSERT"],"dynamodb":{"NewImage":{"kind":{"S":["event"]},"type":{"S":["MailPolicyChanged"]}}}}'
+
+Outputs:
+  ApiEndpoint:
+    Value: !Sub "https://${HttpApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}"
+    Description: The default address. Put a custom domain in front (hosting-and-dns.md) and use it for TokenIssuer, TokenAudience and TokenUrl.
+  EventsTableName: {Value: !Ref EventsTable}
+  EventsTableStreamArn: {Value: !GetAtt EventsTable.StreamArn, Description: For the forwarder's event source mapping}
+  StateTableName: {Value: !Ref StateTable}
+  PolicyBucketName: {Value: !Ref PolicyBucket}
+  TokenSigningKeyId: {Value: !Ref TokenSigningKey}
+  RegistryTableName: {Value: !Ref RegistryTable}
+  ApplierFunctionName:
+    Condition: ApplierEnabled
+    Value: !Ref ApplierFunction
+  ApplierDeadLetterQueueUrl:
+    Condition: ApplierEnabled
+    Value: !Ref ApplierDeadLetterQueue

@@ -5,9 +5,10 @@
 
 Needs code/TrustedSenderService/requirements-dev.txt for the DynamoDB and contract tests (they skip without it).
 The browser test (code/TransFormeR/tests/dom_test.js) runs only if Node is installed and `npm install` was run in that folder.
-Not covered: anything that calls AWS (the setup scripts, race_check.py), tls_audit.py, and the
-trust classifier tests (trust_classifier.py is not in the repo).
+The trust classifier tests run only with dkimpy installed (requirements.txt in code/EmailAnalysis) and the `openssl` command.
+Not covered: anything that calls AWS (the setup scripts, race_check.py) and tls_audit.py.
 """
+import importlib.util
 import os
 import shutil
 import subprocess
@@ -26,20 +27,34 @@ CHECKS = [
     ("TransFormeR tests", "code/TransFormeR", DISCOVER),
     ("AWS gate and fork request shapes", "config/implementation_guides/aws/gate", DISCOVER),
     ("SNS intake tests", "code/EmailAnalysis/intake", DISCOVER),
-    # by name: test_trust_classifier.py stays out until trust_classifier.py is in the repo (BACKLOG.md)
     ("Message comparison tests", "code/EmailAnalysis", DISCOVER + ["-p", "test_compare_eml.py"]),
 ]
+
+
+CLASSIFIER = [  # plain functions with their own runner, then unittest classes; both need dkimpy and the openssl command
+    ("Trust classifier tests", [PY, "tests/test_trust_classifier.py"]),
+    ("Trust classifier attack tests", DISCOVER + ["-p", "test_trust_classifier_extra.py"]),
+]
+
+
+def run(name: str, folder: str, cmd: list) -> int:
+    p = subprocess.run(cmd, cwd=os.path.join(ROOT, folder), capture_output=True, text=True)
+    lines = [l for l in (p.stdout + p.stderr).strip().splitlines() if l.strip()]
+    print(f"{'ok  ' if p.returncode == 0 else 'FAIL'} {name}: {lines[-1] if lines else ''}")
+    if p.returncode != 0:
+        print("\n".join(lines[-25:]))
+    return 1 if p.returncode != 0 else 0
 
 
 def main() -> int:
     failed = 0
     for name, folder, cmd in CHECKS:
-        p = subprocess.run(cmd, cwd=os.path.join(ROOT, folder), capture_output=True, text=True)
-        lines = [l for l in (p.stdout + p.stderr).strip().splitlines() if l.strip()]
-        print(f"{'ok  ' if p.returncode == 0 else 'FAIL'} {name}: {lines[-1] if lines else ''}")
-        if p.returncode != 0:
-            failed += 1
-            print("\n".join(lines[-25:]))
+        failed += run(name, folder, cmd)
+    if importlib.util.find_spec("dkim") and shutil.which("openssl"):
+        for name, cmd in CLASSIFIER:
+            failed += run(name, "code/EmailAnalysis", cmd)
+    else:
+        print("skip trust classifier tests: needs dkimpy (code/EmailAnalysis/requirements.txt) and the `openssl` command")
     folder = os.path.join(ROOT, "code", "TransFormeR")
     if shutil.which("node") and os.path.isdir(os.path.join(folder, "node_modules", "jsdom")):
         p = subprocess.run(["node", "tests/dom_test.js"], cwd=folder, capture_output=True, text=True)

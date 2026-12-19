@@ -24,6 +24,7 @@ _KEYS = {}
 def _key():
     if "k" not in _KEYS:
         priv = subprocess.run(["openssl", "genrsa", "2048"], capture_output=True, check=True).stdout
+        priv = priv.replace(b"\r\n", b"\n")   # openssl.exe on Windows writes CRLF; dkimpy's PEM parser needs LF
         der = subprocess.run(["openssl", "rsa", "-pubout", "-outform", "DER"], input=priv,
                              capture_output=True, check=True).stdout
         _KEYS["k"] = (priv, base64.b64encode(der).decode())
