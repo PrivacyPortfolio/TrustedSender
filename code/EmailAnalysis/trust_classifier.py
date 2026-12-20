@@ -117,9 +117,12 @@ class TrustLists:
     def entries(self) -> list[Entry]:
         return [self._entries[k] for k in sorted(self._entries)]
 
+    def rows(self) -> list[list]:
+        """The entries in the order and form that sha256() hashes, so a stored copy can be checked against a hash."""
+        return [[e.action, e.kind, e.value, e.include_subdomains, e.expires_at, e.reason, e.added_by] for e in self.entries()]
+
     def sha256(self) -> str:
-        rows = [[e.action, e.kind, e.value, e.include_subdomains, e.expires_at, e.reason, e.added_by] for e in self.entries()]
-        return hashlib.sha256(json.dumps(rows, separators=(",", ":"), ensure_ascii=True).encode()).hexdigest()
+        return hashlib.sha256(json.dumps(self.rows(), separators=(",", ":"), ensure_ascii=True).encode()).hexdigest()
 
 
 @dataclass(frozen=True)
@@ -150,6 +153,12 @@ def _from_address(msg: Message) -> tuple[str, str] | None:
     except ValueError:
         return None
     return address, address.rpartition("@")[2]
+
+
+def sender_address(raw: bytes) -> str | None:
+    """The one usable From address of a message, in stored form, or None. The rule classify() applies."""
+    sender = _from_address(BytesParser(policy=policy.default).parsebytes(raw, headersonly=True))
+    return sender[0] if sender else None
 
 
 def _aligned(signing_domain: str, from_domain: str) -> bool:

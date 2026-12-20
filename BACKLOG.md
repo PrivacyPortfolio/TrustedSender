@@ -51,13 +51,20 @@ yours to do or decide. What future work should know, but nobody has to fix, is u
 
 ## Mail path: gate, intake, classifier, registry
 
-19. **`trust_classifier.py` is rebuilt from its test; nothing calls it yet.** `code/EmailAnalysis/trust_classifier.py` judges one
-    raw message against allow and block lists (`check.py` runs its tests). Not built: the step that fetches the message,
-    calls it and logs `MessageClassified` (33), and where its lists come from. The `addresses` policy holds allow, hold and
-    block addresses, but no domain entries, expiry or subdomain flag, which the classifier's lists have.
+19. **`trust_classifier.py` is rebuilt from its test; `classify_step.py` calls it, and nothing calls the step.**
+    `code/EmailAnalysis/trust_classifier.py` judges one raw message against allow and block lists (`check.py` runs its
+    tests). `code/EmailAnalysis/intake/classify_step.py` reads an `EmailReceived` event, fetches the message version it
+    points to, checks the recorded hash, calls the classifier and logs `MessageClassified` (18 tests, against mocked S3 and
+    the real service). Not built: what triggers the step, and where its lists come from. The `addresses` policy holds allow,
+    hold and block addresses, but no domain entries, expiry or subdomain flag, which the classifier's lists have.
 33. **Inbound decision step: what is left.** It runs inside our system, reads the internal `EmailReceived` record by
     `event_id`, and logs `MessageClassified`; the public schema may show that it happened, but not the result. To do:
-    - Connect the sender lookup, `lookup()` in `code/TrustedSenderService/registry.py`, to the classifier (19).
+    - Decide how the sender lookup, `lookup()` in `code/TrustedSenderService/registry.py`, and the classifier's lists
+      combine (19). The step records the lookup's `senderClass` and `trustedSenderId` on the event for the explanation, but
+      the lists alone decide, so a registered TrustedSender who is not on the allow list is held.
+    - A message the step cannot read, or whose bytes no longer match the hash on its `EmailReceived` event, gets no
+      `MessageClassified` event: the step raises and the message stays undecided. Wire that to a retry, a dead-letter queue
+      and an alarm (70).
     - Decide who may release a held message. The API now has an authorizer and roles, so this can be a dictionary
       decision held by a role. Proposed, not agreed.
 34. **Registry model: scenarios, and a lint check.** The dictionary is the authority where it and the registry disagree.
@@ -139,8 +146,11 @@ yours to do or decide. What future work should know, but nobody has to fix, is u
     held until it is classified, a stalled stage holds all mail silently. Needs 45 (queue, dead-letter queue, alarms).
 71. **The classifier does not say when it hit a limit, and its lists are not kept.** A message with more than five DKIM
     signatures, or one dkimpy cannot parse, is held under the ordinary reasons. Give limits a reason code of their own; the
-    codes are in `trust_classifier.py` only, not in the dictionary. A decision records the hash of the lists it used, but
-    nothing stores the lists by that hash, so a later reader cannot see them (33).
+    codes are in `trust_classifier.py` only, not in the dictionary. A decision records `rulesSha256`, the hash of one
+    document holding the list entries and the owner's own domains (the own domains change decisions and are not list
+    entries, so `TrustLists.sha256()` alone would not explain one). The step passes that document to an `archive(sha256,
+    bytes)` function before it logs the event, but no archive exists, so a later reader still cannot see the rules (33).
+    An S3 object keyed by the hash would do.
 72. **Agent reads of message content are not logged.** Agents are meant to read a derived copy, one message at a time, with
     every read an event. Not built: the derived copy, the read path and the read event. Until then "no AI reads the mail, or
     every read is logged" (S6 in `docs/acceptance-standards.md`) cannot be shown.

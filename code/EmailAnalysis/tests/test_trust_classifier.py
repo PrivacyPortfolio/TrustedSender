@@ -58,6 +58,21 @@ def decide(raw, ls):
     return tc.classify(raw, ls, own_domains=["yo-ai.ai"], dnsfunc=dns)
 
 
+def test_rows_are_what_the_hash_covers():
+    import hashlib
+    import json
+    ls = lists(("allow", "address", "a@example.org"), ("block", "domain", "bad.test", {"include_subdomains": True}))
+    expected = hashlib.sha256(json.dumps(ls.rows(), separators=(",", ":"), ensure_ascii=True).encode()).hexdigest()
+    assert ls.sha256() == expected and len(ls.rows()) == 2, ls.rows()
+
+
+def test_sender_address_follows_the_rule_classify_applies():
+    assert tc.sender_address(msg("A <A@Example.org>")) == "a@example.org"
+    assert tc.sender_address(b"From: a@example.org\r\nFrom: b@example.org\r\n\r\nx\r\n") is None
+    assert tc.sender_address(b"Subject: no sender\r\n\r\nx\r\n") is None
+    assert tc.sender_address(msg("a@example.org, b@example.org")) is None
+
+
 def test_allowed_and_signed():
     d = decide(signed("A <a@example.org>", "example.org"), lists(("allow", "address", "a@example.org")))
     assert d.action == tc.ALLOW and d.reason_code == "allowed", d
