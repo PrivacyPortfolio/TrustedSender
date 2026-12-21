@@ -29,7 +29,7 @@ try:
 except (ImportError, OSError, FileNotFoundError):  # pragma: no cover
     boto3 = None
 
-BUCKET, PREFIX = tsi.BUCKET, tsi.PREFIX if boto3 else (None, None)
+BUCKET, PREFIX = (tsi.BUCKET, tsi.PREFIX) if boto3 else (None, None)
 ALLOWED, UNKNOWN = "a@example.org", "z@unknown.test"
 SECRETS = (ALLOWED, UNKNOWN, "example.org", "unknown.test", "Records", "hello", "craig-erickson@yo-ai.ai")
 
