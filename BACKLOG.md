@@ -27,6 +27,11 @@ yours to do or decide. What future work should know, but nobody has to fix, is u
     (pending proposal `sent-email-archived.patch.json`). It records the SHA-256 and S3 version of the captured copy, so we
     can show what someone was sent months ago. Received mail needs no second event: `EmailReceived` records its stored
     copy. The bytes stay outside the repo, because they can hold personal data.
+    Built, tested against mocks only: `sent_log.py` (send with a blind copy, log `EmailSent`) and `sent_archive.py`
+    (log `SentEmailArchived`; log hand-sent copies as sent). Left: the SES receipt rule, bucket access, queue and
+    dead-letter queue with an alarm; packaging and deploy; one real send to confirm the `Message-ID` form; a check that
+    hand-sent mail is DKIM-signed for an own domain; a sweep for `EmailSent` with no archived copy; bounce and complaint
+    logging, which needs a durable `Message-ID` index because retry keys expire after seven days.
 29. **The Decision-Factors template links to a page that is gone.** `trustedsender-decision-factors.html`,
     `TrustedSender_Decision-Factors_Template.html`, the landing page `unsubscribe.html` and `TrustedSender.md` link to
     `trustedsender-unsubscribe-form.html`. The page is now `trustedsender-universal-unsubscribe.html`. Fix the links, and

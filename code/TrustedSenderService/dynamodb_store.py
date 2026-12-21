@@ -152,6 +152,10 @@ class DynamoDBStore:
                 raise                                                  # throttling or a persistent conflict: the caller retries
         raise AssertionError("unreachable")
 
+    def bound_event(self, key: str) -> str | None:
+        item = self._c.get_item(TableName=self._t, Key={"pk": {"S": f"IDEM#{key}"}}, ConsistentRead=True).get("Item")
+        return _from_item(item)["event_id"] if item else None
+
     def get(self, event_id: str) -> dict | None:
         item = self._c.get_item(TableName=self._t, Key={"pk": {"S": f"EVENT#{event_id}"}},
                                 ConsistentRead=True).get("Item")
