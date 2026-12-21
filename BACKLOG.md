@@ -162,6 +162,71 @@ yours to do or decide. What future work should know, but nobody has to fix, is u
     one builder's rules and then the other's to a fake and compare the rule names. Proposed, not decided: one builder owns
     the rule list, and `gate apply` leaves rules alone unless given `--rules`.
 
+## Dictionary decisions
+
+No dictionary change is made here. Each item needs a decision first; then it goes in as a pending patch in
+`code/data-dictionary/patches/` applied with `dictpatch.py` (AGENTS.md). The dictionary's own rule: MINOR = additions,
+MAJOR = removal, rename or meaning change, and released keys are never repurposed. Budgets today: 95 of 96 placeholder
+keys, 22 of 32 event types, 15 of 24 action types. The owner's principles, so changes are judged against them: there is
+no absolute trust score; "Preferences" in the API's name means each owner configures their own; the owner negotiates
+with and cultivates senders and does not isolate them; the Mom Rule: some senders are never blocked, only restricted to
+the owner.
+
+74. **A fourth outcome beside allow, hold and block: delivered, restricted to the owner (the Mom Rule).**
+    `MessageClassified` fixes `action = allow | hold | block` in its meaning text and the classifier returns those
+    three, so "never block this sender, only restrict it to me" has no value to record. Restricted mail must not reach
+    an agent, which ties it to S6 and item 72. Decide: a fourth action value (a meaning change, so MAJOR under the
+    dictionary's rule; confirm), or a flag beside the action, or a list entry kind; and what enforces it, since neither
+    the delivery step nor the agent read path is built. `TrustedSender.md` also mentions trust levels that increment and
+    decrement. Neither the dictionary nor the code has them. With no absolute trust score, decide whether to drop the
+    idea or say what replaces it.
+75. **Sender classes are defined outside the dictionary, and InvitedSender is missing.** TrustedSender, VisitingSender,
+    UnknownSender and UnTrustedSender appear only in a comment in `registry.py`. The dictionary says `senderClass` is
+    "the class of the matched Sender Identifier" and lists none; VisitingSender is not in it at all. The owner's rules
+    (block an invited sender who does not register by a deadline; block a TrustedSender who keeps writing to both
+    addresses) need an invited class, an invitation date and a deadline. Decide the class names and where they are
+    listed, what records an invitation (an `EmailSent` of the Change of Address template, once item 76 is settled) and
+    what records registration (`RegistrationStatusChanged` exists).
+76. **Sent mail cannot be tied to what was sent, or to its bounce.** `EmailSent` carries only `tlsVersion` and
+    `tlsAuditRef`. It has no pointer to the saved rendered message (`EmailReceived` has bucket, key, version, hash and
+    `pointerStatus`), no template id or version, and no provider message id. `BounceReceived` carries only `reason` and
+    `ComplaintReceived` carries nothing, so S10 cannot be met. `ContactNotified` and `VerificationSent` carry nothing.
+    The owner's intent: the rendered email is kept, logged with a link to the raw content, and the evidence stays
+    private, so the template can be compared with what was sent. Decide the evidence for sent mail: pointer to the saved
+    copy, template id and hash, notice kind, and the provider message id on the sent event and on its bounce and
+    complaint.
+77. **Notice limits leave no record.** The owner wants a global cap and a per-recipient cap on notices, and one notice
+    per sender per period, as cost controls. When a cap suppresses a notice nothing records it. Decide whether that is a
+    new event (for example `NoticeSuppressed`) or evidence on an existing one, what the counters are keyed on, and
+    whether the limits are configuration or dictionary content.
+78. **Held-mail release has no event.** No pending proposal exists yet. Item 33 (who may release) is open. A release
+    records who, which message, and the `rulesSha256` of the decision being overridden. The Sender Email Analysis notice
+    promises that a held message will be reviewed and corrected, so the event has to exist before that sentence is true.
+79. **What may be public is undecided.** `MessageClassified` and `EmailReceived` have no `publicEvidence`; the only
+    public verdicts are `TlsAuditCompleted` and the policy kind on `MailPolicyChanged`. The owner shares findings by
+    email to a TrustedSender's contact address on record, not through the event stream. Decide whether any
+    classification field is ever public, what the registry's `visible_to` permits, and whether a disclosure to a sender
+    is logged (item 76).
+80. **Reason codes are not in the dictionary.** The approved codes live in `trust_classifier.py`. The owner's rules over
+    time (invited but not registered, wrote to both addresses, notice capped) need new ones. A message the classify step
+    cannot read, or whose bytes changed, gets no event, so nothing can count it for the alarm in item 70. Decide whether
+    the codes become dictionary vocabulary, and whether an unreadable message needs its own event.
+81. **Decision-factor ids have no home.** The Decision-Factors page numbers about 100 factors in 16 categories (1a to
+    16i). The dictionary has three `decision_factor_*` keys (reciprocity, friction, dpa), which are tri-state
+    registration answers and a different thing. The ids are in neither the dictionary nor the code, `6h` is used twice,
+    and no category covers SPF, DKIM or DMARC even though aligned DKIM is the classifier's central rule. The per-factor
+    standalone tests the owner describes are not in the repository. Decide whether factor ids become evidence vocabulary
+    (a verdict per factor) and where the standalone tests live, so a sender can run the same check.
+82. **Decision-Impacts has no concept.** The page says TrustedSenders can input and query the decision-impacts of named
+    stakeholders and that both sides log the events. The dictionary has only the Stakeholder Party role (`SP`). Decide
+    whether this becomes events and an API, or the page stops promising it.
+83. **The placeholder budget is nearly full and a template uses keys the dictionary lacks.** 95 of 96 generated keys are
+    used. The Change of Address template uses `CP_sender_telephone` and `CP_sender_telephone_display_name`; the
+    dictionary has `caller_phone` and `contact_phone`. Adding the two keys exceeds the budget; changing the template
+    does not. The repo copy of that template also has `CP_contact_email`, which the owner's copy lacks. Sender Email
+    Analysis v2 exists as two files and promises to separate interpretation from observation but has only the
+    observation section. Decide key names and the budget before any patch; a rename is MAJOR.
+
 ## API, authentication and policy
 
 18. **`trusted_sender_action.py` does not run.** It imports `services.trusted_sender_service` (the service is
