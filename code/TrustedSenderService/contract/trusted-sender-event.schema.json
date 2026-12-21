@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "TrustedSender event (public projection)",
-  "x-dictionary-version": "3.1.0",
+  "x-dictionary-version": "3.4.0",
   "oneOf": [
     {
       "$ref": "#/$defs/FormSubmitted"
@@ -68,6 +68,9 @@
     },
     {
       "$ref": "#/$defs/MailPolicyApplied"
+    },
+    {
+      "$ref": "#/$defs/SentEmailArchived"
     }
   ],
   "$defs": {
@@ -1279,6 +1282,60 @@
             "outcome": {}
           },
           "additionalProperties": false
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "event_id",
+        "type",
+        "log_type",
+        "recorded_at",
+        "actor_type",
+        "dictionary_version"
+      ]
+    },
+    "SentEmailArchived": {
+      "type": "object",
+      "properties": {
+        "event_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+        },
+        "recorded_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "occurred_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "actor_type": {
+          "enum": [
+            "human",
+            "agent",
+            "system"
+          ]
+        },
+        "dictionary_version": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+        },
+        "workflow": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+        },
+        "program": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$"
+        },
+        "type": {
+          "const": "SentEmailArchived"
+        },
+        "log_type": {
+          "const": "email.sent_archived"
         }
       },
       "additionalProperties": false,
