@@ -1,0 +1,218 @@
+"""Tests for classify_step.py. S3 is mocked with moto; the EmailReceived events come from the real intake and the
+MessageClassified events go through the REAL TrustedSenderService (validated against the dictionary, authorized as the
+system, written to an in-memory store). Messages are really DKIM-signed with a throwaway key and verified against a fake
+DNS function, as in test_trust_classifier.py. Needs boto3, moto, dkimpy and the `openssl` command; the tests skip if
+one is missing."""
+import hashlib
+import json
+import os
+import sys
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.dirname(HERE))                                      # the code under test
+sys.path.insert(0, os.path.join(HERE, "..", "..", "tests"))                    # signing helpers from the classifier tests
+
+try:
+    import boto3
+    from moto import mock_aws
+    import classify_step as cs
+    import idmint
+    import registry as reg
+    import sns_intake as si
+    import test_sns_intake as tsi
+    import test_trust_classifier as ttc
+    import trust_classifier as tc
+    import trusted_sender_service as tss
+    ttc._key()  # needs the openssl command
+except (ImportError, OSError, FileNotFoundError):  # pragma: no cover
+    boto3 = None
+
+BUCKET, PREFIX = (tsi.BUCKET, tsi.PREFIX) if boto3 else (None, None)
+ALLOWED, UNKNOWN = "a@example.org", "z@unknown.test"
+SECRETS = (ALLOWED, UNKNOWN, "example.org", "unknown.test", "Records", "hello", "craig-erickson@yo-ai.ai")
+
+
+@unittest.skipIf(boto3 is None, "boto3, moto, dkimpy or openssl is not available")
+class StepBase(unittest.TestCase):
+    def setUp(self):
+        self.mock = mock_aws(); self.mock.start()
+        self.s3 = boto3.client("s3", region_name="us-east-1")
+        self.s3.create_bucket(Bucket=BUCKET)
+        self.s3.put_bucket_versioning(Bucket=BUCKET, VersioningConfiguration={"Status": "Enabled"})
+        with open(os.path.join(HERE, "..", "..", "..", "data-dictionary", "dictionary.source.json"), encoding="utf-8") as f:
+            self.dictionary = json.load(f)
+        self.store, self.lines, self.kept = tss.MemoryStore(), [], {}
+        self.entity = idmint.mint_entity_id()
+        self.service = tss.TrustedSenderService(self.dictionary, self.store, None)
+        self.registry = reg.Registry(reg.MemoryItems(), key=b"k" * 32)
+        self.lists = ttc.lists(("allow", "address", ALLOWED), ("block", "domain", "blocked.test"))
+        self.own = ["yo-ai.ai"]
+        self.n = 0
+
+    def tearDown(self):
+        self.mock.stop()
+
+    def intake(self, hash_objects=True):
+        return si.Intake(self.service, self.s3, BUCKET, PREFIX, self.entity, log=lambda line: None, hash_objects=hash_objects)
+
+    def receive(self, raw, hash_objects=True):
+        """Store a message and log its EmailReceived the way the intake does. Returns the EmailReceived event id."""
+        self.n += 1
+        message_id = f"msg{self.n:04d}" + "a" * 24
+        self.s3.put_object(Bucket=BUCKET, Key=PREFIX + message_id, Body=raw)
+        receipt = self.intake(hash_objects).process_body(tsi.envelope(tsi.notification(message_id=message_id)))
+        return receipt["event_id"], message_id
+
+    def step(self, archive=None, lists=None, own=None):
+        def keep(sha, body):
+            self.kept[sha] = body
+        return cs.ClassifyStep(self.service, self.store, self.s3, self.registry, lambda: lists or self.lists,
+                               own if own is not None else self.own, self.entity, archive or keep,
+                               log=self.lines.append, dnsfunc=ttc.dns)
+
+    def classified(self, receipt):
+        return self.store.get(receipt["event_id"])
+
+
+class DecisionTests(StepBase):
+    def test_signed_allowed_sender_is_allowed_and_the_event_explains_itself(self):
+        eid, _ = self.receive(ttc.signed(f"A <{ALLOWED}>", "example.org"))
+        rec = self.classified(self.step().process(eid))
+        ev = rec["evidence"]
+        self.assertEqual((rec["type"], rec["actor_type"]), ("MessageClassified", "system"))
+        self.assertEqual((ev["action"], ev["reasonCode"], ev["emailReceivedEventId"]), ("allow", "allowed", eid))
+        self.assertEqual((ev["senderClass"], ev["decidedBy"]), ("UnknownSender", "trust_classifier"))
+
+    def test_unknown_sender_is_held(self):
+        eid, _ = self.receive(ttc.signed(UNKNOWN, "unknown.test"))
+        ev = self.classified(self.step().process(eid))["evidence"]
+        self.assertEqual((ev["action"], ev["reasonCode"]), ("hold", "not-on-allow-list"))
+
+    def test_blocked_domain_is_blocked_without_authentication(self):
+        eid, _ = self.receive(ttc.msg("x@blocked.test"))
+        ev = self.classified(self.step().process(eid))["evidence"]
+        self.assertEqual((ev["action"], ev["reasonCode"]), ("block", "blocked"))
+
+    def test_two_from_headers_are_held_and_the_sender_is_unknown(self):
+        raw = b"From: a@example.org\r\nFrom: b@example.org\r\nTo: x@yo-ai.ai\r\nSubject: s\r\n\r\nbody\r\n"
+        eid, _ = self.receive(raw)
+        ev = self.classified(self.step().process(eid))["evidence"]
+        self.assertEqual((ev["action"], ev["reasonCode"], ev["senderClass"]), ("hold", "no-usable-from", "UnknownSender"))
+
+    def test_the_registry_class_is_recorded_but_the_lists_decide(self):
+        self.registry.set_block(UNKNOWN)
+        eid, _ = self.receive(ttc.signed(UNKNOWN, "unknown.test"))
+        ev = self.classified(self.step().process(eid))["evidence"]
+        self.assertEqual(ev["senderClass"], "UnTrustedSender")
+        self.assertEqual(ev["action"], "hold")  # not on the lists: the registry does not feed them yet (BACKLOG 19)
+
+
+class ExplainabilityTests(StepBase):
+    def test_the_rules_are_stored_under_the_hash_the_event_names(self):
+        eid, _ = self.receive(ttc.signed(ALLOWED, "example.org"))
+        sha = self.classified(self.step().process(eid))["evidence"]["rulesSha256"]
+        self.assertIn(sha, self.kept)
+        self.assertEqual(hashlib.sha256(self.kept[sha]).hexdigest(), sha)
+        document = json.loads(self.kept[sha])
+        self.assertEqual(document["lists"], self.lists.rows())
+        self.assertEqual(document["ownDomains"], ["yo-ai.ai"])
+
+    def test_the_own_domains_change_the_hash(self):
+        a, _ = cs.rules_document(self.lists, ["yo-ai.ai"])
+        b, _ = cs.rules_document(self.lists, ["yo-ai.ai", "privacyportfolio.com"])
+        c, _ = cs.rules_document(self.lists, ["YO-AI.AI", "yo-ai.ai"])
+        self.assertNotEqual(a, b)
+        self.assertEqual(a, c)  # spelling and repeats do not matter
+
+    def test_an_event_is_never_logged_when_its_rules_could_not_be_stored(self):
+        eid, _ = self.receive(ttc.signed(ALLOWED, "example.org"))
+        def broken(sha, body):
+            raise RuntimeError("bucket unavailable")
+        with self.assertRaises(RuntimeError):
+            self.step(archive=broken).process(eid)
+        self.assertEqual([r for r in self.store._events.values() if r["type"] == "MessageClassified"], [])
+
+    def test_nothing_private_reaches_the_event_or_the_log(self):
+        eid, _ = self.receive(ttc.signed(f"A <{ALLOWED}>", "example.org", subject="Records", body="hello"))
+        step = self.step()
+        rec = self.classified(step.process(eid))
+        text = json.dumps(rec) + json.dumps(self.lines)
+        for secret in SECRETS:
+            self.assertNotIn(secret, text, secret)
+
+
+class RepeatTests(StepBase):
+    def test_the_same_rules_give_the_same_event(self):
+        eid, _ = self.receive(ttc.signed(ALLOWED, "example.org"))
+        step = self.step()
+        first, second = step.process(eid), step.process(eid)
+        self.assertEqual((first["status"], second["status"]), ("logged", "duplicate"))
+        self.assertEqual(first["event_id"], second["event_id"])
+
+    def test_changed_lists_log_a_new_event_and_leave_the_old_one_alone(self):
+        eid, _ = self.receive(ttc.signed(UNKNOWN, "unknown.test"))
+        first = self.step().process(eid)
+        wider = ttc.lists(("allow", "address", UNKNOWN))
+        second = self.step(lists=wider).process(eid)
+        self.assertEqual(second["status"], "logged")
+        old, new = self.classified(first), self.classified(second)
+        self.assertEqual((old["evidence"]["action"], new["evidence"]["action"]), ("hold", "allow"))
+        self.assertNotEqual(old["evidence"]["rulesSha256"], new["evidence"]["rulesSha256"])
+        self.assertEqual(self.store.get(first["event_id"]), old)
+
+
+class IntegrityTests(StepBase):
+    def test_a_message_replaced_after_it_arrived_is_not_classified(self):
+        eid, message_id = self.receive(ttc.signed(ALLOWED, "example.org"))
+        rec = self.store._events[eid]
+        rec["evidence"] = {k: v for k, v in rec["evidence"].items() if k != "s3VersionId"}  # a store that was not versioned
+        self.s3.put_object(Bucket=BUCKET, Key=PREFIX + message_id, Body=ttc.signed(UNKNOWN, "unknown.test"))
+        with self.assertRaises(cs.MessageChanged):
+            self.step().process(eid)
+        self.assertEqual([r for r in self.store._events.values() if r["type"] == "MessageClassified"], [])
+
+    def test_the_version_that_arrived_is_the_one_that_is_read(self):
+        eid, message_id = self.receive(ttc.signed(ALLOWED, "example.org"))
+        self.s3.put_object(Bucket=BUCKET, Key=PREFIX + message_id, Body=b"From: x@evil.test\r\n\r\nreplaced\r\n")
+        ev = self.classified(self.step().process(eid))["evidence"]
+        self.assertEqual(ev["action"], "allow")
+
+    def test_a_message_with_no_recorded_hash_is_not_classified(self):
+        eid, _ = self.receive(ttc.signed(ALLOWED, "example.org"), hash_objects=False)
+        with self.assertRaises(cs.MessageChanged):
+            self.step().process(eid)
+
+    def test_a_missing_object_is_unavailable_and_logs_nothing(self):
+        eid, message_id = self.receive(ttc.signed(ALLOWED, "example.org"))
+        self.s3.delete_object(Bucket=BUCKET, Key=PREFIX + message_id, VersionId=self.store._events[eid]["evidence"]["s3VersionId"])
+        with self.assertRaises(cs.MessageUnavailable):
+            self.step().process(eid)
+        self.assertEqual([r for r in self.store._events.values() if r["type"] == "MessageClassified"], [])
+
+    def test_an_event_whose_pointer_is_missing_is_unavailable(self):
+        n = tsi.notification(message_id="nothing" + "b" * 25)
+        receipt = self.intake().process_body(tsi.envelope(n))  # no object was stored: the intake records pointerStatus missing
+        with self.assertRaises(cs.MessageUnavailable):
+            self.step().process(receipt["event_id"])
+
+    def test_only_an_email_received_event_can_be_classified(self):
+        eid, _ = self.receive(ttc.signed(ALLOWED, "example.org"))
+        classified_id = self.step().process(eid)["event_id"]
+        for bad in ("no-such-id", classified_id, None):
+            with self.subTest(bad), self.assertRaises(cs.NotReceived):
+                self.step().process(bad)
+
+    def test_a_failure_is_logged_without_the_message(self):
+        eid, _ = self.receive(ttc.signed(ALLOWED, "example.org"), hash_objects=False)
+        with self.assertRaises(cs.MessageChanged):
+            self.step().process(eid)
+        errors = [l for l in self.lines if l.get("level") == "error"]
+        self.assertEqual([(e["msg"], e["error"]) for e in errors], [("classify_failed", "MessageChanged")])
+        for secret in SECRETS:
+            self.assertNotIn(secret, json.dumps(errors))
+
+
+if __name__ == "__main__":
+    unittest.main()
