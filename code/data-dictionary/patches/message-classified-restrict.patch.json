@@ -1,0 +1,4 @@
+{
+  "$comment": "PROPOSAL for review; nothing is applied until dictpatch.py --apply. Adds the action value restrict (BACKLOG 74) and lists the sender classes (BACKLOG 75, names only). allow, hold and block keep their meanings, so MINOR. No new keys, events or actions.",
+  "events.MessageClassified.meaning": "A received message was classified. action = allow | hold | block | restrict. restrict = delivered to the owner only; no agent may read it. A reader that does not recognise an action value must treat the message as not for agents. senderClass = TrustedSender | InvitedSender | VisitingSender | UnknownSender | UnTrustedSender, the class of the matched Sender Identifier. rulesSha256 identifies the rules and lists used. A later change of decision is a new event; earlier ones are never edited."
+}

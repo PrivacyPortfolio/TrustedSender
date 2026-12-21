@@ -177,21 +177,20 @@ no absolute trust score; "Preferences" in the API's name means each owner config
 with and cultivates senders and does not isolate them; the Mom Rule: some senders are never blocked, only restricted to
 the owner.
 
-74. **A fourth outcome beside allow, hold and block: delivered, restricted to the owner (the Mom Rule).**
-    `MessageClassified` fixes `action = allow | hold | block` in its meaning text and the classifier returns those
-    three, so "never block this sender, only restrict it to me" has no value to record. Restricted mail must not reach
-    an agent, which ties it to S6 and item 72. Decide: a fourth action value (a meaning change, so MAJOR under the
-    dictionary's rule; confirm), or a flag beside the action, or a list entry kind; and what enforces it, since neither
-    the delivery step nor the agent read path is built. `TrustedSender.md` also mentions trust levels that increment and
-    decrement. Neither the dictionary nor the code has them. With no absolute trust score, decide whether to drop the
-    idea or say what replaces it.
-75. **Sender classes are defined outside the dictionary, and InvitedSender is missing.** TrustedSender, VisitingSender,
-    UnknownSender and UnTrustedSender appear only in a comment in `registry.py`. The dictionary says `senderClass` is
-    "the class of the matched Sender Identifier" and lists none; VisitingSender is not in it at all. The owner's rules
-    (block an invited sender who does not register by a deadline; block a TrustedSender who keeps writing to both
-    addresses) need an invited class, an invitation date and a deadline. Decide the class names and where they are
-    listed, what records an invitation (an `EmailSent` of the Change of Address template, once item 76 is settled) and
-    what records registration (`RegistrationStatusChanged` exists).
+74. **Fourth outcome: delivered, restricted to the owner (the Mom Rule).** Decided: `MessageClassified.action` gains the value
+    `restrict`. A pending proposal, `message-classified-restrict.patch.json`, adds the value (MINOR: the three existing
+    values keep their meanings; a MAJOR bump would break nine released manifests that require `^3.0.0`). A reader that
+    does not know an action value must treat the message as not for agents. The trust levels that incremented and
+    decremented are dropped: there is no absolute trust score, and a move between sender classes (75) is the logged
+    event instead. Open: nothing produces `restrict` (the classifier returns allow, hold and block), and nothing
+    enforces it, because neither the delivery step nor the agent read path is built. Decide which senders are
+    restricted and where that rule lives.
+75. **Sender classes: names decided, the rest open.** The proposal above lists TrustedSender, InvitedSender,
+    VisitingSender, UnknownSender and UnTrustedSender in the `MessageClassified` meaning. Open: what each class means, an
+    invitation date and a deadline for the owner's rules (block an invited sender who does not register by a deadline;
+    block a TrustedSender who keeps writing to both addresses), what records an invitation (an `EmailSent` of the Change
+    of Address template, now that item 76's correlation is settled) and what records registration
+    (`RegistrationStatusChanged` exists).
 76. **Sent mail cannot be tied to what was sent, or to its bounce.** `EmailSent` carries only `tlsVersion` and
     `tlsAuditRef`. It has no pointer to the saved rendered message (`EmailReceived` has bucket, key, version, hash and
     `pointerStatus`), no template id or version, and no provider message id. `BounceReceived` carries only `reason` and
@@ -327,7 +326,6 @@ the owner.
     `artifacts/forms/v1-my_trustedsender-universal-unsubscribe.ui.json`. The copies of `dynamodb_store.py` and
     `test_sns_intake.py` under `config/implementation_guides/aws/`, which differ from `code/TrustedSenderService/` and
     `code/EmailAnalysis/intake/tests/` (checked 2026-12-17).
-28. **`config/README.md` lists a `kafka/` guide that is not there**, and several guide folders hold only placeholders.
 44. **Hard-coded domains.** Pages, schemas and scripts name `yo-ai.ai` and `privacyportfolio.com`. To run standalone, or as
     an Intermediary Party, move them into configuration. Idea (maintainer): start with the landing-page folders, renamed
     `business_domain` and `platform_domain`; another implementer might use one, or a `branded_domain`. It matters: it
@@ -335,10 +333,6 @@ the owner.
     (`gate_mailmanager.py`): a named mailbox as recipient, and a `capture` setting for `journal@`, though the journal is out.
 50. **Test `code/FormIntake/Code.gs` from the live website** (*maintainer*), with `generic_form_submission_handler.js`
     uploaded beside the two pages that load it. It is deployed and saved all three forms to Drive from local pages.
-66. **Three decisions are deferred, and their questions were not saved.** README decisions 1 ("still sorting out; revisit at
-    DNS setup"), 2 ("deferred until DNS records and SES Mail Manager deployment") and 9 ("tabled"). Restate the questions
-    when they come back, or drop them.
-
 ## Notes for future work
 
 Nothing here needs fixing. It is context, and decisions already made.
