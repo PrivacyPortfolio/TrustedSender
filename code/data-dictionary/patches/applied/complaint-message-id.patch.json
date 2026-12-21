@@ -1,0 +1,7 @@
+{
+  "$comment": "PROPOSAL for review; nothing is applied until dictpatch.py --apply. Correlates a complaint with the sent message by its Message-ID header (BACKLOG 76, correlation only). Evidence addition; no new events, actions or keys.",
+  "events.ComplaintReceived.evidence": [
+    "rfcMessageId"
+  ],
+  "events.ComplaintReceived.meaning": "A recipient complained about a sent message, for example by marking it as spam. rfcMessageId = that message's Message-ID, matching its EmailSent. The complaint text is never recorded."
+}

@@ -1,0 +1,14 @@
+{
+  "$comment": "PROPOSAL for review; nothing is applied until dictpatch.py --apply. Correlates a bounce with the sent message by its Message-ID header (BACKLOG 76, correlation only). Evidence additions; no new events, actions or keys.",
+  "events.EmailSent.evidence": [
+    "tlsVersion",
+    "tlsAuditRef",
+    "rfcMessageId"
+  ],
+  "events.EmailSent.meaning": "tlsVersion = version on the hop into the recipient's MX, only if our provider's delivery log exposes it. Recorded, not verified. tlsAuditRef = latest TlsAuditCompleted for that MX: context only. rfcMessageId = the Message-ID header the recipient receives, angle brackets included, as on EmailReceived.",
+  "events.BounceReceived.evidence": [
+    "reason",
+    "rfcMessageId"
+  ],
+  "events.BounceReceived.meaning": "A sent message bounced. rfcMessageId = that message's Message-ID, matching its EmailSent. reason = a short bounce type or status code, such as Permanent/General or 5.1.1; never the bounce text."
+}

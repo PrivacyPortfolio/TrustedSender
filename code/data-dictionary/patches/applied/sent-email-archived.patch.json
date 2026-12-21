@@ -1,0 +1,18 @@
+{
+  "$comment": "PROPOSAL for review; nothing is applied until dictpatch.py --apply. Records the stored copy of a sent message (BACKLOG 13). One new event (22 -> 23 of 32); no new keys or actions.",
+  "events.SentEmailArchived": {
+    "logType": "email.sent_archived",
+    "evidence": [
+      "rfcMessageId",
+      "s3Bucket",
+      "s3Key",
+      "s3VersionId",
+      "sha256",
+      "sizeBytes"
+    ],
+    "meaning": "A copy of a sent message was stored. rfcMessageId = its Message-ID, matching its EmailSent. s3* and sha256 point at the stored bytes of the captured copy, whose delivery headers differ from the recipient's copy. No addresses or subject are recorded."
+  },
+  "eventAuthorization.events.SentEmailArchived": {
+    "by": "system"
+  }
+}

@@ -1,6 +1,6 @@
 {
   "$comment": "Source of truth. Placeholder keys are GENERATED from this file by dictlint.py; never hand-edit a generated list. Semver: MINOR = additions, MAJOR = removal/rename/meaning change, PATCH = wording. Released keys are deprecated, never repurposed.",
-  "dictionaryVersion": "3.1.0",
+  "dictionaryVersion": "3.4.0",
   "budget": {
     "maxPlaceholderKeys": 96,
     "maxEventTypes": 32,
@@ -344,19 +344,25 @@
       "logType": "email.sent",
       "evidence": [
         "tlsVersion",
-        "tlsAuditRef"
+        "tlsAuditRef",
+        "rfcMessageId"
       ],
-      "meaning": "tlsVersion = version on the hop into the recipient's MX, only if our provider's delivery log exposes it. Recorded, not verified. tlsAuditRef = latest TlsAuditCompleted for that MX: context only."
+      "meaning": "tlsVersion = version on the hop into the recipient's MX, only if our provider's delivery log exposes it. Recorded, not verified. tlsAuditRef = latest TlsAuditCompleted for that MX: context only. rfcMessageId = the Message-ID header the recipient receives, angle brackets included, as on EmailReceived."
     },
     "BounceReceived": {
       "logType": "email.bounce",
       "evidence": [
-        "reason"
-      ]
+        "reason",
+        "rfcMessageId"
+      ],
+      "meaning": "A sent message bounced. rfcMessageId = that message's Message-ID, matching its EmailSent. reason = a short bounce type or status code, such as Permanent/General or 5.1.1; never the bounce text."
     },
     "ComplaintReceived": {
       "logType": "email.complaint",
-      "evidence": []
+      "evidence": [
+        "rfcMessageId"
+      ],
+      "meaning": "A recipient complained about a sent message, for example by marking it as spam. rfcMessageId = that message's Message-ID, matching its EmailSent. The complaint text is never recorded."
     },
     "VerificationSent": {
       "logType": "verification.sent",
@@ -497,6 +503,18 @@
         "policyKind",
         "outcome"
       ]
+    },
+    "SentEmailArchived": {
+      "logType": "email.sent_archived",
+      "evidence": [
+        "rfcMessageId",
+        "s3Bucket",
+        "s3Key",
+        "s3VersionId",
+        "sha256",
+        "sizeBytes"
+      ],
+      "meaning": "A copy of a sent message was stored. rfcMessageId = its Message-ID, matching its EmailSent. s3* and sha256 point at the stored bytes of the captured copy, whose delivery headers differ from the recipient's copy. No addresses or subject are recorded."
     }
   },
   "actions": {
@@ -865,6 +883,32 @@
         "add events.MailPolicyApplied",
         "add eventAuthorization.events.MailPolicyChanged",
         "add eventAuthorization.events.MailPolicyApplied"
+      ]
+    },
+    {
+      "version": "3.2.0",
+      "changes": [
+        "Merged sent-message-id.patch.json: 4 change(s).",
+        "replace events.EmailSent.evidence",
+        "replace events.EmailSent.meaning",
+        "replace events.BounceReceived.evidence",
+        "add events.BounceReceived.meaning"
+      ]
+    },
+    {
+      "version": "3.3.0",
+      "changes": [
+        "Merged sent-email-archived.patch.json: 2 change(s).",
+        "add events.SentEmailArchived",
+        "add eventAuthorization.events.SentEmailArchived"
+      ]
+    },
+    {
+      "version": "3.4.0",
+      "changes": [
+        "Merged complaint-message-id.patch.json: 2 change(s).",
+        "replace events.ComplaintReceived.evidence",
+        "add events.ComplaintReceived.meaning"
       ]
     }
   ],
@@ -1895,6 +1939,9 @@
         "decision": "change-mail-policy"
       },
       "MailPolicyApplied": {
+        "by": "system"
+      },
+      "SentEmailArchived": {
         "by": "system"
       }
     }
