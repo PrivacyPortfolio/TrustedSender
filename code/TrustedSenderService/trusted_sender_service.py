@@ -126,6 +126,11 @@ class MemoryStore:
             self._events[record["event_id"]] = dict(record)
             return record["event_id"], fingerprint, True
 
+    def bound_event(self, key):
+        with self._lock:
+            bound = self._idem.get(key)
+            return bound[0] if bound else None
+
     def get(self, event_id):
         with self._lock:
             r = self._events.get(event_id)
@@ -287,6 +292,14 @@ class TrustedSenderService:
                 published = False  # the log keeps it; a retry or republish_pending() will send it
         return {"status": "logged" if created else "duplicate", "event_id": event_id,
                 "recorded_at": stored["recorded_at"], "published": published, "event": projection}
+
+    def find_logged(self, idempotency_key: str, *, principal: Principal) -> dict | None:
+        """The internal record this principal logged under this key, or None. System only. A store may expire retry
+        keys (DynamoDB: seven days by default), so this is for matching recent events, not for searching history."""
+        if principal.actor_type != "system":
+            raise NotAuthorized("only the system may look up logged events")
+        event_id = self._store.bound_event(f"{principal.entity_id}|{idempotency_key}")
+        return self._store.get(event_id) if event_id else None
 
     def republish_pending(self, limit: int = 100) -> int:
         if self._pub is None:
