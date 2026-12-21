@@ -23,10 +23,10 @@ yours to do or decide. What future work should know, but nobody has to fix, is u
     The maintainer is exploring this separately with Gemini.
 11. **Trust analysis of forms and web pages.** `trust_classifier.py` covered email only (see 19). Whether this is one
     script or one per artifact type is open.
-13. **Archive events for what was sent and received.** Add `SentEmailArchived` and `ReceivedEmailArchived` to the
-    dictionary's events, by patch, kept alongside `EmailSent` and `EmailReceived` (four events). Each records the
-    SHA-256 and S3 version of the exact bytes, so we can reproduce what someone was sent or shown months ago. The
-    bytes stay outside the repo, because they can hold personal data.
+13. **Archive event for what was sent.** Add `SentEmailArchived` to the dictionary's events, kept alongside `EmailSent`
+    (pending proposal `sent-email-archived.patch.json`). It records the SHA-256 and S3 version of the captured copy, so we
+    can show what someone was sent months ago. Received mail needs no second event: `EmailReceived` records its stored
+    copy. The bytes stay outside the repo, because they can hold personal data.
 29. **The Decision-Factors template links to a page that is gone.** `trustedsender-decision-factors.html`,
     `TrustedSender_Decision-Factors_Template.html`, the landing page `unsubscribe.html` and `TrustedSender.md` link to
     `trustedsender-unsubscribe-form.html`. The page is now `trustedsender-universal-unsubscribe.html`. Fix the links, and
