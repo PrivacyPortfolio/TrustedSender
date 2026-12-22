@@ -1,6 +1,6 @@
 {
   "$comment": "Source of truth. Placeholder keys are GENERATED from this file by dictlint.py; never hand-edit a generated list. Semver: MINOR = additions, MAJOR = removal/rename/meaning change, PATCH = wording. Released keys are deprecated, never repurposed.",
-  "dictionaryVersion": "3.4.0",
+  "dictionaryVersion": "3.5.0",
   "budget": {
     "maxPlaceholderKeys": 96,
     "maxEventTypes": 32,
@@ -471,7 +471,7 @@
         "decidedBy",
         "rulesSha256"
       ],
-      "meaning": "A received message was classified. action = allow | hold | block. senderClass is the class of the matched Sender Identifier. rulesSha256 identifies the rules and lists used. A later change of decision is a new event; earlier ones are never edited."
+      "meaning": "A received message was classified. action = allow | hold | block | restrict. restrict = delivered to the owner only; no agent may read it. A reader that does not recognise an action value must treat the message as not for agents. senderClass = TrustedSender | InvitedSender | VisitingSender | UnknownSender | UnTrustedSender, the class of the matched Sender Identifier. rulesSha256 identifies the rules and lists used. A later change of decision is a new event; earlier ones are never edited."
     },
     "MailPolicyChanged": {
       "logType": "mail_policy.changed",
@@ -909,6 +909,13 @@
         "Merged complaint-message-id.patch.json: 2 change(s).",
         "replace events.ComplaintReceived.evidence",
         "add events.ComplaintReceived.meaning"
+      ]
+    },
+    {
+      "version": "3.5.0",
+      "changes": [
+        "Merged message-classified-restrict.patch.json: 1 change(s).",
+        "replace events.MessageClassified.meaning"
       ]
     }
   ],
