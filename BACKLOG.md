@@ -28,8 +28,11 @@ yours to do or decide. What future work should know, but nobody has to fix, is u
     can show what someone was sent months ago. Received mail needs no second event: `EmailReceived` records its stored
     copy. The bytes stay outside the repo, because they can hold personal data.
     Built, tested against mocks only: `sent_log.py` (send with a blind copy, log `EmailSent`) and `sent_archive.py`
-    (log `SentEmailArchived`; log hand-sent copies as sent). Left: the SES receipt rule, bucket access, queue and
-    dead-letter queue with an alarm; packaging and deploy; one real send to confirm the `Message-ID` form; a check that
+    (log `SentEmailArchived`; log hand-sent copies as sent). The AWS side is `config/implementation_guides/aws/sam/
+    capture-template.yaml` (linted, never deployed): its own bucket and key, receipt rule, queue, dead-letter queue and
+    alarm. Setting its rule set active and adding the MX record stay by hand. Saving the same rule in the console failed
+    with "Could not write to bucket" against `yo-ai-mail`; the cause is unknown. Left: deploy the stack; packaging and
+    deploy of the archive step; one real send to confirm the `Message-ID` form; a check that
     hand-sent mail is DKIM-signed for an own domain; a sweep for `EmailSent` with no archived copy; bounce and complaint
     logging, which needs a durable `Message-ID` index because retry keys expire after seven days.
 29. **The Decision-Factors template links to a page that is gone.** `trustedsender-decision-factors.html`,
