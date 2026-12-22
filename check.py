@@ -28,6 +28,7 @@ CHECKS = [
     ("AWS gate and fork request shapes", "config/implementation_guides/aws/gate", DISCOVER),
     ("SNS intake tests", "code/EmailAnalysis/intake", DISCOVER),
     ("Message comparison tests", "code/EmailAnalysis", DISCOVER + ["-p", "test_compare_eml.py"]),
+    ("Analysis verification tests", "code/EmailAnalysis/verify", DISCOVER),
 ]
 
 

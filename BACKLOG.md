@@ -218,12 +218,17 @@ the owner.
     time (invited but not registered, wrote to both addresses, notice capped) need new ones. A message the classify step
     cannot read, or whose bytes changed, gets no event, so nothing can count it for the alarm in item 70. Decide whether
     the codes become dictionary vocabulary, and whether an unreadable message needs its own event.
-81. **Decision-factor ids have no home.** The Decision-Factors page numbers about 100 factors in 16 categories (1a to
-    16i). The dictionary has three `decision_factor_*` keys (reciprocity, friction, dpa), which are tri-state
-    registration answers and a different thing. The ids are in neither the dictionary nor the code, `6h` is used twice,
-    and no category covers SPF, DKIM or DMARC even though aligned DKIM is the classifier's central rule. The per-factor
-    standalone tests the owner describes are not in the repository. Decide whether factor ids become evidence vocabulary
-    (a verdict per factor) and where the standalone tests live, so a sender can run the same check.
+81. **Decision-factor ids have no home in the dictionary.** The current list is the v2 Decision-Factors worksheet: 23
+    factors in four groups, ids like `auth-spf` and `inf-tls`, labels Validated, Observed, Inferred and Unknown. The v2
+    file is not in `artifacts/templates`; the older page with about 100 numbered factors still is. The dictionary has
+    three `decision_factor_*` keys (reciprocity, friction, dpa), which are tri-state registration answers and a
+    different thing. `code/EmailAnalysis/verify` holds the ids in `factors.py`, five checks that need only the message
+    (`id-reply`, `con-links`, `con-files`, `trk-open`, `opt-out`) and the label rules: an AI cannot claim Validated, and
+    only a passing check awards it. `share.py` builds the shareable report from the owner's worksheet: private unless
+    Share is yes, only five fields, cleaned evidence, inferences only after approval. Not built: checks for the other
+    18 factors (SPF and DKIM need DNS, history and live checks need their sources), event logging and any rule that
+    acts on a finding. Decide whether the ids and verdicts become evidence vocabulary, and whether the v2 worksheet
+    joins `artifacts/templates`.
 82. **Decision-Impacts has no concept.** The page says TrustedSenders can input and query the decision-impacts of named
     stakeholders and that both sides log the events. The dictionary has only the Stakeholder Party role (`SP`). Decide
     whether this becomes events and an API, or the page stops promising it.
