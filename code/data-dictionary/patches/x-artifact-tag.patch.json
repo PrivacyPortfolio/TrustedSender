@@ -1,0 +1,8 @@
+{
+  "$comment": "PROPOSAL for review; nothing is applied until dictpatch.py --apply. Registers the x-artifact meta tag (BACKLOG 5). An addition, so MINOR. Not required on any page: a missing tag is not an error.",
+  "metaTags.tags.x-artifact": {
+    "profiles": ["message", "page"],
+    "format": "uuid",
+    "description": "Identifier of the released artifact this page or message was produced from. Opaque. A new identifier is issued whenever the artifact changes. The Maintainer's private manifest maps it to the files and their hashes, the dictionary version and the date."
+  }
+}
