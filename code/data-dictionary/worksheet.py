@@ -81,7 +81,7 @@ def main():
     for title, rows in tables:
         out += ["", f"## {title}", "", "| Placeholder | Usage | Your value |", "|---|---|---|"]
         out += [f"| `{{{{{k}}}}}` | {cell(u)} | {cell(values.get(k, ''))} |" for k, u in rows]
-    with open(a.out, "w", encoding="utf-8") as f:
+    with open(a.out, "w", encoding="utf-8", newline="\n") as f:
         f.write("\n".join(out) + "\n")
     print(f"wrote {a.out}; added {len(missing)} blank keys to {a.values}")
 

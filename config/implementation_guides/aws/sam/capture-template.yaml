@@ -1,0 +1,226 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  TrustedSender sent-mail capture: the bucket and key a blind copy of every sent message is stored in, the SES receipt
+  rule that stores it, and the queue, dead-letter queue and alarm sent_archive.py reads. Own stack, no Lambda, no IAM
+  role. Two steps stay by hand: set the rule set active (CloudFormation cannot), and add the MX record unless
+  HostedZoneId is given. Deploy with `aws cloudformation deploy` (no Transform), in the region SES receives mail in.
+
+Parameters:
+  CaptureAddress:
+    Type: String
+    AllowedPattern: '^[^@\s]+@[^@\s]+$'
+    Description: The address every sent message is blind-copied to, for example sent-copy@inbound-test.example.org
+  RuleSetName:
+    Type: String
+    Default: ts-sent-capture
+    Description: >-
+      A new rule set. Only one rule set can be active per region, and activating this one replaces the active one.
+      Use a name no existing rule set has.
+  RuleName:
+    Type: String
+    Default: sent-capture
+  ObjectKeyPrefix:
+    Type: String
+    Default: raw/sent/
+    Description: Set SENT_PREFIX of sent_archive.py to the same value.
+  HostedZoneId:
+    Type: String
+    Default: ""
+    Description: Optional Route 53 zone of the capture address's domain. If given, the stack adds the MX record.
+  RetentionSeconds:
+    Type: Number
+    Default: 1209600
+    MinValue: 60
+    MaxValue: 1209600
+    Description: How long the main queue keeps a message (the default and the most SQS allows is 14 days).
+  AlarmTopicArn:
+    Type: String
+    Default: ""
+    AllowedPattern: '^(arn:\S+)?$'
+    Description: Optional SNS topic the dead-letter alarm notifies.
+
+Conditions:
+  AddMx: !Not [!Equals [!Ref HostedZoneId, ""]]
+  HasAlarmTopic: !Not [!Equals [!Ref AlarmTopicArn, ""]]
+
+Resources:
+  CaptureKey:
+    Type: AWS::KMS::Key
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      Description: Encrypts captured sent mail
+      EnableKeyRotation: true
+      KeyPolicy:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: AccountAdministers
+            Effect: Allow
+            Principal: {AWS: !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:root"}
+            Action: "kms:*"
+            Resource: "*"
+          - Sid: SesStoresOnlyThisRulesMail
+            Effect: Allow
+            Principal: {Service: ses.amazonaws.com}
+            Action: ["kms:Decrypt", "kms:GenerateDataKey*"]
+            Resource: "*"
+            Condition:
+              StringEquals:
+                "AWS:SourceAccount": !Ref AWS::AccountId
+                "AWS:SourceArn": !Sub "arn:${AWS::Partition}:ses:${AWS::Region}:${AWS::AccountId}:receipt-rule-set/${RuleSetName}:receipt-rule/${RuleName}"
+
+  CaptureBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      OwnershipControls:
+        Rules: [{ObjectOwnership: BucketOwnerEnforced}]
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      VersioningConfiguration: {Status: Enabled}
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - BucketKeyEnabled: true
+            ServerSideEncryptionByDefault:
+              SSEAlgorithm: aws:kms
+              KMSMasterKeyID: !GetAtt CaptureKey.Arn
+
+  CaptureBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref CaptureBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: TlsOnly
+            Effect: Deny
+            Principal: "*"
+            Action: "s3:*"
+            Resource: [!GetAtt CaptureBucket.Arn, !Sub "${CaptureBucket.Arn}/*"]
+            Condition: {Bool: {"aws:SecureTransport": "false"}}
+          - Sid: SesStoresOnlyThisRulesMail
+            Effect: Allow
+            Principal: {Service: ses.amazonaws.com}
+            Action: "s3:PutObject"
+            Resource: !Sub "${CaptureBucket.Arn}/${ObjectKeyPrefix}*"
+            Condition:
+              StringEquals:
+                "AWS:SourceAccount": !Ref AWS::AccountId
+                "AWS:SourceArn": !Sub "arn:${AWS::Partition}:ses:${AWS::Region}:${AWS::AccountId}:receipt-rule-set/${RuleSetName}:receipt-rule/${RuleName}"
+
+  CaptureTopic:
+    Type: AWS::SNS::Topic
+
+  CaptureTopicPolicy:
+    Type: AWS::SNS::TopicPolicy
+    Properties:
+      Topics: [!Ref CaptureTopic]
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: SesPublishesOnlyThisRulesNotices
+            Effect: Allow
+            Principal: {Service: ses.amazonaws.com}
+            Action: "sns:Publish"
+            Resource: !Ref CaptureTopic
+            Condition:
+              StringEquals:
+                "AWS:SourceAccount": !Ref AWS::AccountId
+                "AWS:SourceArn": !Sub "arn:${AWS::Partition}:ses:${AWS::Region}:${AWS::AccountId}:receipt-rule-set/${RuleSetName}:receipt-rule/${RuleName}"
+
+  CaptureDeadLetterQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      MessageRetentionPeriod: 1209600       # 14 days, the most SQS keeps
+      SqsManagedSseEnabled: true
+
+  CaptureQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      MessageRetentionPeriod: !Ref RetentionSeconds
+      VisibilityTimeout: 60
+      SqsManagedSseEnabled: true
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt CaptureDeadLetterQueue.Arn
+        maxReceiveCount: 5
+
+  CaptureQueuePolicy:
+    Type: AWS::SQS::QueuePolicy
+    Properties:
+      Queues: [!Ref CaptureQueue]
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: OnlyTheCaptureTopicSends
+            Effect: Allow
+            Principal: {Service: sns.amazonaws.com}
+            Action: "sqs:SendMessage"
+            Resource: !GetAtt CaptureQueue.Arn
+            Condition: {ArnEquals: {"aws:SourceArn": !Ref CaptureTopic}}
+
+  CaptureSubscription:
+    Type: AWS::SNS::Subscription
+    DependsOn: CaptureQueuePolicy
+    Properties:
+      TopicArn: !Ref CaptureTopic
+      Protocol: sqs
+      Endpoint: !GetAtt CaptureQueue.Arn
+
+  DeadLetterAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: A captured copy or notice was not archived and is waiting in the dead-letter queue.
+      Namespace: AWS/SQS
+      MetricName: ApproximateNumberOfMessagesVisible
+      Dimensions: [{Name: QueueName, Value: !GetAtt CaptureDeadLetterQueue.QueueName}]
+      Statistic: Maximum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 0
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: !If [HasAlarmTopic, [!Ref AlarmTopicArn], !Ref "AWS::NoValue"]
+
+  CaptureRuleSet:
+    Type: AWS::SES::ReceiptRuleSet
+    Properties:
+      RuleSetName: !Ref RuleSetName
+
+  CaptureRule:
+    Type: AWS::SES::ReceiptRule
+    DependsOn: [CaptureBucketPolicy, CaptureTopicPolicy, CaptureKey]
+    Properties:
+      RuleSetName: !Ref CaptureRuleSet
+      Rule:
+        Name: !Ref RuleName
+        Enabled: true
+        TlsPolicy: Require
+        ScanEnabled: true
+        Recipients: [!Ref CaptureAddress]
+        Actions:
+          - S3Action:                       # no KmsKeyArn: that would encrypt before storing, and nothing could read it
+              BucketName: !Ref CaptureBucket
+              ObjectKeyPrefix: !Ref ObjectKeyPrefix
+              TopicArn: !Ref CaptureTopic
+
+  CaptureMx:
+    Type: AWS::Route53::RecordSet
+    Condition: AddMx
+    Properties:
+      HostedZoneId: !Ref HostedZoneId
+      Name: !Select [1, !Split ["@", !Ref CaptureAddress]]
+      Type: MX
+      TTL: "300"
+      ResourceRecords: [!Sub "10 inbound-smtp.${AWS::Region}.amazonaws.com"]
+
+Outputs:
+  CaptureBucketName: {Value: !Ref CaptureBucket, Description: "SENT_BUCKET of sent_archive.py"}
+  ObjectKeyPrefix: {Value: !Ref ObjectKeyPrefix, Description: "SENT_PREFIX of sent_archive.py"}
+  CaptureQueueArn: {Value: !GetAtt CaptureQueue.Arn}
+  DeadLetterQueueArn: {Value: !GetAtt CaptureDeadLetterQueue.Arn}
+  CaptureKeyArn: {Value: !GetAtt CaptureKey.Arn}
+  RuleSetName: {Value: !Ref RuleSetName, Description: "Set this rule set active in the SES console"}

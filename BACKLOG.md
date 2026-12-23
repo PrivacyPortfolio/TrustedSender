@@ -28,8 +28,11 @@ yours to do or decide. What future work should know, but nobody has to fix, is u
     can show what someone was sent months ago. Received mail needs no second event: `EmailReceived` records its stored
     copy. The bytes stay outside the repo, because they can hold personal data.
     Built, tested against mocks only: `sent_log.py` (send with a blind copy, log `EmailSent`) and `sent_archive.py`
-    (log `SentEmailArchived`; log hand-sent copies as sent). Left: the SES receipt rule, bucket access, queue and
-    dead-letter queue with an alarm; packaging and deploy; one real send to confirm the `Message-ID` form; a check that
+    (log `SentEmailArchived`; log hand-sent copies as sent). The AWS side is `config/implementation_guides/aws/sam/
+    capture-template.yaml` (linted, never deployed): its own bucket and key, receipt rule, queue, dead-letter queue and
+    alarm. Setting its rule set active and adding the MX record stay by hand. Saving the same rule in the console failed
+    with "Could not write to bucket" against `yo-ai-mail`; the cause is unknown. Left: deploy the stack; packaging and
+    deploy of the archive step; one real send to confirm the `Message-ID` form; a check that
     hand-sent mail is DKIM-signed for an own domain; a sweep for `EmailSent` with no archived copy; bounce and complaint
     logging, which needs a durable `Message-ID` index because retry keys expire after seven days.
 29. **The Decision-Factors template links to a page that is gone.** `trustedsender-decision-factors.html`,
@@ -215,12 +218,20 @@ the owner.
     time (invited but not registered, wrote to both addresses, notice capped) need new ones. A message the classify step
     cannot read, or whose bytes changed, gets no event, so nothing can count it for the alarm in item 70. Decide whether
     the codes become dictionary vocabulary, and whether an unreadable message needs its own event.
-81. **Decision-factor ids have no home.** The Decision-Factors page numbers about 100 factors in 16 categories (1a to
-    16i). The dictionary has three `decision_factor_*` keys (reciprocity, friction, dpa), which are tri-state
-    registration answers and a different thing. The ids are in neither the dictionary nor the code, `6h` is used twice,
-    and no category covers SPF, DKIM or DMARC even though aligned DKIM is the classifier's central rule. The per-factor
-    standalone tests the owner describes are not in the repository. Decide whether factor ids become evidence vocabulary
-    (a verdict per factor) and where the standalone tests live, so a sender can run the same check.
+81. **Decision-factor ids have no home in the dictionary.** The current list is the v2 Decision-Factors worksheet: 23
+    factors in four groups, ids like `auth-spf` and `inf-tls`, labels Validated, Observed, Inferred and Unknown. The v2
+    file is not in `artifacts/templates`; the older page with about 100 numbered factors still is. The dictionary has
+    three `decision_factor_*` keys (reciprocity, friction, dpa), which are tri-state registration answers and a
+    different thing. `code/EmailAnalysis/verify` holds the ids in `factors.py`, five checks that need only the message
+    (`id-reply`, `con-links`, `con-files`, `trk-open`, `opt-out`), two that look up DNS and run only with `--live`
+    (`auth-spf`, `auth-dkim`) and the label rules: an AI cannot claim Validated, and only a passing check awards it. A
+    check that finds nothing cannot contradict a claim; the status is UNCONFIRMED. `share.py` builds the shareable
+    report from the owner's worksheet: private unless Share is yes, only five fields, cleaned evidence, inferences only
+    after approval. The SPF evaluator does not decide records with macros, ptr or exists, and does not count void
+    lookups. The two DNS checks have only run against a fake resolver. Not built: checks for the other 16 factors
+    (history and the live-network ones need their sources), event logging and any rule that acts on a finding.
+    Decide whether the ids and verdicts become evidence vocabulary, and whether the v2 worksheet joins
+    `artifacts/templates`.
 82. **Decision-Impacts has no concept.** The page says TrustedSenders can input and query the decision-impacts of named
     stakeholders and that both sides log the events. The dictionary has only the Stakeholder Party role (`SP`). Decide
     whether this becomes events and an API, or the page stops promising it.
