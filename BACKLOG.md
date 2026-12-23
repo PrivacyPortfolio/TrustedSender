@@ -227,9 +227,11 @@ the owner.
     (`auth-spf`, `auth-dkim`) and the label rules: an AI cannot claim Validated, and only a passing check awards it. A
     check that finds nothing cannot contradict a claim; the status is UNCONFIRMED. `share.py` builds the shareable
     report from the owner's worksheet: private unless Share is yes, only five fields, cleaned evidence, inferences only
-    after approval. The SPF evaluator does not decide records with macros, ptr or exists, and does not count void
-    lookups. The two DNS checks have only run against a fake resolver. Not built: checks for the other 16 factors
-    (history and the live-network ones need their sources), event logging and any rule that acts on a finding.
+    after approval. The SPF evaluator expands macros and handles exists, but does not decide records with ptr or the p
+    macro, and does not count void lookups; an UNVERIFIABLE result says why. The two DNS checks ran once for real, on a
+    message whose SPF record uses macros (then undecidable); macro support has only run against a fake resolver. Not
+    built: checks for the other 16 factors (history and the live-network ones need their sources), event logging and
+    any rule that acts on a finding.
     Decide whether the ids and verdicts become evidence vocabulary, and whether the v2 worksheet joins
     `artifacts/templates`.
 82. **Decision-Impacts has no concept.** The page says TrustedSenders can input and query the decision-impacts of named

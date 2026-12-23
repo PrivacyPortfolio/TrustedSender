@@ -3,7 +3,7 @@
 
     python verify_analysis.py --blank message.eml > analysis.json      # the form for the AI to fill in
     python verify_analysis.py message.eml analysis.json [--json] [--strict]
-        [--live] [--ip 192.0.2.1] [--prefs worksheet.html --share shared.json --approve factor-id ...]
+        [--live] [--ip 192.0.2.1] [--helo mail.example.org] [--prefs worksheet.html --share shared.json --approve factor-id ...]
 
 An analysis is {"factors": {"<factor id>": {"answer", "label", "quote", "clues", "confidence", "disprove"}}}. An AI may
 claim Observed, Inferred or Unknown. Only this program awards Validated, and only where a check confirms the answer.
@@ -20,8 +20,8 @@ Status of each factor:
   NOT_CLAIMED       the analysis says nothing, or says Unknown
 Exit code: 0 no failures, 1 any CONTRADICTED, UNSUPPORTED or INVALID (--strict: also UNCONFIRMED and UNVERIFIABLE), 2 bad input.
 Most checks need only the message. auth-spf and auth-dkim also need DNS, so they run only with --live, which asks the
-sender's name servers about the sender (they can see that); without it they are UNVERIFIABLE. --ip overrides the
-connecting address read from the top Received line. History and other live-network factors have no check yet.
+sender's name servers about the sender (they can see that); without it they are UNVERIFIABLE. --ip and --helo override
+the connecting address and HELO name read from the top Received line. An UNVERIFIABLE result says why. History and other live-network factors have no check yet.
 """
 from __future__ import annotations
 
@@ -94,6 +94,8 @@ def judge(fid: str, entry, parsed: C.Parsed) -> dict:
 
     check = C.CHECKS.get(fid)
     seen = check(parsed) if check else None
+    if isinstance(seen, C.Undecided):
+        return done("UNVERIFIABLE", seen.reason)
     if seen is None:
         if spec["best"] == "Validated":
             return done("UNVERIFIABLE", "no check can decide this from the message alone")
@@ -107,10 +109,10 @@ def judge(fid: str, entry, parsed: C.Parsed) -> dict:
     return done("NOT_CONTRADICTED", "nothing found that contradicts it; absence is not proof")
 
 
-def verify(raw: bytes, analysis: dict, dns=None, ip: str | None = None) -> list[dict]:
+def verify(raw: bytes, analysis: dict, dns=None, ip: str | None = None, helo: str | None = None) -> list[dict]:
     if not isinstance(analysis, dict) or not isinstance(analysis.get("factors"), dict):
         raise ValueError('the analysis must be {"factors": {...}}')
-    parsed = C.Parsed(raw, dns=dns, ip=ip)
+    parsed = C.Parsed(raw, dns=dns, ip=ip, helo=helo)
     results = []
     for fid, entry in analysis["factors"].items():
         if fid not in FACTORS:
@@ -145,6 +147,7 @@ def main(argv=None) -> int:
     ap.add_argument("--strict", action="store_true")
     ap.add_argument("--live", action="store_true", help="look up DNS for auth-spf and auth-dkim")
     ap.add_argument("--ip", help="the address that delivered the message, if the top Received line does not show it")
+    ap.add_argument("--helo", help="the name the delivering server gave itself, if the top Received line does not show it")
     ap.add_argument("--prefs", help="your filled-in worksheet (HTML)")
     ap.add_argument("--share", help="write the shareable report here (needs --prefs)")
     ap.add_argument("--approve", nargs="*", default=[], help="inferred factors whose wording you reviewed")
@@ -158,7 +161,7 @@ def main(argv=None) -> int:
         if not a.analysis:
             ap.error("an analysis file is required unless --blank")
         with open(a.analysis, encoding="utf-8") as f:
-            results = verify(raw, json.load(f), dns=Dns() if a.live else None, ip=a.ip)
+            results = verify(raw, json.load(f), dns=Dns() if a.live else None, ip=a.ip, helo=a.helo)
         if a.share:
             if not a.prefs:
                 ap.error("--share needs --prefs")

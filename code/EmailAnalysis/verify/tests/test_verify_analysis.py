@@ -135,6 +135,11 @@ class Labels(unittest.TestCase):
         r = judged("auth-spf", answer=True, label="Observed", quote="From: Sender <news@sender.example>")
         self.assertEqual(r["status"], "UNVERIFIABLE")
 
+    def test_an_unverifiable_result_says_why(self):
+        r = judged("auth-spf", answer=True, label="Observed", quote="From: Sender <news@sender.example>")
+        self.assertEqual(r["status"], "UNVERIFIABLE")
+        self.assertIn("--live", r["reason"])
+
     def test_silence_and_unknown_are_not_claims(self):
         self.assertEqual(judged("opt-out")["status"], "NOT_CLAIMED")
         self.assertEqual(judged("opt-out", label="Unknown")["status"], "NOT_CLAIMED")
