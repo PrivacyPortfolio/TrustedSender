@@ -5,13 +5,19 @@ not prove its absence.
 """
 from __future__ import annotations
 
+import ipaddress
+import os
 import re
+import sys
 from dataclasses import dataclass
 from email import policy
 from email.parser import BytesParser
 from email.utils import getaddresses
 from html.parser import HTMLParser
 from urllib.parse import urlparse
+
+import spf_eval
+from dnsutil import DnsError
 
 
 @dataclass
@@ -23,7 +29,8 @@ class Obs:
 class Parsed:
     """One message, read once."""
 
-    def __init__(self, raw: bytes):
+    def __init__(self, raw: bytes, dns=None, ip: str | None = None):
+        self.raw, self.dns, self.ip_override = raw, dns, ip
         self.msg = BytesParser(policy=policy.default).parsebytes(raw)
         self.html: list[str] = []
         self.text: list[str] = []
@@ -169,4 +176,69 @@ def opt_out(p: Parsed):
     return Obs(bool(re.search(r"<\s*https://", link, re.I)) and "list-unsubscribe=one-click" in post.lower().replace(" ", ""))
 
 
-CHECKS = {"id-reply": id_reply, "con-links": con_links, "con-files": con_files, "trk-open": trk_open, "opt-out": opt_out}
+def _from_domain(p: Parsed):
+    sender = sorted(_addresses(p, "From"))
+    return sender[0].rpartition("@")[2] if len(sender) == 1 else None
+
+
+def _related(a: str, b: str) -> bool:
+    """Relaxed alignment without a public-suffix list: the same name, or one a subdomain of the other. Siblings
+    (a.example.com and b.example.com) do not count here, so a real alignment can be missed but never invented."""
+    return a == b or a.endswith("." + b) or b.endswith("." + a)
+
+
+def _receiver_ip(p: Parsed):
+    """The address the receiver recorded in the top Received line, if it is a public one. Lower lines can be forged."""
+    if p.ip_override:
+        return p.ip_override
+    top = p.msg.get("Received")
+    found = re.search(r"\[([0-9A-Fa-f:.]+)\]", str(top)) if top else None
+    try:
+        return found.group(1) if found and ipaddress.ip_address(found.group(1)).is_global else None
+    except ValueError:
+        return None
+
+
+def auth_spf(p: Parsed):
+    """Re-evaluates SPF for the Return-Path domain and the connecting address, as DNS answers now, and requires the
+    domain to align with From. True is proof (it passes today); False is not (records change, and the connecting
+    address is taken from the top Received line). Needs a resolver, else None."""
+    if p.dns is None:
+        return None
+    sender = _addresses(p, "Return-Path")
+    domain, ip, frm = (next(iter(sender)).rpartition("@")[2] if len(sender) == 1 else None), _receiver_ip(p), _from_domain(p)
+    if not (domain and ip and frm):
+        return None
+    result = spf_eval.check(p.dns, ip, domain)
+    if result is None or result == "temperror":
+        return None
+    ok = result == "pass" and _related(domain.lower(), frm)
+    return Obs(ok, provable=ok)
+
+
+def _classifier():
+    here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    if here not in sys.path:
+        sys.path.insert(0, here)
+    try:
+        import trust_classifier
+        return trust_classifier
+    except ImportError:                       # dkimpy is not installed
+        return None
+
+
+def auth_dkim(p: Parsed):
+    """Does any DKIM signature in this copy verify, against the key published now, with a domain that aligns with
+    From? Uses the classifier's own check. True is proof; False is not, because a stored copy can no longer show what
+    the receiver saw (a signature may have been removed or the key may have changed). Needs a resolver and dkimpy."""
+    domain, tc = _from_domain(p), _classifier()
+    if p.dns is None or not domain or tc is None:
+        return None
+    try:
+        ok, _ = tc.authenticate(p.raw, domain.lower(), p.dns.dkim_txt)
+    except DnsError:
+        return None
+    return Obs(ok, provable=ok)
+
+
+CHECKS = {"auth-spf": auth_spf, "auth-dkim": auth_dkim, "id-reply": id_reply, "con-links": con_links, "con-files": con_files, "trk-open": trk_open, "opt-out": opt_out}

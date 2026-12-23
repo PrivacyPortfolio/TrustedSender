@@ -223,12 +223,15 @@ the owner.
     file is not in `artifacts/templates`; the older page with about 100 numbered factors still is. The dictionary has
     three `decision_factor_*` keys (reciprocity, friction, dpa), which are tri-state registration answers and a
     different thing. `code/EmailAnalysis/verify` holds the ids in `factors.py`, five checks that need only the message
-    (`id-reply`, `con-links`, `con-files`, `trk-open`, `opt-out`) and the label rules: an AI cannot claim Validated, and
-    only a passing check awards it. `share.py` builds the shareable report from the owner's worksheet: private unless
-    Share is yes, only five fields, cleaned evidence, inferences only after approval. Not built: checks for the other
-    18 factors (SPF and DKIM need DNS, history and live checks need their sources), event logging and any rule that
-    acts on a finding. Decide whether the ids and verdicts become evidence vocabulary, and whether the v2 worksheet
-    joins `artifacts/templates`.
+    (`id-reply`, `con-links`, `con-files`, `trk-open`, `opt-out`), two that look up DNS and run only with `--live`
+    (`auth-spf`, `auth-dkim`) and the label rules: an AI cannot claim Validated, and only a passing check awards it. A
+    check that finds nothing cannot contradict a claim; the status is UNCONFIRMED. `share.py` builds the shareable
+    report from the owner's worksheet: private unless Share is yes, only five fields, cleaned evidence, inferences only
+    after approval. The SPF evaluator does not decide records with macros, ptr or exists, and does not count void
+    lookups. The two DNS checks have only run against a fake resolver. Not built: checks for the other 16 factors
+    (history and the live-network ones need their sources), event logging and any rule that acts on a finding.
+    Decide whether the ids and verdicts become evidence vocabulary, and whether the v2 worksheet joins
+    `artifacts/templates`.
 82. **Decision-Impacts has no concept.** The page says TrustedSenders can input and query the decision-impacts of named
     stakeholders and that both sides log the events. The dictionary has only the Stakeholder Party role (`SP`). Decide
     whether this becomes events and an API, or the page stops promising it.
