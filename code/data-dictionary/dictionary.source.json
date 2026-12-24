@@ -1,6 +1,6 @@
 {
   "$comment": "Source of truth. Placeholder keys are GENERATED from this file by dictlint.py; never hand-edit a generated list. Semver: MINOR = additions, MAJOR = removal/rename/meaning change, PATCH = wording. Released keys are deprecated, never repurposed.",
-  "dictionaryVersion": "3.5.0",
+  "dictionaryVersion": "3.6.0",
   "budget": {
     "maxPlaceholderKeys": 96,
     "maxEventTypes": 32,
@@ -917,6 +917,13 @@
         "Merged message-classified-restrict.patch.json: 1 change(s).",
         "replace events.MessageClassified.meaning"
       ]
+    },
+    {
+      "version": "3.6.0",
+      "changes": [
+        "Merged x-artifact-tag.patch.json: 1 change(s).",
+        "add metaTags.tags.x-artifact"
+      ]
     }
   ],
   "campaign": {
@@ -1097,6 +1104,14 @@
         ],
         "format": "absolute-https-url",
         "description": "Agent card for the platform's own agents."
+      },
+      "x-artifact": {
+        "profiles": [
+          "message",
+          "page"
+        ],
+        "format": "uuid",
+        "description": "Identifier of the released artifact this page or message was produced from. Opaque. A new identifier is issued whenever the artifact changes. The Maintainer's private manifest maps it to the files and their hashes, the dictionary version and the date."
       }
     }
   },
