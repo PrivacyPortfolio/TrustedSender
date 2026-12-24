@@ -11,7 +11,7 @@ yours to do or decide. What future work should know, but nobody has to fix, is u
    `message_type` stays the readable name and version (`template:ccpa-limit-request@1`). Whenever an artifact changes it
    gets a new `artifact_id`. The Maintainer's private manifest maps each id to the files and their hashes, the dictionary
    version and the date, so the id leads to the dictionary version without containing it. This replaces the proposed
-   split of template ID from form ID. Done: the `x-artifact` tag is registered (5). Not done: nothing issues ids, and the
+   split of template ID from form ID. Done: the `x-artifact` tag is registered (5). Not done: nothing issues ids (84), and the
    linter and set checker neither read nor require `artifact_id`.
 4. **Submissions carry the `artifact_id`; the outcome per channel is recorded.** The `artifact_id` of the page, form or
    template that produced a submission replaces `formVersion` (the repo has no `templateVersion` or `pageVersion`).
@@ -79,6 +79,18 @@ yours to do or decide. What future work should know, but nobody has to fix, is u
 62. **`representativeSignature` is still in the dictionary and one form**, though the maintainer says it was cut. It is
     in `FormSubmitted` evidence (private), `artifacts/forms/general-unsubscribe.ui.json`, the sample questions and a
     generator test. Remove it everywhere (dictionary patch, UI, samples, tests), or keep it.
+
+84. **One id generator, with `artifact_id` as its first new kind.** `code/TrustedSenderService/idmint.py` has one function
+    per kind (`mint_entity_id`, `mint_event_id`), while `registry.py` mints `idn_` and `trusted_sender_id` values itself
+    by calling the module's private `_b32`, and gets `registration_id` from `mint_event_id`. The dictionary's `idKinds`
+    already gives each kind a format, a visibility and a source (`csprng` or `uuidv7`), and the service refuses to start
+    if a kind has no format. Proposed: one `mint_id(kind)` that takes the format and source from that entry, so a new
+    kind is a dictionary entry and not new code; `mint_entity_id` and `mint_event_id` stay as thin wrappers so existing
+    code and tests do not change. `artifact_id` (3, 5) is the first new kind: a public UUIDv7, issued whenever an
+    artifact changes, which needs its own `artifact-id` entry in `idKinds` (a dictionary change, MINOR). To decide:
+    whether the generator reads the dictionary when it runs or a table generated from it; moving the `idn_` and
+    `trusted-sender-id` call sites onto it; a tool that issues an `artifact_id` and records it in the private manifest
+    with the files, hashes and dictionary version.
 
 ## Mail path: gate, intake, classifier, registry
 
