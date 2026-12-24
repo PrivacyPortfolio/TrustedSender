@@ -453,6 +453,23 @@ components:
         allow: {type: array, items: {type: string}}
         hold: {type: array, items: {type: string}}
         block: {type: array, items: {type: string}, description: "Dropped at the edge, after the message is copied."}
+        entries:
+          type: array
+          maxItems: 2000
+          description: >
+            Detailed entries, judged by the service when it classifies a message and not carried to a gateway. A value
+            (an address or an @domain) may appear once in all the lists and entries together.
+          items:
+            type: object
+            additionalProperties: false
+            required: [action, value, reason]
+            properties:
+              action: {type: string, enum: [allow, hold, block]}
+              value: {type: string, description: "An address, or a domain as @example.org."}
+              includeSubdomains: {type: boolean, default: false, description: "Domain entries only."}
+              expiresAt: {type: string, format: date-time, description: "Stored as UTC."}
+              reason: {type: string, maxLength: 120}
+              addedBy: {type: string, maxLength: 120}
     MailPolicyChange:
       type: object
       additionalProperties: false

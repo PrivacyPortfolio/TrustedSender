@@ -39,6 +39,7 @@ import ipaddress
 import json
 import re
 from abc import ABC, abstractmethod
+from datetime import datetime, timezone
 from dataclasses import dataclass, field
 from typing import Callable, ClassVar, Protocol
 
@@ -126,28 +127,93 @@ class HandlingPolicy:
         return {"onBlock": self.on_block}
 
 
+ENTRY_ACTIONS = ("allow", "hold", "block")
+ENTRY_KEYS = {"action", "value", "includeSubdomains", "expiresAt", "reason", "addedBy"}
+MAX_ENTRIES = 2000
+MAX_TEXT = 120
+
+
+def _entry(raw) -> tuple:
+    """One detailed entry -> a normal form (a sorted tuple of pairs, so equal entries are equal and hashable).
+    {action, value, reason} are required. includeSubdomains applies to a domain ('@example.org') only. expiresAt is an
+    ISO 8601 time; it is stored as UTC with a trailing Z. addedBy is optional text (an entity id, say)."""
+    if not isinstance(raw, dict):
+        raise PolicyError("an entry must be an object")
+    unknown = set(raw) - ENTRY_KEYS
+    if unknown:
+        raise PolicyError(f"unknown entry fields: {sorted(unknown)}")
+    action = raw.get("action")
+    if action not in ENTRY_ACTIONS:
+        raise PolicyError(f"an entry's action must be one of {ENTRY_ACTIONS}")
+    value = _address(raw.get("value", ""))
+    sub = raw.get("includeSubdomains", False)
+    if not isinstance(sub, bool):
+        raise PolicyError("includeSubdomains must be true or false")
+    if sub and not value.startswith("@"):
+        raise PolicyError("includeSubdomains applies to a domain entry ('@example.org') only")
+    out = {"action": action, "value": value}
+    if sub:
+        out["includeSubdomains"] = True
+    expires = raw.get("expiresAt")
+    if expires is not None:
+        try:
+            when = datetime.fromisoformat(str(expires).strip().replace("Z", "+00:00"))
+        except ValueError:
+            raise PolicyError("expiresAt must be an ISO 8601 time") from None
+        when = when.replace(tzinfo=timezone.utc) if when.tzinfo is None else when.astimezone(timezone.utc)
+        out["expiresAt"] = when.strftime("%Y-%m-%dT%H:%M:%SZ")
+    for key, required in (("reason", True), ("addedBy", False)):
+        text = raw.get(key)
+        if text is None and not required:
+            continue
+        if not isinstance(text, str) or not text.strip() or len(text) > MAX_TEXT or not text.isprintable():
+            raise PolicyError(f"{key} must be short printable text" + (" and is required" if required else ""))
+        out[key] = text.strip()
+    return tuple(sorted(out.items()))
+
+
 @dataclass(frozen=True)
 class AddressPolicy:
+    """Sender lists. allow, hold and block are plain lists of addresses and '@domain's: what a gateway can enforce.
+    entries are the detailed form (a subdomain flag, an expiry, a reason, who added it): they are judged by this
+    service (classify_step), not carried to a gateway. A value may appear once, in a list or in entries.
+    A policy without entries keeps the canonical form it always had, so its digest is unchanged."""
     kind: ClassVar[str] = "addresses"
     allow: tuple = ()
     hold: tuple = ()
     block: tuple = ()
+    entries: tuple = ()
 
     def __post_init__(self):
         for name in ("allow", "hold", "block"):
             object.__setattr__(self, name, _normal(getattr(self, name), _address))
+        if isinstance(self.entries, (str, dict)):
+            raise PolicyError("entries must be a list")
+        if len(self.entries) > MAX_ENTRIES:
+            raise PolicyError(f"more than {MAX_ENTRIES} entries")
+        entries = tuple(sorted({e if isinstance(e, tuple) else _entry(e) for e in self.entries}))
+        object.__setattr__(self, "entries", entries)
         clash = (set(self.allow) & set(self.hold)) | (set(self.allow) & set(self.block)) | (set(self.hold) & set(self.block))
         if clash:
             raise PolicyError(f"an address is on more than one list: {sorted(clash)[:3]}")
+        seen = list(self.allow) + list(self.hold) + list(self.block) + [dict(e)["value"] for e in entries]
+        if len(seen) != len(set(seen)):
+            raise PolicyError("a value is in the lists or the entries more than once")
+
+    def entry_dicts(self) -> list[dict]:
+        return [dict(e) for e in self.entries]
 
     def to_spec(self) -> dict:
-        return {"allow": list(self.allow), "hold": list(self.hold), "block": list(self.block)}
+        spec = {"allow": list(self.allow), "hold": list(self.hold), "block": list(self.block)}
+        if self.entries:
+            spec["entries"] = self.entry_dicts()
+        return spec
 
 
 _KINDS = {c.kind: c for c in (ConnectionPolicy, HandlingPolicy, AddressPolicy)}
 _FIELDS = {"connection": {"recipients": "recipients", "minTls": "min_tls", "maxMessageBytes": "max_message_bytes", "denyIps": "deny_ips"},
            "handling": {"onBlock": "on_block"},
-           "addresses": {"allow": "allow", "hold": "hold", "block": "block"}}
+           "addresses": {"allow": "allow", "hold": "hold", "block": "block", "entries": "entries"}}
 
 
 def canonical_json(policy) -> str:
@@ -198,6 +264,9 @@ def summarize(old, new) -> str:
             was, now = set(getattr(old, name, ())) if old else set(), set(getattr(new, name))
             if was != now:
                 parts.append(f"{name} +{len(now - was)} -{len(was - now)}")
+        was_e = set(old.entries) if old else set()
+        if was_e != set(new.entries):
+            parts.append(f"entries +{len(set(new.entries) - was_e)} -{len(was_e - set(new.entries))}")
         return "addresses: " + (", ".join(parts) or "no change")
     if old is None:
         return f"{new.kind}: first policy"

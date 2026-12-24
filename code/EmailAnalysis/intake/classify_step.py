@@ -20,10 +20,11 @@ What it guarantees
     with a different rulesSha256; the earlier event is never edited.
 
 What it does not decide
-  - Where the lists come from (BACKLOG 19). lists_provider() returns a trust_classifier.TrustLists each time it is called.
+  - Where the lists come from. lists_provider() returns a trust_classifier.TrustLists each time it is called;
+    policy_lists.PolicyLists reads them from the owner's addresses policy.
   - How the registry and the lists combine. The registry lookup supplies senderClass and trustedSenderId for the
     explanation only. A registered TrustedSender who is not on the allow list is held (not-on-allow-list).
-  - What triggers the step. Nothing calls process() yet.
+  - What triggers the step. classify_chain calls process() after sns_intake logs EmailReceived.
 """
 from __future__ import annotations
 
