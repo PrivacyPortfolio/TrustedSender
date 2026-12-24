@@ -26,11 +26,17 @@ class Obs:
     provable: bool = True
 
 
+@dataclass
+class Undecided:
+    """The check ran but could not decide, and says why."""
+    reason: str
+
+
 class Parsed:
     """One message, read once."""
 
-    def __init__(self, raw: bytes, dns=None, ip: str | None = None):
-        self.raw, self.dns, self.ip_override = raw, dns, ip
+    def __init__(self, raw: bytes, dns=None, ip: str | None = None, helo: str | None = None):
+        self.raw, self.dns, self.ip_override, self.helo_override = raw, dns, ip, helo
         self.msg = BytesParser(policy=policy.default).parsebytes(raw)
         self.html: list[str] = []
         self.text: list[str] = []
@@ -119,7 +125,7 @@ def id_reply(p: Parsed):
     """True if Reply-To is present and names an address that From does not. Full addresses are compared."""
     sender = _addresses(p, "From")
     if not sender:
-        return None
+        return Undecided("the message has no From address")
     reply = _addresses(p, "Reply-To")
     return Obs(bool(reply) and reply != sender)
 
@@ -187,32 +193,50 @@ def _related(a: str, b: str) -> bool:
     return a == b or a.endswith("." + b) or b.endswith("." + a)
 
 
+def _top_received(p: Parsed) -> str:
+    return str(p.msg.get("Received") or "")
+
+
 def _receiver_ip(p: Parsed):
     """The address the receiver recorded in the top Received line, if it is a public one. Lower lines can be forged."""
     if p.ip_override:
         return p.ip_override
-    top = p.msg.get("Received")
-    found = re.search(r"\[([0-9A-Fa-f:.]+)\]", str(top)) if top else None
+    found = re.search(r"\[([0-9A-Fa-f:.]+)\]", _top_received(p))
     try:
         return found.group(1) if found and ipaddress.ip_address(found.group(1)).is_global else None
     except ValueError:
         return None
 
 
+def _helo(p: Parsed):
+    """The name the sending server gave itself, as the top Received line records it."""
+    if p.helo_override:
+        return p.helo_override
+    found = re.match(r"\s*from\s+([^\s(]\S*)", _top_received(p), re.I)      # "from (unknown [ip])" has no name
+    return found.group(1) if found else None
+
+
 def auth_spf(p: Parsed):
     """Re-evaluates SPF for the Return-Path domain and the connecting address, as DNS answers now, and requires the
     domain to align with From. True is proof (it passes today); False is not (records change, and the connecting
-    address is taken from the top Received line). Needs a resolver, else None."""
+    address and HELO name are taken from the top Received line). Needs a resolver."""
     if p.dns is None:
-        return None
+        return Undecided("needs --live: SPF is read from DNS")
     sender = _addresses(p, "Return-Path")
-    domain, ip, frm = (next(iter(sender)).rpartition("@")[2] if len(sender) == 1 else None), _receiver_ip(p), _from_domain(p)
-    if not (domain and ip and frm):
-        return None
-    result = spf_eval.check(p.dns, ip, domain)
-    if result is None or result == "temperror":
-        return None
-    ok = result == "pass" and _related(domain.lower(), frm)
+    if len(sender) != 1:
+        return Undecided("the message has no single Return-Path address (a null sender is checked against the HELO name, which cannot align)")
+    address = next(iter(sender))
+    domain, frm, ip = address.rpartition("@")[2], _from_domain(p), _receiver_ip(p)
+    if not frm:
+        return Undecided("the message has no single From domain")
+    if not ip:
+        return Undecided("the top Received line gives no public delivering address; use --ip")
+    verdict = spf_eval.check(p.dns, ip, domain, sender=address, helo=_helo(p))
+    if verdict.result is None:
+        return Undecided(verdict.why)
+    if verdict.result == "temperror":
+        return Undecided(verdict.why)
+    ok = verdict.result == "pass" and _related(domain.lower(), frm)
     return Obs(ok, provable=ok)
 
 
@@ -232,12 +256,16 @@ def auth_dkim(p: Parsed):
     From? Uses the classifier's own check. True is proof; False is not, because a stored copy can no longer show what
     the receiver saw (a signature may have been removed or the key may have changed). Needs a resolver and dkimpy."""
     domain, tc = _from_domain(p), _classifier()
-    if p.dns is None or not domain or tc is None:
-        return None
+    if p.dns is None:
+        return Undecided("needs --live: the signing key is read from DNS")
+    if tc is None:
+        return Undecided("dkimpy is not installed")
+    if not domain:
+        return Undecided("the message has no single From domain")
     try:
         ok, _ = tc.authenticate(p.raw, domain.lower(), p.dns.dkim_txt)
-    except DnsError:
-        return None
+    except DnsError as exc:
+        return Undecided(f"DNS lookup failed ({exc})")
     return Obs(ok, provable=ok)
 
 

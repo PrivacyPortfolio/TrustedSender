@@ -15,6 +15,10 @@ class FakeDns:
         self._guard(name)
         return self.t.get(name)
 
+    def a_records(self, name):
+        self._guard(name)
+        return [a for a in self.a.get(name, []) if ":" not in a]
+
     def addrs(self, name):
         self._guard(name)
         return self.a.get(name, [])

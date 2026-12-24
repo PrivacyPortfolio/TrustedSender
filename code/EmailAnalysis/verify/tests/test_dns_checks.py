@@ -37,7 +37,12 @@ SPF = {"mail.sender.example": ["v=spf1 ip4:93.184.216.0/24 -all"]}
 
 def spf_obs(raw, txt=SPF, **kw):
     r = C.auth_spf(C.Parsed(raw, dns=FakeDns(txt=txt, **kw)))
-    return None if r is None else (r.value, r.provable)
+    return None if isinstance(r, C.Undecided) else (r.value, r.provable)
+
+
+def spf_why(raw, txt=SPF, **kw):
+    r = C.auth_spf(C.Parsed(raw, dns=FakeDns(txt=txt, **kw)))
+    return r.reason if isinstance(r, C.Undecided) else None
 
 
 class Spf(unittest.TestCase):
@@ -52,12 +57,26 @@ class Spf(unittest.TestCase):
         self.assertEqual(spf_obs(mail(GOOD.replace("93.184.216.10", "8.8.4.4"))), (False, False))
 
     def test_it_cannot_decide_without_what_it_needs(self):
-        self.assertIsNone(C.auth_spf(C.Parsed(mail(GOOD))))                                    # no resolver
-        self.assertIsNone(spf_obs(mail("from a by b; Wed")))                                    # no address
-        self.assertIsNone(spf_obs(mail(GOOD.replace("93.184.216.10", "10.1.2.3"))))                # private address
-        self.assertIsNone(spf_obs(mail(GOOD, "<>")))                                            # null sender
-        self.assertIsNone(spf_obs(mail(GOOD), broken=["mail.sender.example"]))                  # DNS trouble
-        self.assertIsNone(spf_obs(mail(GOOD), txt={"mail.sender.example": ["v=spf1 exists:%{i}.x.example -all"]}))
+        self.assertIn("--live", C.auth_spf(C.Parsed(mail(GOOD))).reason)                         # no resolver
+        self.assertIn("--ip", spf_why(mail("from a by b; Wed")))                                  # no address
+        self.assertIn("--ip", spf_why(mail(GOOD.replace("93.184.216.10", "10.1.2.3"))))           # private address
+        self.assertIn("null sender", spf_why(mail(GOOD, "<>")))
+        self.assertIn("DNS lookup failed", spf_why(mail(GOOD), broken=["mail.sender.example"]))
+        self.assertIn("ptr", spf_why(mail(GOOD), txt={"mail.sender.example": ["v=spf1 ptr -all"]}))
+
+    def test_a_hosted_record_with_macros_is_followed(self):
+        raw = mail("from mail02.sender.example (mail02.sender.example [93.184.216.10]) by mx; Wed")
+        txt = {"mail.sender.example": ["v=spf1 include:%{i}._ip.%{h}._ehlo.%{d}._spf.hosted.example ~all"],
+               "93.184.216.10._ip.mail02.sender.example._ehlo.mail.sender.example._spf.hosted.example": ["v=spf1 ip4:93.184.216.10 -all"]}
+        self.assertEqual(spf_obs(raw, txt=txt), (True, True))
+        self.assertEqual(spf_obs(raw, txt=txt | {"93.184.216.10._ip.mail02.sender.example._ehlo.mail.sender.example._spf.hosted.example": ["v=spf1 -all"]}), (False, False))
+
+    def test_the_helo_name_can_be_given(self):
+        raw = mail("from (unknown [93.184.216.10]) by mx; Wed")
+        txt = {"mail.sender.example": ["v=spf1 include:%{h}.hosted.example -all"], "h.example.hosted.example": ["v=spf1 +all"]}
+        self.assertIn("HELO", spf_why(raw, txt=txt))
+        r = C.auth_spf(C.Parsed(raw, dns=FakeDns(txt=txt), helo="h.example"))
+        self.assertEqual((r.value, r.provable), (True, True))
 
     def test_only_the_top_received_line_names_the_address(self):
         # a forged line lower down names a permitted address; the top line, which the receiver wrote, does not
@@ -67,7 +86,7 @@ class Spf(unittest.TestCase):
 
     def test_a_top_line_without_an_address_is_not_replaced_by_a_lower_one(self):
         raw = mail("from a by b; Wed").replace(b"From:", b"Received: from forged (forged [93.184.216.10]) by x; Wed\r\nFrom:", 1)
-        self.assertIsNone(spf_obs(raw))
+        self.assertIn("--ip", spf_why(raw))
 
     def test_the_ip_can_be_given(self):
         r = C.auth_spf(C.Parsed(mail("from a by b; Wed"), dns=FakeDns(txt=SPF), ip="93.184.216.77"))
@@ -122,7 +141,7 @@ class Dkim(unittest.TestCase):
         self.assertEqual(self.obs(self.signed(), FakeDns()), (False, False))               # key not published
 
     def test_without_a_resolver_it_cannot_decide(self):
-        self.assertIsNone(C.auth_dkim(C.Parsed(self.signed())))
+        self.assertIn("--live", C.auth_dkim(C.Parsed(self.signed())).reason)
 
 
 if __name__ == "__main__":

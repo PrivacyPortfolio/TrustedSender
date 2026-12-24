@@ -59,12 +59,17 @@ yours to do or decide. What future work should know, but nobody has to fix, is u
 
 ## Mail path: gate, intake, classifier, registry
 
-19. **`trust_classifier.py` is rebuilt from its test; `classify_step.py` calls it, and nothing calls the step.**
-    `code/EmailAnalysis/trust_classifier.py` judges one raw message against allow and block lists (`check.py` runs its
-    tests). `code/EmailAnalysis/intake/classify_step.py` reads an `EmailReceived` event, fetches the message version it
-    points to, checks the recorded hash, calls the classifier and logs `MessageClassified` (18 tests, against mocked S3 and
-    the real service). Not built: what triggers the step, and where its lists come from. The `addresses` policy holds allow,
-    hold and block addresses, but no domain entries, expiry or subdomain flag, which the classifier's lists have.
+19. **The classify step is wired, and has run only against mocks.** `trust_classifier.py` judges one raw message against
+    allow and block lists. `intake/classify_step.py` reads an `EmailReceived` event, fetches the message version it
+    points to, checks the recorded hash, classifies and logs `MessageClassified`. `intake/classify_chain.py` is the
+    intake Lambda that then calls the step, so a failure in either leaves the notification in the queue and ends in the
+    dead-letter queue. `intake/policy_lists.py` reads the lists from the owner's current `addresses` policy and stops,
+    not empties the lists, if that policy cannot be read or does not match its hash. The policy gained optional
+    `entries` (a subdomain flag, an expiry, a reason, who added it); a policy without them keeps its digest. Entries are
+    judged here and are not carried to a gateway. Left: the classifier has no way to hold a sender that an allow entry
+    covers, so `hold` entries are skipped and counted in the log; nothing produces `restrict`; the Lambda is not
+    deployed and needs the gate's notification (45); `HASH_KEY` should come from Secrets Manager or KMS; one owner's
+    policy decides (`OWNER_ENTITY_ID`); an endpoint to re-run the step for one event is not built.
 33. **Inbound decision step: what is left.** It runs inside our system, reads the internal `EmailReceived` record by
     `event_id`, and logs `MessageClassified`; the public schema may show that it happened, but not the result. To do:
     - Decide how the sender lookup, `lookup()` in `code/TrustedSenderService/registry.py`, and the classifier's lists
@@ -157,8 +162,8 @@ yours to do or decide. What future work should know, but nobody has to fix, is u
     codes are in `trust_classifier.py` only, not in the dictionary. A decision records `rulesSha256`, the hash of one
     document holding the list entries and the owner's own domains (the own domains change decisions and are not list
     entries, so `TrustLists.sha256()` alone would not explain one). The step passes that document to an `archive(sha256,
-    bytes)` function before it logs the event, but no archive exists, so a later reader still cannot see the rules (33).
-    An S3 object keyed by the hash would do.
+    bytes)` function before it logs the event. `intake/rules_archive.py` keeps the document in S3 under its hash and never
+    overwrites it. The bucket needs versioning and encryption; the document holds list entries, so it is private (33).
 72. **Agent reads of message content are not logged.** Agents are meant to read a derived copy, one message at a time, with
     every read an event. Not built: the derived copy, the read path and the read event. Until then "no AI reads the mail, or
     every read is logged" (S6 in `docs/acceptance-standards.md`) cannot be shown.
@@ -227,9 +232,11 @@ the owner.
     (`auth-spf`, `auth-dkim`) and the label rules: an AI cannot claim Validated, and only a passing check awards it. A
     check that finds nothing cannot contradict a claim; the status is UNCONFIRMED. `share.py` builds the shareable
     report from the owner's worksheet: private unless Share is yes, only five fields, cleaned evidence, inferences only
-    after approval. The SPF evaluator does not decide records with macros, ptr or exists, and does not count void
-    lookups. The two DNS checks have only run against a fake resolver. Not built: checks for the other 16 factors
-    (history and the live-network ones need their sources), event logging and any rule that acts on a finding.
+    after approval. The SPF evaluator expands macros and handles exists, but does not decide records with ptr or the p
+    macro, and does not count void lookups; an UNVERIFIABLE result says why. The two DNS checks ran once for real, on a
+    message whose SPF record uses macros (then undecidable); macro support has only run against a fake resolver. Not
+    built: checks for the other 16 factors (history and the live-network ones need their sources), event logging and
+    any rule that acts on a finding.
     Decide whether the ids and verdicts become evidence vocabulary, and whether the v2 worksheet joins
     `artifacts/templates`.
 82. **Decision-Impacts has no concept.** The page says TrustedSenders can input and query the decision-impacts of named

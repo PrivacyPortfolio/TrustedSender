@@ -32,6 +32,10 @@ class Dns:
         found = self._ask(name, "TXT")
         return None if found is None else ["".join(s.decode("utf-8", "replace") for s in r.strings) for r in found]
 
+    def a_records(self, name: str) -> list[str]:
+        """IPv4 addresses only, which is what the SPF exists mechanism asks for."""
+        return [r.address for r in self._ask(name, "A") or []]
+
     def addrs(self, name: str) -> list[str]:
         out = []
         for rtype in ("A", "AAAA"):

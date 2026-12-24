@@ -152,7 +152,11 @@ def _json_line(line: dict) -> None:
 
 class Intake:
     def __init__(self, service, s3, bucket: str, prefix: str, system_entity_id: str,
-                 log: Callable[[dict], None] | None = None, hash_objects: bool = True):
+                 log: Callable[[dict], None] | None = None, hash_objects: bool = True,
+                 then: Callable[[str], object] | None = None):
+        """then(event_id) runs after EmailReceived is logged, also when it was logged before (a redelivery). If it
+        raises, the notification stays in the queue and is tried again: both steps are safe to repeat."""
+        self._then = then
         self._svc, self._s3, self._bucket, self._prefix = service, s3, bucket, prefix
         self._entity, self._log, self._hash = system_entity_id, log or _json_line, hash_objects
 
@@ -175,6 +179,8 @@ class Intake:
         self._log({"level": "info", "msg": "email_received_logged", "eventId": receipt["event_id"], "status": receipt["status"],
                    "providerMessageId": p["provider_message_id"], "pointerStatus": event["evidence"].get("pointerStatus"),
                    "tlsVersion": p["tls_version"], "dkimVerdict": p["verdicts"]["dkimVerdict"]})
+        if self._then:
+            self._then(receipt["event_id"])
         return receipt
 
     def handler(self, sqs_event: dict) -> dict:
