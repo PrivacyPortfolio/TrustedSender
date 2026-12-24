@@ -6,19 +6,41 @@ yours to do or decide. What future work should know, but nobody has to fix, is u
 
 ## Dictionary, tags, forms and artifacts
 
-1. **Who fills `x-sender-system`.** `x-sender-domain` is dropped (maintainer, 2026-12-14). Who fills `x-sender-system`
-   depends on context. Proposed, not agreed: the intermediary (`IP_org_name`).
-3. **Split template ID from form ID.** Proposed: manifest `template` and `x-template-id`.
-4. **Report outcomes per channel for partial results.** A TrustedSender should reach their submissions and related
-   events by API, forms or email; the outcome per channel still needs recording.
-5. **Define `x-artifact`.** Opaque, unique, on every public asset. Require it and `x-dictionary-version` on every
-   web page. Proposed: it points to a private signed manifest, which the website does not publish.
+3. **Identify every artifact by an opaque `artifact_id`.** Each manifest, and each member of a set manifest, carries an
+   `artifact_id`: a UUIDv7, kept apart from the `message_type` name so a lookup never has to parse a name.
+   `message_type` stays the readable name and version (`template:ccpa-limit-request@1`). Whenever an artifact changes it
+   gets a new `artifact_id`. The Maintainer's private manifest maps each id to the files and their hashes, the dictionary
+   version and the date, so the id leads to the dictionary version without containing it. This replaces the proposed
+   split of template ID from form ID. Done: the `x-artifact` tag is registered (5). Not done: nothing issues ids, and the
+   linter and set checker neither read nor require `artifact_id`.
+4. **Submissions carry the `artifact_id`; the outcome per channel is recorded.** The `artifact_id` of the page, form or
+   template that produced a submission replaces `formVersion` (the repo has no `templateVersion` or `pageVersion`).
+   Today a stored submission has the form fields, `formType` and `formVersion` from the page, and `receivedAt` and
+   `status` from `Code.gs`: no artifact id, set version, dictionary version or channel. `registration_intake.py` rejects
+   a submission whose `formVersion` is not `1.0`; pages carry it as a hidden field; the form renderer, its JavaScript
+   tests, the fixtures and `Code.gs` use it too, so the change is one patch across all of them. How the registration
+   check should treat an `artifact_id` it does not recognise is open. A TrustedSender should reach their submissions and
+   related events by API, forms or email; the outcome per channel still needs recording. See 53.
+5. **Define `x-artifact`.** Registered in dictionary 3.6.0 as an optional tag on pages and messages (format `uuid`). Its
+   value is the `artifact_id` of the asset it is on: opaque and unique. It belongs on every public asset, with
+   `x-dictionary-version`. A TrustedSender Recipient could use the `artifact_id` to look the artifact up in the manifest
+   and find out when, where and in which versions artifacts were used to collect or disclose information. The manifest
+   is private and the website does not publish it, so how that lookup is offered is open. Advisory only: a page without
+   the tag should draw a warning, never a failure. Nothing warns yet; that is a linter change, to ask about first.
 6. **Website integrity.** A changed hidden field, claim or handler must be detectable, with forensic integrity.
-   Proposed: file hashes and a signature in the private manifests, each recording the dictionary version; fail the
-   build if the Terms or Privacy text changes without a new Effective Date.
-8. **A submitter response for each action.** Proposed: return the text in the response, with the wording versioned
-   with the form.
-9. **A system event for "unsubscribe applied".** Add it to the events and the API if it is missing.
+   Proposed: file hashes and a signature in the private manifests, each recording the dictionary version. Every finding
+   is advisory: nothing fails a build and the Maintainer decides. A change to the Terms or Privacy text without a new
+   Effective Date is reported, not failed. Today `setcheck.py` reports a set member whose file no longer matches its
+   recorded hash as a problem, which fails `check.py`; whether that should become a warning is open.
+8. **Tell the submitter what happened, in wording kept with the form.** After someone submits (to unsubscribe, to
+   register) they see a message, for example "You are unsubscribed". Today that wording is fixed in the page script and
+   the server answers only `ok: true` or `false`, so nothing records what the person was told. Proposed: the response
+   carries the text, and the wording is versioned with the form, so it can be tied to an `artifact_id`. Related: 52, where the page can report success when nothing was saved.
+9. **A system event for "unsubscribe applied", and how a Maintainer chooses events.** `MailPolicyApplied` records that a
+   gateway applied a policy change; no event says an unsubscribe took effect. Add one if wanted. Separately, the
+   Preferences API has no settings for events, and events leave through one Kafka topic that a consumer reads whole. A
+   Maintainer who wants some events can filter in their own consumer today; per-event settings would be new design.
+   An earlier option was events out and nothing in.
 10. **Form importer** (HTML, Google and Microsoft Forms, question lists) producing pages, forms and email templates.
     The maintainer is exploring this separately with Gemini.
 11. **Trust analysis of forms and web pages.** `trust_classifier.py` covered email only (see 19). Whether this is one
@@ -52,7 +74,8 @@ yours to do or decide. What future work should know, but nobody has to fix, is u
     `ok: false`. The shared `generic_form_submission_handler.js` already checks the reply body; make the generated script
     do the same.
 53. **Record what a submission was filled in on.** Add `code/FormIntake/Code.gs` to the set (checked 2026-12-17: it is not
-    a member), and have each submission carry the artifact ID or set version.
+    a member), and have each submission carry the artifact ID or set version. Low priority: `Code.gs` runs only when the other endpoints
+    are down, to keep CAN-SPAM compliance. See 4.
 62. **`representativeSignature` is still in the dictionary and one form**, though the maintainer says it was cut. It is
     in `FormSubmitted` evidence (private), `artifacts/forms/general-unsubscribe.ui.json`, the sample questions and a
     generator test. Remove it everywhere (dictionary patch, UI, samples, tests), or keep it.
@@ -69,7 +92,11 @@ yours to do or decide. What future work should know, but nobody has to fix, is u
     judged here and are not carried to a gateway. Left: the classifier has no way to hold a sender that an allow entry
     covers, so `hold` entries are skipped and counted in the log; nothing produces `restrict`; the Lambda is not
     deployed and needs the gate's notification (45); `HASH_KEY` should come from Secrets Manager or KMS; one owner's
-    policy decides (`OWNER_ENTITY_ID`); an endpoint to re-run the step for one event is not built.
+    policy decides (`OWNER_ENTITY_ID`). `POST /trusted-sender/classify/{event_id}` queues a request to classify a
+    message again (scope `classify:run`, decision `change-mail-policy`); the step reads it from its own queue, so the
+    API never touches mail. Deploying it needs `CLASSIFY_QUEUE_URL`, send permission on that queue for the API Lambda
+    and the scope granted to a client. Nothing records who asked beyond the request log: a `ClassificationRequested`
+    event and a decision of its own would be dictionary changes, to decide.
 33. **Inbound decision step: what is left.** It runs inside our system, reads the internal `EmailReceived` record by
     `event_id`, and logs `MessageClassified`; the public schema may show that it happened, but not the result. To do:
     - Decide how the sender lookup, `lookup()` in `code/TrustedSenderService/registry.py`, and the classifier's lists
@@ -233,8 +260,9 @@ the owner.
     check that finds nothing cannot contradict a claim; the status is UNCONFIRMED. `share.py` builds the shareable
     report from the owner's worksheet: private unless Share is yes, only five fields, cleaned evidence, inferences only
     after approval. The SPF evaluator expands macros and handles exists, but does not decide records with ptr or the p
-    macro, and does not count void lookups; an UNVERIFIABLE result says why. The two DNS checks ran once for real, on a
-    message whose SPF record uses macros (then undecidable); macro support has only run against a fake resolver. Not
+    macro, and does not count void lookups; an UNVERIFIABLE result says why. The DNS checks have run for real on a
+    message whose SPF record uses macros: the record was followed to a pass, and a wrong delivering address gave
+    UNCONFIRMED. DKIM has only seen a copy with no sender signature. Not
     built: checks for the other 16 factors (history and the live-network ones need their sources), event logging and
     any rule that acts on a finding.
     Decide whether the ids and verdicts become evidence vocabulary, and whether the v2 worksheet joins

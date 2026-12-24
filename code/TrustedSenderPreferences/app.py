@@ -8,6 +8,7 @@ Two ways to wire it:
       POLICY_BUCKET     the bucket for policy specs; POLICY_KMS_KEY_ARN optional
       DICTIONARY_PATH   the packaged dictionary.source.json (default: next to this file)
       API_BASE_PATH     the stage prefix if the API uses a named stage, e.g. /prod (default none)
+      CLASSIFY_QUEUE_URL  optional: the queue the classify step reads; without it POST /trusted-sender/classify answers 503
 
 The service is built with no publisher: the event table's stream and forwarder.py publish, so an API request never
 waits on Kafka. Not run against AWS yet."""
@@ -17,6 +18,7 @@ import json
 import logging
 import os
 
+import classify_routes
 import policy_routes
 import trusted_sender_service as tss
 from api_router import Deps, Operation, Router
@@ -24,7 +26,7 @@ from dynamodb_store import DynamoDBStore
 from policy_stores import DynamoPolicyHeads, S3SpecStore
 from representation_store import DynamoRepresentations
 
-OPERATIONS: list[Operation] = [*policy_routes.OPERATIONS]    # one list per module that owns operations
+OPERATIONS: list[Operation] = [*policy_routes.OPERATIONS, *classify_routes.OPERATIONS]    # one list per module that owns operations
 _log = logging.getLogger("api")
 _router: Router | None = None
 
@@ -34,11 +36,12 @@ def _emit(line: dict) -> None:
 
 
 def build_deps(*, ddb, s3, events_table: str, state_table: str, bucket: str, dictionary: dict,
-               kms_key_id: str | None = None, clock=None, log=_emit) -> Deps:
+               kms_key_id: str | None = None, clock=None, log=_emit, sqs=None, classify_queue_url: str | None = None) -> Deps:
     service = tss.TrustedSenderService(dictionary, DynamoDBStore(ddb, events_table), None,
                                        DynamoRepresentations(ddb, state_table), clock=clock)
     return Deps(service=service, specs=S3SpecStore(s3, bucket, kms_key_id),
-                heads=DynamoPolicyHeads(ddb, state_table), log=log)
+                heads=DynamoPolicyHeads(ddb, state_table), log=log,
+                reclassify=classify_routes.sqs_requester(sqs, classify_queue_url) if sqs and classify_queue_url else None)
 
 
 def build_router(deps: Deps, base_path: str = "") -> Router:
@@ -52,7 +55,8 @@ def from_env() -> Router:  # pragma: no cover - needs AWS
         dictionary = json.load(f)
     deps = build_deps(ddb=boto3.client("dynamodb"), s3=boto3.client("s3"), events_table=os.environ["EVENTS_TABLE"],
                       state_table=os.environ["STATE_TABLE"], bucket=os.environ["POLICY_BUCKET"], dictionary=dictionary,
-                      kms_key_id=os.environ.get("POLICY_KMS_KEY_ARN"))
+                      kms_key_id=os.environ.get("POLICY_KMS_KEY_ARN"), sqs=boto3.client("sqs"),
+                      classify_queue_url=os.environ.get("CLASSIFY_QUEUE_URL"))
     return build_router(deps, os.environ.get("API_BASE_PATH", ""))
 
 

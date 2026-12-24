@@ -23,7 +23,7 @@ DICTIONARY = os.path.join(REPO, "code", "data-dictionary", "dictionary.source.js
 # What app, authorizer, oauth_tokens and applier_app import, found by importing them.
 MODULES = {SERVICE: ["authorizer", "dynamodb_store", "idmint", "oauth_clients", "oauth_tokens", "onboarding",
                      "policy_adapter", "policy_stores", "representation_store", "totp", "trusted_sender_service"],
-           PREFS: ["api_router", "app", "policy_routes"],
+           PREFS: ["api_router", "app", "classify_routes", "policy_routes"],
            GATE: ["applier_app", "mailmanager_policy_adapter"]}
 PLATFORM = {"x86_64": "manylinux2014_x86_64", "arm64": "manylinux2014_aarch64"}
 SKIP_REQUIREMENTS = {"boto3", "confluent-kafka"}

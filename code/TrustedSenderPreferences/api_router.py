@@ -67,6 +67,7 @@ class Deps:
     specs: object               # policy_adapter.SpecStore
     heads: object               # policy_stores.PolicyHeads
     log: Callable[[dict], None] = lambda line: None
+    reclassify: Callable[[str, str], None] | None = None    # (event_id, entity): queue a request; None = not configured
 
 
 @dataclass(frozen=True)

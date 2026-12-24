@@ -14,6 +14,7 @@ sys.path.insert(0, os.path.join(HERE, "..", "..", "tests"))
 
 try:
     import classify_chain as chain
+    import idmint
     import policy_adapter as pa
     import policy_stores as ps
     import registry as reg
@@ -33,7 +34,7 @@ class Chain(tcs.StepBase):
     def setUp(self):
         super().setUp()
         self.s3.create_bucket(Bucket=RULES)
-        self.owner, self.heads, self.specs, self.n_policy = "owner-entity", ps.MemoryPolicyHeads(), pa.MemorySpecStore(), 0
+        self.owner, self.heads, self.specs, self.n_policy = idmint.mint_entity_id(), ps.MemoryPolicyHeads(), pa.MemorySpecStore(), 0
         env = {"OWN_DOMAINS": "yo-ai.ai", "OWNER_ENTITY_ID": self.owner, "SYSTEM_ENTITY_ID": self.entity,
                "RAW_BUCKET": tcs.BUCKET, "RAW_PREFIX": tcs.PREFIX, "RULES_BUCKET": RULES}
         self.chain = chain.build(self.service, self.store, self.s3, self.registry, self.heads, self.specs, env,
@@ -145,6 +146,56 @@ class Chain(tcs.StepBase):
         step(receipt["event_id"])
         self.assertEqual(self.decision()["action"], "allow")
 
+
+    # -- requests to classify again (POST /trusted-sender/classify/{event_id})
+    def request(self, event_id, entity=None, **extra):
+        data = {"type": "reclassify", "emailReceivedEventId": event_id, "actedFor": entity or self.owner, **extra}
+        return self.chain.handler({"Records": [{"messageId": "r1", "body": json.dumps(data)}]})
+
+    def received_id(self):
+        (rec,) = self.events("EmailReceived")
+        return rec["event_id"]
+
+    def test_a_request_with_unchanged_lists_finds_the_decision_already_made(self):
+        self.policy(allow=(ALLOWED,))
+        self.send(ttc.signed(f"A <{ALLOWED}>", "example.org"))
+        self.assertEqual(self.request(self.received_id()), {"batchItemFailures": []})
+        self.assertEqual(len(self.events("MessageClassified")), 1)
+
+    def test_a_request_after_the_lists_changed_makes_a_new_decision(self):
+        self.policy(allow=(ALLOWED,))
+        self.send(ttc.signed(f"A <{ALLOWED}>", "example.org"))
+        self.assertEqual(self.decision()["action"], "allow")
+        self.policy(entries=[{"action": "block", "value": ALLOWED, "reason": "changed my mind"}])
+        self.assertEqual(self.request(self.received_id()), {"batchItemFailures": []})
+        self.assertEqual(sorted(r["evidence"]["action"] for r in self.events("MessageClassified")), ["allow", "block"])
+
+    def test_a_request_for_another_owner_is_refused(self):
+        self.policy(allow=(ALLOWED,))
+        self.send(ttc.signed(f"A <{ALLOWED}>", "example.org"))
+        before = len(self.events("MessageClassified"))
+        out = self.request(self.received_id(), entity=idmint.mint_entity_id())
+        self.assertEqual(out, {"batchItemFailures": [{"itemIdentifier": "r1"}]})
+        self.assertEqual(len(self.events("MessageClassified")), before)
+
+    def test_a_request_for_an_event_that_does_not_exist_or_is_not_a_receipt_fails(self):
+        self.policy(allow=(ALLOWED,))
+        self.send(ttc.signed(f"A <{ALLOWED}>", "example.org"))
+        (classified,) = self.events("MessageClassified")
+        for event_id in (idmint.mint_event_id()[0], classified["event_id"]):
+            self.assertEqual(len(self.request(event_id)["batchItemFailures"]), 1, event_id)
+
+    def test_a_badly_formed_request_fails_and_a_notice_is_not_mistaken_for_one(self):
+        self.policy(allow=(ALLOWED,))
+        self.send(ttc.signed(f"A <{ALLOWED}>", "example.org"))
+        eid = self.received_id()                         # a real event, so only the shape can be at fault
+        good = {"type": "reclassify", "emailReceivedEventId": eid, "actedFor": self.owner}
+        self.assertEqual(self.chain.handler({"Records": [{"messageId": "ok", "body": json.dumps(good)}]}), {"batchItemFailures": []})
+        for body in ({"type": "reclassify"}, {**good, "emailReceivedEventId": "x"}, {**good, "actedFor": "x"}, {**good, "extra": 1}):
+            out = self.chain.handler({"Records": [{"messageId": "r1", "body": json.dumps(body)}]})
+            self.assertEqual(len(out["batchItemFailures"]), 1, body)
+        self.assertIsNone(chain.reclassify_request(tsi.envelope(tsi.notification(message_id="m" * 28))))
+        self.assertIsNone(chain.reclassify_request("not json"))
 
 if __name__ == "__main__":
     unittest.main()

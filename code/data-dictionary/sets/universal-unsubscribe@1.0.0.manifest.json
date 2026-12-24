@@ -33,9 +33,9 @@
       "sha256": "93ff783c4839e74af2c73aca3a644285b4b29f140f0970c3cbb2eac8996d1e2d"
     },
     "dictionary": {
-      "version": "3.5.0",
+      "version": "3.6.0",
       "path": "code/data-dictionary/dictionary.source.json",
-      "sha256": "13c562563d625245a890b490c624d0f6636ebe558a1d2f0c0d6551257c58f4fc"
+      "sha256": "edfb6b95d3d6d13e293c130278547ed5de7d548e2c37cfaa43c871af0e32598b"
     }
   }
 }
