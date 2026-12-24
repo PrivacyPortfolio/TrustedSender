@@ -114,6 +114,50 @@ paths:
         "413": {$ref: "#/components/responses/Error"}
         "415": {$ref: "#/components/responses/Error"}
         "428": {$ref: "#/components/responses/Error"}
+  /trusted-sender/classify/{event_id}:
+    post:
+      operationId: reclassifyMessage
+      summary: Ask for a received message to be classified again
+      description: >
+        Queues a request for the classify step and answers 202: queued, not decided. The step runs where access to the
+        mail already is; this API never reads it. The outcome is a MessageClassified event: with unchanged lists it is
+        the event already logged, with changed lists a new one. Needs the decision change-mail-policy for the Entity.
+        A request for an unknown event or another owner's Entity fails in the step and ends in its dead-letter queue.
+        503 when this deployment takes no such requests or the queue could not be written.
+      security:
+        - clientAssertionOAuth: ["classify:run"]
+      parameters:
+        - name: event_id
+          in: path
+          required: true
+          description: The id of the EmailReceived event of the message.
+          schema: {type: string, pattern: "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [acted_for]
+              properties:
+                acted_for: {$ref: "#/components/schemas/EntityId"}
+      responses:
+        "202":
+          description: Queued.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, event_id, acted_for]
+                properties:
+                  status: {type: string, enum: [queued]}
+                  event_id: {type: string}
+                  acted_for: {$ref: "#/components/schemas/EntityId"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "503": {$ref: "#/components/responses/Error"}
   /oauth/token:
     post:
       operationId: issueAccessToken
@@ -240,6 +284,7 @@ components:
             "preferences:write": Submit actions. Granted by the operator, never self-service.
             "policy:read": Read mail-handling policy. Granted by the operator, never self-service.
             "policy:write": Decide mail-handling policy. Granted by the operator, never self-service.
+            "classify:run": Ask for a received message to be classified again. Granted by the operator, never self-service.
   schemas:
     TransportType:
       type: string

@@ -69,7 +69,11 @@ yours to do or decide. What future work should know, but nobody has to fix, is u
     judged here and are not carried to a gateway. Left: the classifier has no way to hold a sender that an allow entry
     covers, so `hold` entries are skipped and counted in the log; nothing produces `restrict`; the Lambda is not
     deployed and needs the gate's notification (45); `HASH_KEY` should come from Secrets Manager or KMS; one owner's
-    policy decides (`OWNER_ENTITY_ID`); an endpoint to re-run the step for one event is not built.
+    policy decides (`OWNER_ENTITY_ID`). `POST /trusted-sender/classify/{event_id}` queues a request to classify a
+    message again (scope `classify:run`, decision `change-mail-policy`); the step reads it from its own queue, so the
+    API never touches mail. Deploying it needs `CLASSIFY_QUEUE_URL`, send permission on that queue for the API Lambda
+    and the scope granted to a client. Nothing records who asked beyond the request log: a `ClassificationRequested`
+    event and a decision of its own would be dictionary changes, to decide.
 33. **Inbound decision step: what is left.** It runs inside our system, reads the internal `EmailReceived` record by
     `event_id`, and logs `MessageClassified`; the public schema may show that it happened, but not the result. To do:
     - Decide how the sender lookup, `lookup()` in `code/TrustedSenderService/registry.py`, and the classifier's lists
