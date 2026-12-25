@@ -185,6 +185,22 @@ class TemplateAgreesWithCodeTests(unittest.TestCase):
         with open(os.path.join(SAM, "template.yaml"), encoding="utf-8") as f:
             cls.text = f.read()
 
+    def test_the_standalone_events_table_is_the_same_table(self):
+        """events-table-template.yaml exists so logging can start early; it must not drift from template.yaml."""
+        def table(text):
+            start = text.index("  EventsTable:")
+            end = text.index("\n\n", start) if "\n\n" in text[start:] else len(text)
+            block = [ln.split("#")[0].rstrip() for ln in text[start:end].splitlines()]
+            return [ln for ln in block if ln.strip()]
+        with open(os.path.join(SAM, "events-table-template.yaml"), encoding="utf-8") as f:
+            alone = f.read()
+        self.assertEqual(table(alone), table(self.text))
+        for fact in ("PAY_PER_REQUEST", "DeletionProtectionEnabled: true", "PointInTimeRecoveryEnabled: true", "unpublished-index",
+                     "NEW_IMAGE", "AttributeName: expires_at"):
+            self.assertIn(fact, alone)
+        self.assertNotIn("\nTransform:", alone)
+        self.assertNotIn("AWS::IAM", alone)
+
     def test_every_variable_the_applier_reads_is_set_by_the_template(self):
         block = self.text[self.text.index("  ApplierFunction:"):self.text.index("  ApplierStreamMapping:")]
         names = ["EVENTS_TABLE", "STATE_TABLE", "POLICY_BUCKET", "POLICY_KMS_KEY_ARN", "SYSTEM_ENTITY_ID",
