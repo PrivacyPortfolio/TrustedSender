@@ -5,6 +5,7 @@ import json
 import os
 import re
 import sys
+import tempfile
 import unittest
 import unittest.mock
 
@@ -125,7 +126,10 @@ class Runner(unittest.TestCase):
 
     def test_no_region_is_a_message_not_a_traceback(self):
         err = io.StringIO()
-        with unittest.mock.patch.dict(os.environ, {}, clear=True), contextlib.redirect_stderr(err):
+        nowhere = os.path.join(tempfile.gettempdir(), "no-such-aws-file")      # a region in the tester's own AWS config must not count
+        env = {"AWS_CONFIG_FILE": nowhere, "AWS_SHARED_CREDENTIALS_FILE": nowhere}
+        with unittest.mock.patch.dict(os.environ, env, clear=True), unittest.mock.patch.object(boto3, "DEFAULT_SESSION", None), \
+                contextlib.redirect_stderr(err):         # boto3 keeps one session for the process; an earlier test's region must not leak in
             code = rq.main(["--handler", "sent_archive", "--queue-url", "https://sqs.us-east-1.amazonaws.com/1/q"])
         self.assertEqual((code, err.getvalue().strip()), (2, "error: set AWS_DEFAULT_REGION"))
 
