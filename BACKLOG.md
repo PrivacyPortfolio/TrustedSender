@@ -54,7 +54,7 @@ yours to do or decide. What future work should know, but nobody has to fix, is u
     capture-template.yaml` (linted, never deployed): its own bucket and key, receipt rule, queue, dead-letter queue and
     alarm. Setting its rule set active and adding the MX record stay by hand. Saving the same rule in the console failed
     with "Could not write to bucket" against `yo-ai-mail`; the cause is unknown. Left: deploy the stack; packaging and
-    deploy of the archive step; one real send to confirm the `Message-ID` form; a check that
+    deploy of the archive step (until then `run_queue.py` runs it from a machine, 85); one real send to confirm the `Message-ID` form; a check that
     hand-sent mail is DKIM-signed for an own domain; a sweep for `EmailSent` with no archived copy; bounce and complaint
     logging, which needs a durable `Message-ID` index because retry keys expire after seven days.
 29. **The Decision-Factors template links to a page that is gone.** `trustedsender-decision-factors.html`,
@@ -358,10 +358,19 @@ the owner.
 64. **Question: how long are events kept, and how is an erasure request met in an append-only log?** `reasonText`
     (`FormSubmitted` evidence) is free text a person types, so it can hold their name, health details or anything about
     others: treat it as personal data. It is private evidence. `representativeSignature` is the same (see 62).
-65. **Stand-up checklist (maintainer).** Create the events table, the registry table (40) and the state table
+65. **Stand-up checklist (maintainer).** Create the events table (85), the registry table (40) and the state table
     (`oauth_clients.create_table`). Run `race_check.py` against the real events table. Turn on deletion protection and
     point-in-time recovery (`create_table` sets neither). Create the mail bucket with Object Lock (47). Set up the SES
     identity and send a DKIM test mail (36). Set each page's `data-endpoint`. Hosting and DNS: see 12.
+85. **The events table can be deployed alone, and a local runner can feed it.**
+    `config/implementation_guides/aws/sam/events-table-template.yaml` creates the table with the same layout as
+    `EventsTable` in `template.yaml`; a test keeps the two equal. Deletion protection and point-in-time recovery are on, and the table is kept if the stack is deleted.
+    `code/EmailAnalysis/intake/run_queue.py` reads a queue with your own AWS credentials and runs `sent_archive` or
+    `classify_chain`, so events can be logged before any Lambda exists; it holds back what the handler refuses and prints
+    counts only. Open: `template.yaml` still creates its own events table, so deploying it later would split the log in
+    two; it should take this table as a parameter. The runner acts as you, which has the write access that 59 says no
+    human should have; the code only does conditional puts, but nothing enforces it, so use it for the first events
+    and move to a writer role. Neither has run against real AWS.
 
 ## Repository, documentation and hosting
 

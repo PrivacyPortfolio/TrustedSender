@@ -1,0 +1,39 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  TrustedSender event log: the DynamoDB table every event is written to, on its own, so logging can start before the
+  rest of the stack is deployed. The table is the same as EventsTable in template.yaml; a test keeps the two identical.
+  No Lambda, no IAM role. Deploy with `aws cloudformation deploy` (no Transform), in the region the other pieces use.
+  When the main stack is deployed it must use this table and not create a second one (BACKLOG 85).
+
+Resources:
+  EventsTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      DeletionProtectionEnabled: true
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+      AttributeDefinitions:
+        - {AttributeName: pk, AttributeType: S}
+        - {AttributeName: unpublished, AttributeType: S}
+        - {AttributeName: recorded_at_ms, AttributeType: N}
+      KeySchema:
+        - {AttributeName: pk, KeyType: HASH}
+      GlobalSecondaryIndexes:
+        - IndexName: unpublished-index
+          KeySchema:
+            - {AttributeName: unpublished, KeyType: HASH}
+            - {AttributeName: recorded_at_ms, KeyType: RANGE}
+          Projection: {ProjectionType: ALL}
+      StreamSpecification:
+        StreamViewType: NEW_IMAGE
+      TimeToLiveSpecification:
+        AttributeName: expires_at
+        Enabled: true
+
+Outputs:
+  EventsTableName: {Value: !Ref EventsTable, Description: "TABLE_NAME for the intake, archive and applier code"}
+  EventsTableArn: {Value: !GetAtt EventsTable.Arn}
+  EventsStreamArn: {Value: !GetAtt EventsTable.StreamArn, Description: "What the forwarder and the applier read"}
