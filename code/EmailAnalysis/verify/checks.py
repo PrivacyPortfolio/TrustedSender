@@ -24,6 +24,13 @@ from dnsutil import DnsError
 class Obs:
     value: object
     provable: bool = True
+    why: str = ""                  # what was seen, for a person to read
+    confidence: str | None = None  # for an Inferred factor, with what would disprove it
+    disprove: str | None = None
+    same: object = None            # optional: does a claimed answer say the same? The default is equality
+
+    def agrees(self, answer) -> bool:
+        return bool(self.same(answer)) if self.same else answer == self.value
 
 
 @dataclass
@@ -32,10 +39,24 @@ class Undecided:
     reason: str
 
 
+@dataclass
+class Sources:
+    """What a check may use besides the message and DNS. Everything is optional."""
+    history: object = None         # history_checks.History
+    rdap: object = None            # live_checks.Rdap
+    request_date: object = None    # the day the owner engaged or opted out
+    aliases: tuple = ()            # addresses given to this sender only
+    other_copy: object = None      # Parsed: the same mailing as another address received it
+
+    def known_domains(self):
+        return self.history.domains if self.history else ()
+
+
 class Parsed:
     """One message, read once."""
 
-    def __init__(self, raw: bytes, dns=None, ip: str | None = None, helo: str | None = None):
+    def __init__(self, raw: bytes, dns=None, ip: str | None = None, helo: str | None = None, src: Sources | None = None):
+        self.src = src or Sources()
         self.raw, self.dns, self.ip_override, self.helo_override = raw, dns, ip, helo
         self.msg = BytesParser(policy=policy.default).parsebytes(raw)
         self.html: list[str] = []
@@ -87,14 +108,17 @@ class _Tags(HTMLParser):
     def __init__(self):
         super().__init__(convert_charrefs=True)
         self.anchors, self.images, self.script = [], [], False
+        self.labels = []           # each web link's text, or its image's alt text when it has none
         self._open = None
 
     def handle_starttag(self, tag, attrs):
         a = {k: (v or "") for k, v in attrs}
         if tag == "a":
-            self._open = [a.get("href", ""), []]
+            self._open, self._alt = [a.get("href", ""), []], ""
         elif tag == "img":
             self.images.append(a)
+            if self._open:
+                self._alt = a.get("alt", "")
         elif tag == "script":
             self.script = True
         if any(k.startswith("on") for k in a) or a.get("href", "").strip().lower().startswith("javascript:"):
@@ -102,7 +126,10 @@ class _Tags(HTMLParser):
 
     def handle_endtag(self, tag):
         if tag == "a" and self._open:
-            self.anchors.append((self._open[0], " ".join(self._open[1])))
+            text = " ".join(self._open[1])
+            self.anchors.append((self._open[0], text))
+            if self._open[0].strip().lower().startswith(("http://", "https://")):
+                self.labels.append(squash(text) or squash(self._alt))
             self._open = None
 
     def handle_data(self, data):
@@ -127,7 +154,7 @@ def id_reply(p: Parsed):
     if not sender:
         return Undecided("the message has no From address")
     reply = _addresses(p, "Reply-To")
-    return Obs(bool(reply) and reply != sender)
+    return Obs(bool(reply) and reply != sender, why="Reply-To and From compared" if reply else "there is no Reply-To")
 
 
 _DOMAIN = re.compile(r"(?:https?://)?((?:[a-z0-9-]+\.)+[a-z]{2,})(?![a-z0-9-])", re.I)
@@ -148,8 +175,9 @@ def con_links(p: Parsed):
         if shown and target.scheme in ("http", "https") and target.hostname:
             compared += 1
             if not _same_site(shown.group(1), target.hostname):
-                return Obs(False)
-    return Obs(True, provable=compared > 0)
+                return Obs(False, why=f"a link that shows {shown.group(1).lower()} goes to {target.hostname}")
+    return Obs(True, provable=compared > 0,
+               why=f"{compared} link(s) that name a site go there" if compared else "no link's text names a site, so there is nothing to compare")
 
 
 def con_files(p: Parsed):
@@ -158,20 +186,28 @@ def con_files(p: Parsed):
         if part.is_multipart():
             continue
         if part.get_content_disposition() == "attachment" or part.get_filename() or part.get_content_type() == "message/rfc822":
-            return Obs(True)
-    return Obs(tags(p).script)
+            return Obs(True, why="it has an attached part")
+    script = tags(p).script
+    return Obs(script, why="its HTML has a script" if script else "no attached part and no script")
 
 
 def trk_open(p: Parsed):
-    """True if the HTML has a remote image that is 0 or 1 pixel wide or high, or hidden. False proves nothing."""
+    """True if the HTML has a remote image that is 0 or 1 pixel wide or high, at most 3 both ways, or hidden,
+    or one whose address differs in another recipient's copy. False proves nothing."""
     for img in tags(p).images:
         if not img.get("src", "").strip().lower().startswith(("http://", "https://")):
             continue
         style = img.get("style", "").lower().replace(" ", "")
-        small = any(img.get(k, "").strip().lower().removesuffix("px") in ("0", "1") for k in ("width", "height"))
-        if small or "display:none" in style or "width:1px" in style or "height:1px" in style:
-            return Obs(True)
-    return Obs(False, provable=False)
+        size = [img.get(k, "").strip().lower().removesuffix("px") for k in ("width", "height")]
+        small = any(s in ("0", "1") for s in size) or all(s in ("0", "1", "2", "3") for s in size)   # one thin side can be a spacer
+        if small or "display:none" in style or re.search(r"(?:^|;)(?:width|height):[01]px", style):
+            return Obs(True, why="it has a remote image that is tiny or hidden")
+    if p.src.other_copy:
+        mine, theirs = ([i.get("src", "").strip() for i in tags(c).images] for c in (p, p.src.other_copy))
+        changed = [a for a, b in zip(mine, theirs) if a != b] if len(mine) == len(theirs) else []
+        if any(a.lower().startswith(("http://", "https://")) for a in changed):
+            return Obs(True, why=f"{len(changed)} of {len(mine)} images have another address in the other copy")
+    return Obs(False, provable=False, why="no tiny or hidden remote image was found; an ordinary image can also track opens")
 
 
 def opt_out(p: Parsed):
@@ -179,7 +215,8 @@ def opt_out(p: Parsed):
     Whether DKIM signs those headers, which the RFC requires, is not checked."""
     link = " ".join(str(v) for v in p.msg.get_all("List-Unsubscribe", []))
     post = " ".join(str(v) for v in p.msg.get_all("List-Unsubscribe-Post", []))
-    return Obs(bool(re.search(r"<\s*https://", link, re.I)) and "list-unsubscribe=one-click" in post.lower().replace(" ", ""))
+    return Obs(bool(re.search(r"<\s*https://", link, re.I)) and "list-unsubscribe=one-click" in post.lower().replace(" ", ""),
+               why="List-Unsubscribe and List-Unsubscribe-Post read")
 
 
 def _from_domain(p: Parsed):
@@ -194,7 +231,15 @@ def _related(a: str, b: str) -> bool:
 
 
 def _top_received(p: Parsed) -> str:
-    return str(p.msg.get("Received") or "")
+    """The first line, from the top, that says who the mail came from. Gmail puts an internal line without that above it."""
+    return next((str(v) for v in p.msg.get_all("Received", []) if re.match(r"\s*from\s", str(v), re.I)), "")
+
+
+def public_ip(text: str) -> bool:
+    try:
+        return ipaddress.ip_address(text).is_global
+    except ValueError:
+        return False
 
 
 def _receiver_ip(p: Parsed):
@@ -237,7 +282,7 @@ def auth_spf(p: Parsed):
     if verdict.result == "temperror":
         return Undecided(verdict.why)
     ok = verdict.result == "pass" and _related(domain.lower(), frm)
-    return Obs(ok, provable=ok)
+    return Obs(ok, provable=ok, why=f"SPF for {domain} gives {verdict.result} today" + ("" if ok else ", or does not align with From; it may have been different on the day"))
 
 
 def _classifier():
@@ -266,7 +311,7 @@ def auth_dkim(p: Parsed):
         ok, _ = tc.authenticate(p.raw, domain.lower(), p.dns.dkim_txt)
     except DnsError as exc:
         return Undecided(f"DNS lookup failed ({exc})")
-    return Obs(ok, provable=ok)
+    return Obs(ok, provable=ok, why="a signature that aligns with From verifies" if ok else "no aligned signature verifies today; this copy or the key may have changed")
 
 
 CHECKS = {"auth-spf": auth_spf, "auth-dkim": auth_dkim, "id-reply": id_reply, "con-links": con_links, "con-files": con_files, "trk-open": trk_open, "opt-out": opt_out}

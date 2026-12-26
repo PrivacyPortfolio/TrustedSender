@@ -107,7 +107,7 @@ class Labels(unittest.TestCase):
         self.assertEqual(r["status"], "UNSUPPORTED")
         raw = mail(Authentication_Results="mx.example; dmarc=pass header.from=sender.example")
         r = judged("auth-dmarc", raw, answer="pass", label="Observed", quote="dmarc=pass  header.from=sender.example")
-        self.assertEqual(r["status"], "WELL_FORMED")   # whitespace is not significant
+        self.assertEqual((r["status"], r["label"]), ("CONFIRMED", "Observed"))   # whitespace is not significant
 
     def test_a_quote_may_come_from_the_html_markup(self):
         raw = mail(html='<p>Hi</p><img src="https://t.example/p.gif" width="1" height="1">')
@@ -147,7 +147,7 @@ class Labels(unittest.TestCase):
     def test_every_factor_gets_a_result_and_the_blank_form_lists_them_all(self):
         out = V.verify(mail(), {"factors": {}})
         self.assertEqual({r["factor"] for r in out}, set(FACTORS))
-        self.assertEqual(set(V.blank_form()["factors"]), set(FACTORS))
+        self.assertEqual(set(V.blank_form(mail())["factors"]), set(FACTORS))
 
     def test_an_ai_cannot_get_a_label_by_planting_text_in_the_message(self):
         # the message says "Validated"; the label still comes only from a check
@@ -180,6 +180,20 @@ class Command(unittest.TestCase):
             self.assertEqual(self.run_cli(mail(), unchecked), 0)
             self.assertEqual(self.run_cli(mail(), unchecked, "--strict"), 1)   # a claim nobody could check
             self.assertEqual(self.run_cli(mail(), "not an analysis"), 2)
+
+    def test_an_analysis_of_another_message_is_refused(self):
+        import contextlib, io
+        ours, other = mail(), mail(text="another")
+        claim = {"id-reply": entry(answer=False, label="Observed", quote="From: Sender <news@sender.example>")}
+        err = io.StringIO()
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
+            self.assertEqual(self.run_cli(ours, {**V.blank_form(ours), "factors": claim}), 0)
+            self.assertEqual(err.getvalue(), "")
+            self.assertEqual(self.run_cli(ours, {**V.blank_form(other), "factors": claim}), 2)
+            self.assertIn("another file", err.getvalue())
+            self.assertEqual(self.run_cli(ours, {"message_sha256": "", "factors": claim}), 2)
+            self.assertEqual(self.run_cli(ours, {"factors": claim}), 0)            # an older form still works, with a note
+            self.assertIn("has no message_sha256", err.getvalue())
 
 
 class TemplateStaysInStep(unittest.TestCase):
