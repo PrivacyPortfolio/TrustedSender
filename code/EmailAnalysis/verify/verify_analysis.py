@@ -26,6 +26,7 @@ the connecting address and HELO name read from the top Received line. An UNVERIF
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import sys
@@ -112,6 +113,9 @@ def judge(fid: str, entry, parsed: C.Parsed) -> dict:
 def verify(raw: bytes, analysis: dict, dns=None, ip: str | None = None, helo: str | None = None) -> list[dict]:
     if not isinstance(analysis, dict) or not isinstance(analysis.get("factors"), dict):
         raise ValueError('the analysis must be {"factors": {...}}')
+    claimed = analysis.get("message_sha256")
+    if claimed is not None and str(claimed).strip().lower() != message_sha256(raw):
+        raise ValueError("message_sha256 is not this message's: the analysis was made for another file, or the file has changed")
     parsed = C.Parsed(raw, dns=dns, ip=ip, helo=helo)
     results = []
     for fid, entry in analysis["factors"].items():
@@ -126,8 +130,13 @@ def verify(raw: bytes, analysis: dict, dns=None, ip: str | None = None, helo: st
     return results
 
 
-def blank_form() -> dict:
-    return {"factors": {fid: {"question": s["question"], "kind": s["kind"], "answer": None, "label": None,
+def message_sha256(raw: bytes) -> str:
+    """Of the file's bytes, so a copy saved again with other line endings has another one."""
+    return hashlib.sha256(raw).hexdigest()
+
+
+def blank_form(raw: bytes) -> dict:
+    return {"message_sha256": message_sha256(raw), "factors": {fid: {"question": s["question"], "kind": s["kind"], "answer": None, "label": None,
                               "quote": None, "clues": None, "confidence": None, "disprove": None}
                         for fid, s in FACTORS.items()}}
 
@@ -156,12 +165,15 @@ def main(argv=None) -> int:
         with open(a.message, "rb") as f:
             raw = f.read()
         if a.blank:
-            print(json.dumps(blank_form(), indent=2))
+            print(json.dumps(blank_form(raw), indent=2))
             return 0
         if not a.analysis:
             ap.error("an analysis file is required unless --blank")
         with open(a.analysis, encoding="utf-8") as f:
-            results = verify(raw, json.load(f), dns=Dns() if a.live else None, ip=a.ip, helo=a.helo)
+            analysis = json.load(f)
+        results = verify(raw, analysis, dns=Dns() if a.live else None, ip=a.ip, helo=a.helo)
+        if analysis.get("message_sha256") is None:
+            print("note: the analysis has no message_sha256, so nothing shows it was made for this message", file=sys.stderr)
         if a.share:
             if not a.prefs:
                 ap.error("--share needs --prefs")
