@@ -376,7 +376,8 @@ the owner.
     two; it should take this table as a parameter. The runner acts as you, which has the write access that 59 says no
     human should have; the code only does conditional puts, but nothing enforces it, so use it for the first events
     and move to a writer role. Both ran against real AWS on 2026-12-26: the table was deployed as stack `ts-events`, and the runner
-    logged `EmailSent` and `SentEmailArchived` for a message sent through SES.
+    logged `EmailSent` and `SentEmailArchived` for a message sent through SES. `code/TrustedSenderService/tail_events.py` prints the latest events with
+    local times and the Message-ID; it scans the whole table, so it needs an index or a query once the table is large.
 
 86. **A real send goes through our own code, and sends need a persistent store.**
     `code/TrustedSenderService/send_one.py` sends one message through `sent_log.send_and_log` and refuses any recipient or sender outside
