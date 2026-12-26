@@ -45,6 +45,10 @@ class Dns:
     def mx(self, name: str) -> list[str]:
         return [str(r.exchange).rstrip(".") for r in self._ask(name, "MX") or []]
 
+    def has_ds(self, name: str) -> bool:
+        """Does the parent zone hold a DS record, which is what makes a signed zone count?"""
+        return bool(self._ask(name, "DS"))
+
     def dkim_txt(self, name, timeout=5) -> bytes:
         """The shape dkimpy's dnsfunc wants: one record's bytes."""
         found = self.txt(name.decode() if isinstance(name, bytes) else name)

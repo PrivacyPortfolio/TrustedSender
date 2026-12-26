@@ -107,7 +107,7 @@ class Labels(unittest.TestCase):
         self.assertEqual(r["status"], "UNSUPPORTED")
         raw = mail(Authentication_Results="mx.example; dmarc=pass header.from=sender.example")
         r = judged("auth-dmarc", raw, answer="pass", label="Observed", quote="dmarc=pass  header.from=sender.example")
-        self.assertEqual(r["status"], "WELL_FORMED")   # whitespace is not significant
+        self.assertEqual((r["status"], r["label"]), ("CONFIRMED", "Observed"))   # whitespace is not significant
 
     def test_a_quote_may_come_from_the_html_markup(self):
         raw = mail(html='<p>Hi</p><img src="https://t.example/p.gif" width="1" height="1">')

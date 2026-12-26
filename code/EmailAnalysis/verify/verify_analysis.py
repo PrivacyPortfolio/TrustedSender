@@ -34,10 +34,14 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import checks as C  # noqa: E402
+import history_checks as H  # noqa: E402
+import live_checks as L  # noqa: E402
+import message_checks as M  # noqa: E402
 import share as S  # noqa: E402
 from dnsutil import Dns, DnsError  # noqa: E402
 from factors import FACTORS  # noqa: E402
 
+CHECKS = {**C.CHECKS, **M.CHECKS, **H.CHECKS, **L.CHECKS}      # one for every factor
 CLAIMABLE = ("Observed", "Inferred", "Unknown")
 CONFIDENCE = ("low", "medium", "high")
 FAILURES = ("CONTRADICTED", "UNSUPPORTED", "INVALID")
@@ -93,30 +97,30 @@ def judge(fid: str, entry, parsed: C.Parsed) -> dict:
             return done("INVALID", "Inferred needs what would disprove it")
         out["evidence"], out["confidence"] = "; ".join(clues), conf
 
-    check = C.CHECKS.get(fid)
-    seen = check(parsed) if check else None
+    seen = CHECKS[fid](parsed)
     if isinstance(seen, C.Undecided):
-        return done("UNVERIFIABLE", seen.reason)
-    if seen is None:
         if spec["best"] == "Validated":
-            return done("UNVERIFIABLE", "no check can decide this from the message alone")
-        return done("WELL_FORMED", "complete; not independently checked")
-    if seen.value != out["answer"]:
+            return done("UNVERIFIABLE", seen.reason)
+        return done("WELL_FORMED", f"complete; not independently checked: {seen.reason}")
+    if not seen.agrees(out["answer"]):
         if seen.provable:
             return done("CONTRADICTED", "a check shows the opposite")
         return done("UNCONFIRMED", "the check could not reproduce the claim, and cannot rule it out")
     if seen.provable:
-        return done("CONFIRMED", "a check agrees", label="Validated")
+        return done("CONFIRMED", "a check agrees", label="Validated" if spec["best"] == "Validated" else None)
+    if seen.why:
+        return done("NOT_CONTRADICTED", "a check found the same; it is not proof")
     return done("NOT_CONTRADICTED", "nothing found that contradicts it; absence is not proof")
 
 
-def verify(raw: bytes, analysis: dict, dns=None, ip: str | None = None, helo: str | None = None) -> list[dict]:
+def verify(raw: bytes, analysis: dict, dns=None, ip: str | None = None, helo: str | None = None,
+           src: C.Sources | None = None) -> list[dict]:
     if not isinstance(analysis, dict) or not isinstance(analysis.get("factors"), dict):
         raise ValueError('the analysis must be {"factors": {...}}')
     claimed = analysis.get("message_sha256")
     if claimed is not None and str(claimed).strip().lower() != message_sha256(raw):
         raise ValueError("message_sha256 is not this message's: the analysis was made for another file, or the file has changed")
-    parsed = C.Parsed(raw, dns=dns, ip=ip, helo=helo)
+    parsed = C.Parsed(raw, dns=dns, ip=ip, helo=helo, src=src)
     results = []
     for fid, entry in analysis["factors"].items():
         if fid not in FACTORS:
@@ -141,6 +145,26 @@ def blank_form(raw: bytes) -> dict:
                         for fid, s in FACTORS.items()}}
 
 
+def add_source_arguments(ap: argparse.ArgumentParser) -> None:
+    ap.add_argument("--live", action="store_true", help="also ask DNS, Spamhaus and the domain registry about the sender's domain")
+    ap.add_argument("--ip", help="the address that delivered the message, if the top Received line does not show it")
+    ap.add_argument("--helo", help="the name the delivering server gave itself, if the top Received line does not show it")
+    ap.add_argument("--history", nargs="*", default=[], help="your mail: mbox files, or folders of .eml files")
+    ap.add_argument("--me", nargs="*", default=[], help="your own addresses, to tell sent mail from received")
+    ap.add_argument("--request-date", type=H.parse_day, metavar="YYYY-MM-DD", help="the day you engaged or opted out")
+    ap.add_argument("--alias", nargs="*", default=[], help="an address you gave to this sender and nobody else")
+
+
+def sources(raw: bytes, a) -> C.Sources:
+    history = None
+    if a.history:
+        domain = C._from_domain(C.Parsed(raw))
+        if not domain:
+            raise ValueError("--history needs a message with a single From address")
+        history = H.History(a.history, H.registrable_domain(domain), a.me, a.alias)
+    return C.Sources(history, L.Rdap() if a.live else None, a.request_date, tuple(a.alias))
+
+
 def _write(path: str, obj) -> None:
     with open(path, "w", encoding="utf-8", newline="\n") as f:
         json.dump(obj, f, indent=2)
@@ -154,9 +178,7 @@ def main(argv=None) -> int:
     ap.add_argument("--blank", action="store_true", help="print the form for the AI and stop")
     ap.add_argument("--json", action="store_true", help="print results as JSON (private: includes reasons)")
     ap.add_argument("--strict", action="store_true")
-    ap.add_argument("--live", action="store_true", help="look up DNS for auth-spf and auth-dkim")
-    ap.add_argument("--ip", help="the address that delivered the message, if the top Received line does not show it")
-    ap.add_argument("--helo", help="the name the delivering server gave itself, if the top Received line does not show it")
+    add_source_arguments(ap)
     ap.add_argument("--prefs", help="your filled-in worksheet (HTML)")
     ap.add_argument("--share", help="write the shareable report here (needs --prefs)")
     ap.add_argument("--approve", nargs="*", default=[], help="inferred factors whose wording you reviewed")
@@ -171,7 +193,7 @@ def main(argv=None) -> int:
             ap.error("an analysis file is required unless --blank")
         with open(a.analysis, encoding="utf-8") as f:
             analysis = json.load(f)
-        results = verify(raw, analysis, dns=Dns() if a.live else None, ip=a.ip, helo=a.helo)
+        results = verify(raw, analysis, dns=Dns() if a.live else None, ip=a.ip, helo=a.helo, src=sources(raw, a))
         if analysis.get("message_sha256") is None:
             print("note: the analysis has no message_sha256, so nothing shows it was made for this message", file=sys.stderr)
         if a.share:

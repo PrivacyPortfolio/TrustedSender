@@ -24,6 +24,13 @@ from dnsutil import DnsError
 class Obs:
     value: object
     provable: bool = True
+    why: str = ""                  # what was seen, for a person to read
+    confidence: str | None = None  # for an Inferred factor, with what would disprove it
+    disprove: str | None = None
+    same: object = None            # optional: does a claimed answer say the same? The default is equality
+
+    def agrees(self, answer) -> bool:
+        return bool(self.same(answer)) if self.same else answer == self.value
 
 
 @dataclass
@@ -32,10 +39,23 @@ class Undecided:
     reason: str
 
 
+@dataclass
+class Sources:
+    """What a check may use besides the message and DNS. Everything is optional."""
+    history: object = None         # history_checks.History
+    rdap: object = None            # live_checks.Rdap
+    request_date: object = None    # the day the owner engaged or opted out
+    aliases: tuple = ()            # addresses given to this sender only
+
+    def known_domains(self):
+        return self.history.domains if self.history else ()
+
+
 class Parsed:
     """One message, read once."""
 
-    def __init__(self, raw: bytes, dns=None, ip: str | None = None, helo: str | None = None):
+    def __init__(self, raw: bytes, dns=None, ip: str | None = None, helo: str | None = None, src: Sources | None = None):
+        self.src = src or Sources()
         self.raw, self.dns, self.ip_override, self.helo_override = raw, dns, ip, helo
         self.msg = BytesParser(policy=policy.default).parsebytes(raw)
         self.html: list[str] = []
@@ -127,7 +147,7 @@ def id_reply(p: Parsed):
     if not sender:
         return Undecided("the message has no From address")
     reply = _addresses(p, "Reply-To")
-    return Obs(bool(reply) and reply != sender)
+    return Obs(bool(reply) and reply != sender, why="Reply-To and From compared" if reply else "there is no Reply-To")
 
 
 _DOMAIN = re.compile(r"(?:https?://)?((?:[a-z0-9-]+\.)+[a-z]{2,})(?![a-z0-9-])", re.I)
@@ -148,8 +168,9 @@ def con_links(p: Parsed):
         if shown and target.scheme in ("http", "https") and target.hostname:
             compared += 1
             if not _same_site(shown.group(1), target.hostname):
-                return Obs(False)
-    return Obs(True, provable=compared > 0)
+                return Obs(False, why=f"a link that shows {shown.group(1).lower()} goes to {target.hostname}")
+    return Obs(True, provable=compared > 0,
+               why=f"{compared} link(s) that name a site go there" if compared else "no link's text names a site, so there is nothing to compare")
 
 
 def con_files(p: Parsed):
@@ -158,8 +179,9 @@ def con_files(p: Parsed):
         if part.is_multipart():
             continue
         if part.get_content_disposition() == "attachment" or part.get_filename() or part.get_content_type() == "message/rfc822":
-            return Obs(True)
-    return Obs(tags(p).script)
+            return Obs(True, why="it has an attached part")
+    script = tags(p).script
+    return Obs(script, why="its HTML has a script" if script else "no attached part and no script")
 
 
 def trk_open(p: Parsed):
@@ -170,8 +192,8 @@ def trk_open(p: Parsed):
         style = img.get("style", "").lower().replace(" ", "")
         small = any(img.get(k, "").strip().lower().removesuffix("px") in ("0", "1") for k in ("width", "height"))
         if small or "display:none" in style or "width:1px" in style or "height:1px" in style:
-            return Obs(True)
-    return Obs(False, provable=False)
+            return Obs(True, why="it has a remote image that is tiny or hidden")
+    return Obs(False, provable=False, why="no tiny or hidden remote image was found; an ordinary image can also track opens")
 
 
 def opt_out(p: Parsed):
@@ -179,7 +201,8 @@ def opt_out(p: Parsed):
     Whether DKIM signs those headers, which the RFC requires, is not checked."""
     link = " ".join(str(v) for v in p.msg.get_all("List-Unsubscribe", []))
     post = " ".join(str(v) for v in p.msg.get_all("List-Unsubscribe-Post", []))
-    return Obs(bool(re.search(r"<\s*https://", link, re.I)) and "list-unsubscribe=one-click" in post.lower().replace(" ", ""))
+    return Obs(bool(re.search(r"<\s*https://", link, re.I)) and "list-unsubscribe=one-click" in post.lower().replace(" ", ""),
+               why="List-Unsubscribe and List-Unsubscribe-Post read")
 
 
 def _from_domain(p: Parsed):
@@ -195,6 +218,13 @@ def _related(a: str, b: str) -> bool:
 
 def _top_received(p: Parsed) -> str:
     return str(p.msg.get("Received") or "")
+
+
+def public_ip(text: str) -> bool:
+    try:
+        return ipaddress.ip_address(text).is_global
+    except ValueError:
+        return False
 
 
 def _receiver_ip(p: Parsed):
@@ -237,7 +267,7 @@ def auth_spf(p: Parsed):
     if verdict.result == "temperror":
         return Undecided(verdict.why)
     ok = verdict.result == "pass" and _related(domain.lower(), frm)
-    return Obs(ok, provable=ok)
+    return Obs(ok, provable=ok, why=f"SPF for {domain} gives {verdict.result} today" + ("" if ok else ", or does not align with From; it may have been different on the day"))
 
 
 def _classifier():
@@ -266,7 +296,7 @@ def auth_dkim(p: Parsed):
         ok, _ = tc.authenticate(p.raw, domain.lower(), p.dns.dkim_txt)
     except DnsError as exc:
         return Undecided(f"DNS lookup failed ({exc})")
-    return Obs(ok, provable=ok)
+    return Obs(ok, provable=ok, why="a signature that aligns with From verifies" if ok else "no aligned signature verifies today; this copy or the key may have changed")
 
 
 CHECKS = {"auth-spf": auth_spf, "auth-dkim": auth_dkim, "id-reply": id_reply, "con-links": con_links, "con-files": con_files, "trk-open": trk_open, "opt-out": opt_out}
