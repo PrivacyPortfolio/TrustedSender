@@ -217,6 +217,22 @@ class TemplateAgreesWithCodeTests(unittest.TestCase):
         self.assertNotIn("\nTransform:", cap)
         self.assertNotIn("AWS::IAM", cap)
 
+    def test_the_alert_topic_stack_keeps_no_address_and_only_accepts_alarms_from_this_account(self):
+        with open(os.path.join(SAM, "alarm-topic-template.yaml"), encoding="utf-8") as f:
+            alerts = f.read()
+        with open(os.path.join(SAM, "capture-template.yaml"), encoding="utf-8") as f:
+            cap = f.read()
+        self.assertRegex(alerts, r"AlertEmail:\n    Type: String\n    AllowedPattern")
+        self.assertNotRegex(alerts, r"\n    Default:")                              # no address, or any default, is kept
+        self.assertEqual([ln.strip() for ln in alerts.splitlines() if "@" in ln and "AllowedPattern" not in ln], [])  # no address anywhere
+        self.assertIn("Principal: {Service: cloudwatch.amazonaws.com}", alerts)
+        self.assertIn('"aws:SourceAccount": !Ref "AWS::AccountId"', alerts)
+        self.assertIn("Protocol: email", alerts)
+        self.assertNotIn("KmsMasterKey", alerts)                                   # alarms cannot publish to the AWS-managed key
+        self.assertNotIn("\nTransform:", alerts)
+        self.assertNotIn("AWS::IAM", alerts)
+        self.assertIn("AlarmTopicArn:", cap)                                       # the parameter the output is handed to
+
     def test_every_variable_the_applier_reads_is_set_by_the_template(self):
         block = self.text[self.text.index("  ApplierFunction:"):self.text.index("  ApplierStreamMapping:")]
         names = ["EVENTS_TABLE", "STATE_TABLE", "POLICY_BUCKET", "POLICY_KMS_KEY_ARN", "SYSTEM_ENTITY_ID",

@@ -1,0 +1,44 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  TrustedSender alerts: one SNS topic that CloudWatch alarms publish to, and an email subscription to it. Own stack, no
+  Lambda, no IAM role. Deploy with `aws cloudformation deploy` (no Transform) and pass AlertEmail. The address gets one
+  confirmation email; alerts arrive only after its link is clicked. Hand the AlertTopicArn output to the stacks that take an
+  AlarmTopicArn (capture-template.yaml does). The topic is not encrypted with a key of ours: CloudWatch alarms cannot publish
+  to a topic encrypted with the AWS-managed SNS key, and an alert names an alarm, not a message.
+
+Parameters:
+  AlertEmail:
+    Type: String
+    AllowedPattern: '^[^@\s]+@[^@\s]+$'
+    Description: Where alerts are sent. Passed at deploy time so that no address is kept in the repository.
+
+Resources:
+  AlertTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      DisplayName: TrustedSender alerts
+
+  AlertTopicPolicy:
+    Type: AWS::SNS::TopicPolicy
+    Properties:
+      Topics: [!Ref AlertTopic]
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: OnlyAlarmsInThisAccountPublish
+            Effect: Allow
+            Principal: {Service: cloudwatch.amazonaws.com}
+            Action: "sns:Publish"
+            Resource: !Ref AlertTopic
+            Condition:
+              StringEquals: {"aws:SourceAccount": !Ref "AWS::AccountId"}
+
+  AlertEmailSubscription:
+    Type: AWS::SNS::Subscription
+    Properties:
+      TopicArn: !Ref AlertTopic
+      Protocol: email
+      Endpoint: !Ref AlertEmail
+
+Outputs:
+  AlertTopicArn: {Value: !Ref AlertTopic, Description: "AlarmTopicArn of the stacks that raise alarms"}

@@ -62,6 +62,10 @@ yours to do or decide. What future work should know, but nobody has to fix, is u
     deploy of the archive step (until then `run_queue.py` runs it from a machine, 85); the first run of `run_queue.py` against the real queue; a check that
     hand-sent mail is DKIM-signed for an own domain; a sweep for `EmailSent` with no archived copy; bounce and complaint
     logging, which needs a durable `Message-ID` index because retry keys expire after seven days.
+    Alerts: `alarm-topic-template.yaml` creates an SNS topic with an email subscription (the address is a deploy parameter, never stored); pass its
+    `AlertTopicArn` as `AlarmTopicArn` to the capture stack so the dead-letter alarm reaches a person. The subscription needs one confirmation click.
+    `code/EmailAnalysis/intake/dead_letters.py` shows what is in the dead-letter queue (SQS id, receive count, SES message id; no address or body) and, with
+    `--purge --yes`, empties it; it refuses a queue not named DeadLetter. The SES setup notice ends up there once.
 29. **The Decision-Factors template links to a page that is gone.** `trustedsender-decision-factors.html`,
     `TrustedSender_Decision-Factors_Template.html`, the landing page `unsubscribe.html` and `TrustedSender.md` link to
     `trustedsender-unsubscribe-form.html`. The page is now `trustedsender-universal-unsubscribe.html`. Fix the links, and
@@ -375,7 +379,17 @@ the owner.
     counts only. Open: `template.yaml` still creates its own events table, so deploying it later would split the log in
     two; it should take this table as a parameter. The runner acts as you, which has the write access that 59 says no
     human should have; the code only does conditional puts, but nothing enforces it, so use it for the first events
-    and move to a writer role. Neither has run against real AWS.
+    and move to a writer role. Both ran against real AWS on 2026-12-26: the table was deployed as stack `ts-events`, and the runner
+    logged `EmailSent` and `SentEmailArchived` for a message sent through SES. `code/TrustedSenderService/tail_events.py` prints the latest events with
+    local times and the Message-ID; it scans the whole table, so it needs an index or a query once the table is large.
+
+86. **A real send goes through our own code, and sends need a persistent store.**
+    `code/TrustedSenderService/send_one.py` sends one message through `sent_log.send_and_log` and refuses any recipient or sender outside
+    `OWN_DOMAINS`. It needs an SES configuration set whose TlsPolicy is REQUIRE; `ses_identity.py` names `yo-ai-tls-required`, which did not
+    exist in the account until it was created by hand on 2026-12-26. The adapter's retry store is in memory (`InMemoryStore`, marked for tests only):
+    a repeat after a crash is not recognised as the same send, and `normalize_event` cannot map a bounce back to a task after a restart. A
+    persistent `MappingStore` (DynamoDB, conditional put) is the real fix and also what bounce and complaint logging needs. Open: build it; decide whether
+    `send_one.py` stays once a Lambda sends.
 
 ## Repository, documentation and hosting
 
