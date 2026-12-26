@@ -201,6 +201,22 @@ class TemplateAgreesWithCodeTests(unittest.TestCase):
         self.assertNotIn("\nTransform:", alone)
         self.assertNotIn("AWS::IAM", alone)
 
+    def test_the_capture_rule_can_join_the_rule_set_that_is_already_active(self):
+        """Only one SES rule set is active per region. With ExistingRuleSetName the stack adds its rule to that set, and the
+        three policies that name the rule's ARN must then name that set, not the one the stack would have created."""
+        with open(os.path.join(SAM, "capture-template.yaml"), encoding="utf-8") as f:
+            cap = f.read()
+        self.assertIn('ExistingRuleSetName:\n    Type: String\n    Default: ""', cap)      # the old behaviour stays the default
+        self.assertIn("  CaptureRuleSet:\n    Type: AWS::SES::ReceiptRuleSet\n    Condition: CreateRuleSet", cap)
+        self.assertIn("RuleSetName: !If [CreateRuleSet, !Ref CaptureRuleSet, !Ref ExistingRuleSetName]", cap)
+        arns = [ln for ln in cap.splitlines() if "receipt-rule-set/" in ln]
+        self.assertEqual(len(arns), 3)                                  # bucket, key and topic policies
+        self.assertTrue(all("receipt-rule-set/${Set}:" in ln for ln in arns), arns)
+        self.assertEqual(cap.count("Set: !If [CreateRuleSet, !Ref RuleSetName, !Ref ExistingRuleSetName]"), 3)
+        self.assertIn("After: !If [HasAfterRule, !Ref AfterRuleName, !Ref \"AWS::NoValue\"]", cap)
+        self.assertNotIn("\nTransform:", cap)
+        self.assertNotIn("AWS::IAM", cap)
+
     def test_every_variable_the_applier_reads_is_set_by_the_template(self):
         block = self.text[self.text.index("  ApplierFunction:"):self.text.index("  ApplierStreamMapping:")]
         names = ["EVENTS_TABLE", "STATE_TABLE", "POLICY_BUCKET", "POLICY_KMS_KEY_ARN", "SYSTEM_ENTITY_ID",

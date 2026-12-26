@@ -51,10 +51,15 @@ yours to do or decide. What future work should know, but nobody has to fix, is u
     copy. The bytes stay outside the repo, because they can hold personal data.
     Built, tested against mocks only: `sent_log.py` (send with a blind copy, log `EmailSent`) and `sent_archive.py`
     (log `SentEmailArchived`; log hand-sent copies as sent). The AWS side is `config/implementation_guides/aws/sam/
-    capture-template.yaml` (linted, never deployed): its own bucket and key, receipt rule, queue, dead-letter queue and
-    alarm. Setting its rule set active and adding the MX record stay by hand. Saving the same rule in the console failed
-    with "Could not write to bucket" against `yo-ai-mail`; the cause is unknown. Left: deploy the stack; packaging and
-    deploy of the archive step (until then `run_queue.py` runs it from a machine, 85); one real send to confirm the `Message-ID` form; a check that
+    capture-template.yaml` (deployed 2026-12-25 as stack `ts-capture`, with `ExistingRuleSetName=INBOUND_MAIL` because WorkMail's rule
+    set is the one active in us-east-1): its own bucket and key, receipt rule, queue, dead-letter queue and alarm. Setting its rule set active and adding the MX record stay by hand. Only one rule set can be active per region; where one is
+    already active (WorkMail's `INBOUND_MAIL`), `ExistingRuleSetName` adds the rule to it instead of creating a set. Saving the same rule in the console failed
+    with "Could not write to bucket" against `yo-ai-mail`; the cause is unknown; the stack wrote to its own bucket at once. Verified with real mail: a
+    message to the capture address is stored and announced on the queue, and a message sent through SES with a blind copy to it arrives with
+    `Message-ID` `<id@email.amazonses.com>` in both copies. The SES setup notice (`AMAZON_SES_SETUP_NOTIFICATION`) is also announced on the queue
+    whenever the rule is created or changed; `sent_archive.py` refuses it, so it ends in the dead-letter queue: purge it by hand, or accept it quietly if
+    that ever becomes noise. Left: packaging and
+    deploy of the archive step (until then `run_queue.py` runs it from a machine, 85); the first run of `run_queue.py` against the real queue; a check that
     hand-sent mail is DKIM-signed for an own domain; a sweep for `EmailSent` with no archived copy; bounce and complaint
     logging, which needs a durable `Message-ID` index because retry keys expire after seven days.
 29. **The Decision-Factors template links to a page that is gone.** `trustedsender-decision-factors.html`,

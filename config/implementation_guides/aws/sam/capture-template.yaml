@@ -4,6 +4,8 @@ Description: >-
   rule that stores it, and the queue, dead-letter queue and alarm sent_archive.py reads. Own stack, no Lambda, no IAM
   role. Two steps stay by hand: set the rule set active (CloudFormation cannot), and add the MX record unless
   HostedZoneId is given. Deploy with `aws cloudformation deploy` (no Transform), in the region SES receives mail in.
+  Only one rule set can be active per region. When one is already active (WorkMail's, say), give its name as
+  ExistingRuleSetName: the stack then adds its rule to that set, creates no rule set and needs no activation.
 
 Parameters:
   CaptureAddress:
@@ -16,6 +18,18 @@ Parameters:
     Description: >-
       A new rule set. Only one rule set can be active per region, and activating this one replaces the active one.
       Use a name no existing rule set has.
+  ExistingRuleSetName:
+    Type: String
+    Default: ""
+    Description: >-
+      Leave empty to create RuleSetName. Give the name of the rule set that is already active to add this stack's rule to
+      it instead (RuleSetName is then not used). Deleting the stack removes only this rule, never the set or its other rules.
+  AfterRuleName:
+    Type: String
+    Default: ""
+    Description: >-
+      Only with ExistingRuleSetName: the rule this one is placed after. Empty puts it first. It matches one address, takes
+      no stop action, and so does not change what any other rule receives.
   RuleName:
     Type: String
     Default: sent-capture
@@ -40,6 +54,8 @@ Parameters:
     Description: Optional SNS topic the dead-letter alarm notifies.
 
 Conditions:
+  CreateRuleSet: !Equals [!Ref ExistingRuleSetName, ""]
+  HasAfterRule: !Not [!Equals [!Ref AfterRuleName, ""]]
   AddMx: !Not [!Equals [!Ref HostedZoneId, ""]]
   HasAlarmTopic: !Not [!Equals [!Ref AlarmTopicArn, ""]]
 
@@ -67,7 +83,9 @@ Resources:
             Condition:
               StringEquals:
                 "AWS:SourceAccount": !Ref AWS::AccountId
-                "AWS:SourceArn": !Sub "arn:${AWS::Partition}:ses:${AWS::Region}:${AWS::AccountId}:receipt-rule-set/${RuleSetName}:receipt-rule/${RuleName}"
+                "AWS:SourceArn": !Sub
+                  - "arn:${AWS::Partition}:ses:${AWS::Region}:${AWS::AccountId}:receipt-rule-set/${Set}:receipt-rule/${RuleName}"
+                  - Set: !If [CreateRuleSet, !Ref RuleSetName, !Ref ExistingRuleSetName]
 
   CaptureBucket:
     Type: AWS::S3::Bucket
@@ -110,7 +128,9 @@ Resources:
             Condition:
               StringEquals:
                 "AWS:SourceAccount": !Ref AWS::AccountId
-                "AWS:SourceArn": !Sub "arn:${AWS::Partition}:ses:${AWS::Region}:${AWS::AccountId}:receipt-rule-set/${RuleSetName}:receipt-rule/${RuleName}"
+                "AWS:SourceArn": !Sub
+                  - "arn:${AWS::Partition}:ses:${AWS::Region}:${AWS::AccountId}:receipt-rule-set/${Set}:receipt-rule/${RuleName}"
+                  - Set: !If [CreateRuleSet, !Ref RuleSetName, !Ref ExistingRuleSetName]
 
   CaptureTopic:
     Type: AWS::SNS::Topic
@@ -130,7 +150,9 @@ Resources:
             Condition:
               StringEquals:
                 "AWS:SourceAccount": !Ref AWS::AccountId
-                "AWS:SourceArn": !Sub "arn:${AWS::Partition}:ses:${AWS::Region}:${AWS::AccountId}:receipt-rule-set/${RuleSetName}:receipt-rule/${RuleName}"
+                "AWS:SourceArn": !Sub
+                  - "arn:${AWS::Partition}:ses:${AWS::Region}:${AWS::AccountId}:receipt-rule-set/${Set}:receipt-rule/${RuleName}"
+                  - Set: !If [CreateRuleSet, !Ref RuleSetName, !Ref ExistingRuleSetName]
 
   CaptureDeadLetterQueue:
     Type: AWS::SQS::Queue
@@ -187,6 +209,7 @@ Resources:
 
   CaptureRuleSet:
     Type: AWS::SES::ReceiptRuleSet
+    Condition: CreateRuleSet
     Properties:
       RuleSetName: !Ref RuleSetName
 
@@ -194,7 +217,8 @@ Resources:
     Type: AWS::SES::ReceiptRule
     DependsOn: [CaptureBucketPolicy, CaptureTopicPolicy, CaptureKey]
     Properties:
-      RuleSetName: !Ref CaptureRuleSet
+      RuleSetName: !If [CreateRuleSet, !Ref CaptureRuleSet, !Ref ExistingRuleSetName]
+      After: !If [HasAfterRule, !Ref AfterRuleName, !Ref "AWS::NoValue"]
       Rule:
         Name: !Ref RuleName
         Enabled: true
@@ -223,4 +247,6 @@ Outputs:
   CaptureQueueArn: {Value: !GetAtt CaptureQueue.Arn}
   DeadLetterQueueArn: {Value: !GetAtt CaptureDeadLetterQueue.Arn}
   CaptureKeyArn: {Value: !GetAtt CaptureKey.Arn}
-  RuleSetName: {Value: !Ref RuleSetName, Description: "Set this rule set active in the SES console"}
+  RuleSetName:
+    Value: !If [CreateRuleSet, !Ref RuleSetName, !Ref ExistingRuleSetName]
+    Description: "The rule set holding the rule. Set it active in the SES console only if this stack created it"
