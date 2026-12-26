@@ -1,0 +1,119 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  TrustedSender bounce and complaint notices: an event destination on an SES configuration set that already exists, the
+  topic it publishes to, and the queue, dead-letter queue and alarm feedback_log.py reads. Own stack, no Lambda, no IAM
+  role. Deploy with `aws cloudformation deploy` (no Transform), in the region SES sends from. Deleting the stack removes
+  the event destination and leaves the configuration set. The notices hold recipient addresses until they are processed.
+
+Parameters:
+  ConfigurationSetName:
+    Type: String
+    AllowedPattern: '^[A-Za-z0-9_-]{1,64}$'
+    Description: The existing SES configuration set the sender uses (CONFIG_SET of send_one.py)
+  EventDestinationName:
+    Type: String
+    Default: ts-feedback
+    AllowedPattern: '^[A-Za-z0-9_-]{1,64}$'
+  RetentionSeconds:
+    Type: Number
+    Default: 1209600
+    MinValue: 60
+    MaxValue: 1209600
+    Description: How long the main queue keeps a notice (the default and the most SQS allows is 14 days).
+  AlarmTopicArn:
+    Type: String
+    Default: ""
+    AllowedPattern: '^(arn:\S+)?$'
+    Description: Optional SNS topic the dead-letter alarm notifies.
+
+Conditions:
+  HasAlarmTopic: !Not [!Equals [!Ref AlarmTopicArn, ""]]
+
+Resources:
+  FeedbackTopic:
+    Type: AWS::SNS::Topic
+
+  FeedbackTopicPolicy:
+    Type: AWS::SNS::TopicPolicy
+    Properties:
+      Topics: [!Ref FeedbackTopic]
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: SesPublishesOnlyThisConfigurationSetsNotices
+            Effect: Allow
+            Principal: {Service: ses.amazonaws.com}
+            Action: "sns:Publish"
+            Resource: !Ref FeedbackTopic
+            Condition:
+              StringEquals:
+                "AWS:SourceAccount": !Ref AWS::AccountId
+                "AWS:SourceArn": !Sub "arn:${AWS::Partition}:ses:${AWS::Region}:${AWS::AccountId}:configuration-set/${ConfigurationSetName}"
+
+  FeedbackDeadLetterQueue:                  # dead_letters.py purges only a queue with DeadLetter in its name
+    Type: AWS::SQS::Queue
+    Properties:
+      MessageRetentionPeriod: 1209600       # 14 days, the most SQS keeps
+      SqsManagedSseEnabled: true
+
+  FeedbackQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      MessageRetentionPeriod: !Ref RetentionSeconds
+      VisibilityTimeout: 60
+      SqsManagedSseEnabled: true
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt FeedbackDeadLetterQueue.Arn
+        maxReceiveCount: 5
+
+  FeedbackQueuePolicy:
+    Type: AWS::SQS::QueuePolicy
+    Properties:
+      Queues: [!Ref FeedbackQueue]
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: OnlyTheFeedbackTopicSends
+            Effect: Allow
+            Principal: {Service: sns.amazonaws.com}
+            Action: "sqs:SendMessage"
+            Resource: !GetAtt FeedbackQueue.Arn
+            Condition: {ArnEquals: {"aws:SourceArn": !Ref FeedbackTopic}}
+
+  FeedbackSubscription:
+    Type: AWS::SNS::Subscription
+    DependsOn: FeedbackQueuePolicy
+    Properties:
+      TopicArn: !Ref FeedbackTopic
+      Protocol: sqs
+      Endpoint: !GetAtt FeedbackQueue.Arn
+
+  FeedbackEventDestination:                 # last, so that nothing SES publishes is lost
+    Type: AWS::SES::ConfigurationSetEventDestination
+    DependsOn: [FeedbackTopicPolicy, FeedbackSubscription]
+    Properties:
+      ConfigurationSetName: !Ref ConfigurationSetName
+      EventDestination:
+        Name: !Ref EventDestinationName
+        Enabled: true
+        MatchingEventTypes: [bounce, complaint]
+        SnsDestination: {TopicARN: !Ref FeedbackTopic}
+
+  DeadLetterAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: A bounce or complaint notice was not logged and is waiting in the dead-letter queue.
+      Namespace: AWS/SQS
+      MetricName: ApproximateNumberOfMessagesVisible
+      Dimensions: [{Name: QueueName, Value: !GetAtt FeedbackDeadLetterQueue.QueueName}]
+      Statistic: Maximum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 0
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: !If [HasAlarmTopic, [!Ref AlarmTopicArn], !Ref "AWS::NoValue"]
+
+Outputs:
+  FeedbackQueueUrl: {Value: !Ref FeedbackQueue, Description: "--queue-url of run_queue.py --handler feedback_log"}
+  DeadLetterQueueUrl: {Value: !Ref FeedbackDeadLetterQueue, Description: "--queue-url of dead_letters.py"}
