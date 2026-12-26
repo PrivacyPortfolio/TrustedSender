@@ -81,6 +81,7 @@ class Message(unittest.TestCase):
 
     def test_id_platform(self):
         self.check("id-platform", mail(Return_Path="<b@em1.sendgrid.net>", DKIM_Signature="v=1; d=amazonses.com; s=x"), ["Amazon SES", "SendGrid"])
+        self.check("id-platform", mail(Return_Path="<b@paubox.com>"), ["Paubox"])
         self.check("id-platform", mail(Return_Path="<b@notsendgrid.net>"), None)
         self.check("id-platform", mail(text="sent with sendgrid.net"), None)                          # the body does not count
 
@@ -122,6 +123,19 @@ class Message(unittest.TestCase):
         m["Received"] = line.format("(using TLSv1.3 with cipher X)")                                    # below the receiver's own line
         m["From"] = SENDER
         self.check("inf-tls", m.as_bytes(), None)
+
+    def test_con_ask_reads_buttons_and_linked_images(self):
+        self.check("con-ask", link("https://x.example/", "Learn more"), "Learn more")
+        self.check("con-ask", link("https://x.example/", '<img src="https://x.example/a.png" alt="Use our app" width="300">'), "Use our app")
+        self.check("con-ask", link("https://x.example/", "A researcher says one leak remains"), None)
+        self.check("con-ask", link("https://x.example/", "How to connect your account"), None)
+        self.check("con-ask", mail("We use it to learn how you get on."), None)                         # button words count only in links
+
+    def test_trk_open_a_slightly_larger_pixel_is_still_a_pixel(self):
+        for attrs in ("width='2' height='2'", 'style="width: 1px; height: 1px"', 'height="1" width="600"'):
+            self.check("trk-open", mail(html=f'<img src="https://t.example/p" {attrs}>'), True)
+        for attrs in ('width="33"', 'height="3" width="600"', 'height="2"', 'style="max-width: 1px0; min-height:21px"', 'style="border-width:1px"', 'width="25" height="21"'):
+            self.check("trk-open", mail(html=f'<img src="https://t.example/p" {attrs}>'), None)
 
     def test_the_seven_older_checks_run_too(self):
         self.check("id-reply", mail(Reply_To="x@other.example"), True)
@@ -235,6 +249,46 @@ class History(unittest.TestCase):
     def test_id_imitate_knows_who_has_written_before(self):
         f = self.got("id-imitate", mail(day=1, frm="x@modern-shop.com"), raw=mail(frm="x@modem-shop.com"))
         self.assertIs(f["value"], True, f)
+
+
+def two(first, second, fid):
+    return got(fid, mail(html=first), src=C.Sources(other_copy=C.Parsed(mail(html=second, to="also-me@mine.example"))))
+
+
+class TwoCopies(unittest.TestCase):
+    PAGE = '<a href="https://t.example/{0}">Read</a><a href="https://s.example/">Home</a><a href="https://s.example/u/{1}">Unsubscribe</a>'
+
+    def test_links_that_differ_are_unique_to_the_recipient(self):
+        f = two(self.PAGE.format("aaa", 1), self.PAGE.format("bbb", 2), "trk-click")
+        self.assertEqual((f["value"], f["label"], f["confidence"]), (True, "Inferred", "high"), f)
+        self.assertIn("1 of 2 links differ", f["why"])
+        self.assertIn("t.example", f["why"])
+
+    def test_a_code_both_copies_share_is_not_unique_and_the_unsubscribe_link_does_not_count(self):
+        shared = "a8f7d6e5c4b3a2918273"
+        f = two(self.PAGE.format(shared, 1), self.PAGE.format(shared, 2), "trk-click")
+        self.assertEqual((f["value"], f["confidence"]), (False, "medium"), f)
+
+    def test_copies_that_do_not_line_up_are_not_compared(self):
+        self.assertIsNone(two(self.PAGE.format("aaa", 1), '<a href="https://t.example/b">Other</a>', "trk-click")["value"])
+
+    def test_an_image_with_another_address_in_each_copy_tracks_opens(self):
+        page = '<img src="https://s.example/logo.png" width="300"><img src="https://t.example/{}" width="600">'
+        self.assertEqual(two(page.format("a"), page.format("b"), "trk-open")["value"], True)
+        self.assertIsNone(two(page.format("a"), page.format("a"), "trk-open")["value"])
+
+    def test_the_command_refuses_a_copy_of_something_else(self):
+        with tempfile.TemporaryDirectory() as d:
+            def save(name, raw):
+                with open(os.path.join(d, name), "wb") as f:
+                    f.write(raw)
+                return os.path.join(d, name)
+            this = save("a.eml", mail())
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(F.main([this, "--compare", save("b.eml", mail(to="also-me@mine.example"))]), 0)
+                self.assertEqual(F.main([this, "--compare", save("c.eml", mail(to="also-me@mine.example", subject="Other"))]), 2)
+                self.assertEqual(F.main([this, "--compare", save("d.eml", mail(to="also-me@mine.example", frm="x@else.example"))]), 2)
+                self.assertEqual(F.main([this, "--compare", this]), 2)
 
 
 class FakeRdap:

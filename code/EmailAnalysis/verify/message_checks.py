@@ -97,7 +97,7 @@ PLATFORMS = {  # domain -> name, looked for in the parts of the message a sendin
     "exacttarget.com": "Salesforce Marketing Cloud", "ccsend.com": "Constant Contact", "constantcontact.com": "Constant Contact",
     "sparkpostmail.com": "SparkPost", "postmarkapp.com": "Postmark", "mtasv.net": "Postmark", "sendinblue.com": "Brevo",
     "mktomail.com": "Marketo", "customeriomail.com": "Customer.io", "pphosted.com": "Proofpoint", "mimecast.com": "Mimecast",
-    "outlook.com": "Microsoft 365", "onmicrosoft.com": "Microsoft 365", "google.com": "Google", "gmail.com": "Google"}
+    "outlook.com": "Microsoft 365", "onmicrosoft.com": "Microsoft 365", "google.com": "Google", "gmail.com": "Google", "paubox.com": "Paubox", "paubox.net": "Paubox"}
 
 
 def id_platform(p):
@@ -143,8 +143,12 @@ _ASK = re.compile(r"(?:^|[.!?:]\s+|\bplease\s+|\bto\s+)((?:click|tap|reply|respo
                   r"|update|register|buy|shop|order|donate|complete|submit|schedule|renew|upgrade|activate|join|book|rsvp|subscribe)\b[^.!?\n]{0,70})", re.I)
 
 
+_BUTTON = re.compile(r"(?:add|ask|check out|claim|connect|discover|explore|find out|get|install|join|learn|listen|read|request|see|start|try|use"
+                     r"|view|visit|watch)\b.{2,}", re.I)
+
+
 def con_ask(p):
-    """The first few requests: sentences and link texts that start with an action word."""
+    """The first few requests: sentences and link texts (or the text of a linked image) that start with an action word."""
     lines = [ln for t in p.text for ln in t.splitlines()] + [body(p)] + [t for _, t in links(p)]
     asks = []
     for line in lines:
@@ -152,6 +156,9 @@ def con_ask(p):
             ask = C.squash(m.group(1))
             if not any(ask.lower() in a.lower() or a.lower() in ask.lower() for a in asks):
                 asks.append(ask)
+    for text in C.tags(p).labels:
+        if len(text) <= 80 and _BUTTON.match(text) and not any(text.lower() in a.lower() for a in asks):
+            asks.append(text)
     if not asks:
         return Undecided("no request was recognized (English only)")
 
@@ -168,9 +175,28 @@ def _fingerprints(address: str) -> dict[str, str]:
     return out
 
 
+def _compare_links(p, other):
+    """Links are paired by position. An unsubscribe link is left out: it has to be personal."""
+    ours, theirs = links(p), links(other)
+    if [t for _, t in ours] != [t for _, t in theirs]:
+        return Undecided("the two copies do not have the same links in the same order")
+    pairs = [(a, b) for (a, text), (b, _) in zip(ours, theirs) if not re.search(r"unsubscribe|opt[ -]?out|preferences", text, re.I)]
+    if not pairs:
+        return Undecided("the copies have no links to compare")
+    changed = [a for a, b in pairs if a != b]
+    why = f"{len(changed)} of {len(pairs)} links differ between the two copies (unsubscribe links not counted)"
+    if changed:
+        hosts = sorted({urlparse(a).hostname or "?" for a in changed})
+        return Obs(True, provable=False, why=f"{why}, through {', '.join(hosts[:3])}", confidence="high",
+                   disprove="the codes belonging to a batch of recipients, which a third copy with the same codes would show")
+    return Obs(False, provable=False, why=why, confidence="medium", disprove="a third copy whose links differ")
+
+
 def trk_click(p):
     """Your address (plain, encoded or hashed) in a link is a strong clue; a long mixed code is a weak one, because
     every recipient may get the same code."""
+    if p.src.other_copy:
+        return _compare_links(p, p.src.other_copy)
     mine = {a for h in ("To", "Delivered-To", "X-Original-To") for a in C._addresses(p, h)
             if re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", a)}               # a fragment of an address would match anything
     urls = [unquote(h) for h, _ in links(p)]

@@ -46,6 +46,7 @@ class Sources:
     rdap: object = None            # live_checks.Rdap
     request_date: object = None    # the day the owner engaged or opted out
     aliases: tuple = ()            # addresses given to this sender only
+    other_copy: object = None      # Parsed: the same mailing as another address received it
 
     def known_domains(self):
         return self.history.domains if self.history else ()
@@ -107,14 +108,17 @@ class _Tags(HTMLParser):
     def __init__(self):
         super().__init__(convert_charrefs=True)
         self.anchors, self.images, self.script = [], [], False
+        self.labels = []           # each web link's text, or its image's alt text when it has none
         self._open = None
 
     def handle_starttag(self, tag, attrs):
         a = {k: (v or "") for k, v in attrs}
         if tag == "a":
-            self._open = [a.get("href", ""), []]
+            self._open, self._alt = [a.get("href", ""), []], ""
         elif tag == "img":
             self.images.append(a)
+            if self._open:
+                self._alt = a.get("alt", "")
         elif tag == "script":
             self.script = True
         if any(k.startswith("on") for k in a) or a.get("href", "").strip().lower().startswith("javascript:"):
@@ -122,7 +126,10 @@ class _Tags(HTMLParser):
 
     def handle_endtag(self, tag):
         if tag == "a" and self._open:
-            self.anchors.append((self._open[0], " ".join(self._open[1])))
+            text = " ".join(self._open[1])
+            self.anchors.append((self._open[0], text))
+            if self._open[0].strip().lower().startswith(("http://", "https://")):
+                self.labels.append(squash(text) or squash(self._alt))
             self._open = None
 
     def handle_data(self, data):
@@ -185,14 +192,21 @@ def con_files(p: Parsed):
 
 
 def trk_open(p: Parsed):
-    """True if the HTML has a remote image that is 0 or 1 pixel wide or high, or hidden. False proves nothing."""
+    """True if the HTML has a remote image that is 0 or 1 pixel wide or high, at most 3 both ways, or hidden,
+    or one whose address differs in another recipient's copy. False proves nothing."""
     for img in tags(p).images:
         if not img.get("src", "").strip().lower().startswith(("http://", "https://")):
             continue
         style = img.get("style", "").lower().replace(" ", "")
-        small = any(img.get(k, "").strip().lower().removesuffix("px") in ("0", "1") for k in ("width", "height"))
-        if small or "display:none" in style or "width:1px" in style or "height:1px" in style:
+        size = [img.get(k, "").strip().lower().removesuffix("px") for k in ("width", "height")]
+        small = any(s in ("0", "1") for s in size) or all(s in ("0", "1", "2", "3") for s in size)   # one thin side can be a spacer
+        if small or "display:none" in style or re.search(r"(?:^|;)(?:width|height):[01]px", style):
             return Obs(True, why="it has a remote image that is tiny or hidden")
+    if p.src.other_copy:
+        mine, theirs = ([i.get("src", "").strip() for i in tags(c).images] for c in (p, p.src.other_copy))
+        changed = [a for a, b in zip(mine, theirs) if a != b] if len(mine) == len(theirs) else []
+        if any(a.lower().startswith(("http://", "https://")) for a in changed):
+            return Obs(True, why=f"{len(changed)} of {len(mine)} images have another address in the other copy")
     return Obs(False, provable=False, why="no tiny or hidden remote image was found; an ordinary image can also track opens")
 
 
@@ -217,7 +231,8 @@ def _related(a: str, b: str) -> bool:
 
 
 def _top_received(p: Parsed) -> str:
-    return str(p.msg.get("Received") or "")
+    """The first line, from the top, that says who the mail came from. Gmail puts an internal line without that above it."""
+    return next((str(v) for v in p.msg.get_all("Received", []) if re.match(r"\s*from\s", str(v), re.I)), "")
 
 
 def public_ip(text: str) -> bool:

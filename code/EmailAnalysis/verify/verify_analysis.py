@@ -153,6 +153,20 @@ def add_source_arguments(ap: argparse.ArgumentParser) -> None:
     ap.add_argument("--me", nargs="*", default=[], help="your own addresses, to tell sent mail from received")
     ap.add_argument("--request-date", type=H.parse_day, metavar="YYYY-MM-DD", help="the day you engaged or opted out")
     ap.add_argument("--alias", nargs="*", default=[], help="an address you gave to this sender and nobody else")
+    ap.add_argument("--compare", metavar="OTHER.eml", help="the same mailing as another address of yours received it")
+
+
+def other_copy(raw: bytes, path: str) -> C.Parsed:
+    with open(path, "rb") as f:
+        this, other = C.Parsed(raw), C.Parsed(f.read())
+
+    def mailing(p):
+        return C._from_domain(p), C.squash(str(p.msg.get("Subject") or ""))
+    if mailing(this) != mailing(other):
+        raise ValueError("--compare needs the same mailing: the From domain and the Subject must match")
+    if C._addresses(this, "To") == C._addresses(other, "To"):
+        raise ValueError("--compare needs a copy sent to another address; these two have the same To")
+    return other
 
 
 def sources(raw: bytes, a) -> C.Sources:
@@ -162,7 +176,7 @@ def sources(raw: bytes, a) -> C.Sources:
         if not domain:
             raise ValueError("--history needs a message with a single From address")
         history = H.History(a.history, H.registrable_domain(domain), a.me, a.alias)
-    return C.Sources(history, L.Rdap() if a.live else None, a.request_date, tuple(a.alias))
+    return C.Sources(history, L.Rdap() if a.live else None, a.request_date, tuple(a.alias), other_copy(raw, a.compare) if a.compare else None)
 
 
 def _write(path: str, obj) -> None:

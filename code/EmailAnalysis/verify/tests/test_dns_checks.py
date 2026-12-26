@@ -78,6 +78,14 @@ class Spf(unittest.TestCase):
         r = C.auth_spf(C.Parsed(raw, dns=FakeDns(txt=txt), helo="h.example"))
         self.assertEqual((r.value, r.provable), (True, True))
 
+    def test_an_internal_line_without_a_sender_is_passed_over(self):
+        m = EmailMessage()
+        m["Return-Path"] = "<bounce@mail.sender.example>"
+        m["Received"] = "by 2002:a17:505:81d2:: with SMTP id x; Wed, 28 Oct 2026 17:00:18 +0000"
+        m["Received"] = GOOD
+        m["From"] = "news@sender.example"
+        self.assertEqual(spf_obs(m.as_bytes()), (True, True))
+
     def test_only_the_top_received_line_names_the_address(self):
         # a forged line lower down names a permitted address; the top line, which the receiver wrote, does not
         raw = mail(GOOD.replace("93.184.216.10", "8.8.4.4"))
