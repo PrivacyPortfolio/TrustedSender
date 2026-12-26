@@ -3,8 +3,9 @@
 sent_log.py -- send through SES with a blind copy to the capture address, then log EmailSent.
 
 SES sets the Message-ID header itself and returns only its own id, so the header is built here from that id. The
-form used is UNVERIFIED: send one message and compare the received header. If it is wrong, the archive step finds no
-EmailSent for the captured copy and the notification goes to the dead-letter queue.
+form is confirmed for us-east-1 (2026-12-26): a message sent through SES carried `<id@email.amazonses.com>`, in the
+recipient's copy and in the stored blind copy alike. It is not confirmed for other regions. If it is wrong, the archive
+step finds no EmailSent for the captured copy and the notification goes to the dead-letter queue.
 
 If logging fails after SES accepted the message, call again with the same idempotency key: the adapter does not send
 twice, and the event is logged.
