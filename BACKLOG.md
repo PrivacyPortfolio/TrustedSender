@@ -62,6 +62,8 @@ yours to do or decide. What future work should know, but nobody has to fix, is u
     deploy of the archive step (until then `run_queue.py` runs it from a machine, 85); the first run of `run_queue.py` against the real queue; a check that
     hand-sent mail is DKIM-signed for an own domain; a sweep for `EmailSent` with no archived copy; bounce and complaint
     logging, which needs a durable `Message-ID` index because retry keys expire after seven days.
+    Alerts: `alarm-topic-template.yaml` creates an SNS topic with an email subscription (the address is a deploy parameter, never stored); pass its
+    `AlertTopicArn` as `AlarmTopicArn` to the capture stack so the dead-letter alarm reaches a person. The subscription needs one confirmation click.
 29. **The Decision-Factors template links to a page that is gone.** `trustedsender-decision-factors.html`,
     `TrustedSender_Decision-Factors_Template.html`, the landing page `unsubscribe.html` and `TrustedSender.md` link to
     `trustedsender-unsubscribe-form.html`. The page is now `trustedsender-universal-unsubscribe.html`. Fix the links, and
