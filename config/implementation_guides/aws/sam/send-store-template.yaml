@@ -1,0 +1,34 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  TrustedSender send store: the DynamoDB table that remembers which sends were made, so a repeated send is recognised
+  after a restart and an SES id can be mapped back to the send. Own stack, no Lambda, no IAM role. Deploy with
+  `aws cloudformation deploy` (no Transform), in the region SES sends from. Items expire after RetentionDays; DynamoDB
+  removes them within about two days after that. The table is kept if the stack is deleted.
+
+Parameters:
+  RetentionDays:
+    Type: Number
+    Default: 90
+    MinValue: 1
+    MaxValue: 3650
+    Description: How long a send is remembered. A bounce or complaint that arrives later than this cannot be mapped to its send.
+
+Resources:
+  SendStoreTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - {AttributeName: pk, AttributeType: S}
+      KeySchema:
+        - {AttributeName: pk, KeyType: HASH}
+      TimeToLiveSpecification:
+        AttributeName: expires_at
+        Enabled: true
+
+Outputs:
+  SendStoreTableName: {Value: !Ref SendStoreTable, Description: "SEND_STORE_TABLE for send_one.py"}
+  SendStoreTableArn: {Value: !GetAtt SendStoreTable.Arn}
+  RetentionDays: {Value: !Ref RetentionDays, Description: "Set SEND_STORE_DAYS of the sending code to the same value"}
