@@ -64,6 +64,8 @@ yours to do or decide. What future work should know, but nobody has to fix, is u
     logging, which needs a durable `Message-ID` index because retry keys expire after seven days.
     Alerts: `alarm-topic-template.yaml` creates an SNS topic with an email subscription (the address is a deploy parameter, never stored); pass its
     `AlertTopicArn` as `AlarmTopicArn` to the capture stack so the dead-letter alarm reaches a person. The subscription needs one confirmation click.
+    `code/EmailAnalysis/intake/dead_letters.py` shows what is in the dead-letter queue (SQS id, receive count, SES message id; no address or body) and, with
+    `--purge --yes`, empties it; it refuses a queue not named DeadLetter. The SES setup notice ends up there once.
 29. **The Decision-Factors template links to a page that is gone.** `trustedsender-decision-factors.html`,
     `TrustedSender_Decision-Factors_Template.html`, the landing page `unsubscribe.html` and `TrustedSender.md` link to
     `trustedsender-unsubscribe-form.html`. The page is now `trustedsender-universal-unsubscribe.html`. Fix the links, and
