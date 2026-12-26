@@ -12,7 +12,9 @@ Environment (set in the shell; nothing is read from a file):
   --new-entity), OWN_DOMAINS (comma-separated), SENDER (the From address), CAPTURE_BCC (the capture address),
   CONFIG_SET (an SES configuration set whose TlsPolicy is REQUIRE).
 
-The retry store is in memory, so a repeat after a crash is not recognised as the same send; the EmailSent event still is.
+SEND_STORE_TABLE (optional, with SEND_STORE_DAYS, default 90) names the send store table of send-store-template.yaml. With it, the
+SES id of the send is kept so a later bounce can be mapped back to it; without it the store is in memory and is lost when the
+program ends. The EmailSent event is logged either way.
 Prints the SES id and the event id, never a message body. An error from AWS is printed as AWS gives it, and may name an address.
 """
 from __future__ import annotations
@@ -44,7 +46,7 @@ def outside(addresses: list[str], own: list[str]) -> list[str]:
     return bad
 
 
-def main(argv=None, *, environ=None, ses_client=None, service=None, region: str | None = None) -> int:
+def main(argv=None, *, environ=None, ses_client=None, service=None, region: str | None = None, send_store=None) -> int:
     env = os.environ if environ is None else environ
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--to", nargs="+", required=True, help="one or more recipients, all in OWN_DOMAINS")
@@ -75,7 +77,13 @@ def main(argv=None, *, environ=None, ses_client=None, service=None, region: str 
         if not region:
             print("error: set AWS_DEFAULT_REGION", file=sys.stderr)
             return 2
-        adapter = ta.SesAdapter(region, env["CONFIG_SET"], ta.InMemoryStore(), client=ses_client,
+        if env.get("SEND_STORE_TABLE") and send_store is None:
+            import boto3
+
+            import dynamodb_send_store as dss
+            send_store = dss.DynamoMappingStore(boto3.client("dynamodb"), env["SEND_STORE_TABLE"],
+                                                int(env.get("SEND_STORE_DAYS") or dss.DEFAULT_DAYS))
+        adapter = ta.SesAdapter(region, env["CONFIG_SET"], send_store or ta.InMemoryStore(), client=ses_client,
                                 capture_bcc=env["CAPTURE_BCC"], is_suppressed=lambda address: False)
         message_id = idmint.mint_event_id()[0]            # a UUIDv7, which is the message-id format
         request = ta.SendRequest(task_id=str(uuid.uuid4()), message_id=message_id, idempotency_key=f"send-one|{message_id}",

@@ -383,13 +383,14 @@ the owner.
     logged `EmailSent` and `SentEmailArchived` for a message sent through SES. `code/TrustedSenderService/tail_events.py` prints the latest events with
     local times and the Message-ID; it scans the whole table, so it needs an index or a query once the table is large.
 
-86. **A real send goes through our own code, and sends need a persistent store.**
+86. **A real send goes through our own code, and sends are remembered.**
     `code/TrustedSenderService/send_one.py` sends one message through `sent_log.send_and_log` and refuses any recipient or sender outside
     `OWN_DOMAINS`. It needs an SES configuration set whose TlsPolicy is REQUIRE; `ses_identity.py` names `yo-ai-tls-required`, which did not
-    exist in the account until it was created by hand on 2026-12-26. The adapter's retry store is in memory (`InMemoryStore`, marked for tests only):
-    a repeat after a crash is not recognised as the same send, and `normalize_event` cannot map a bounce back to a task after a restart. A
-    persistent `MappingStore` (DynamoDB, conditional put) is the real fix and also what bounce and complaint logging needs. Open: build it; decide whether
-    `send_one.py` stays once a Lambda sends.
+    exist in the account until it was created by hand on 2026-12-26. With `SEND_STORE_TABLE` set it keeps each send in the DynamoDB send store
+    (`send-store-template.yaml`, `dynamodb_send_store.py`): a repeat is recognised after a restart, and `normalize_event` maps a bounce's SES id
+    back to its task and message. Items expire after `RetentionDays` (default 90); a bounce later than that is not mapped. Open: deploy the table
+    and send once with it; the store is not yet used by bounce and complaint logging, which is still to be built; decide whether `send_one.py`
+    stays once a Lambda sends; give the sender a writer role limited to this table.
 
 ## Repository, documentation and hosting
 

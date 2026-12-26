@@ -233,6 +233,21 @@ class TemplateAgreesWithCodeTests(unittest.TestCase):
         self.assertNotIn("AWS::IAM", alerts)
         self.assertIn("AlarmTopicArn:", cap)                                       # the parameter the output is handed to
 
+    def test_the_send_store_table_matches_what_the_store_writes(self):
+        with open(os.path.join(SAM, "send-store-template.yaml"), encoding="utf-8") as f:
+            table = f.read()
+        with open(os.path.join(ROOT, "code", "TrustedSenderService", "dynamodb_send_store.py"), encoding="utf-8") as f:
+            store = f.read()
+        for fact in ("PAY_PER_REQUEST", "DeletionPolicy: Retain", "AttributeName: expires_at", "{AttributeName: pk, KeyType: HASH}",
+                     "RetentionDays:"):
+            self.assertIn(fact, table)
+        self.assertIn("expires_at", store)                                           # the attribute DynamoDB's TTL reads
+        self.assertIn("DEFAULT_DAYS = 90", store)
+        self.assertIn("Default: 90", table)                                          # the same default on both sides
+        self.assertNotIn("\nTransform:", table)
+        self.assertNotIn("AWS::IAM", table)
+        self.assertNotIn("AWS::Lambda", table)
+
     def test_every_variable_the_applier_reads_is_set_by_the_template(self):
         block = self.text[self.text.index("  ApplierFunction:"):self.text.index("  ApplierStreamMapping:")]
         names = ["EVENTS_TABLE", "STATE_TABLE", "POLICY_BUCKET", "POLICY_KMS_KEY_ARN", "SYSTEM_ENTITY_ID",
