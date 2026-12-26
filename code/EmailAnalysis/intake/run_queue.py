@@ -31,7 +31,7 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
-HANDLERS = {"sent_archive": "sent_archive", "classify_chain": "classify_chain"}
+HANDLERS = {"sent_archive": "sent_archive", "classify_chain": "classify_chain", "feedback_log": "feedback_log"}
 
 
 def lambda_event(messages: list[dict]) -> dict:

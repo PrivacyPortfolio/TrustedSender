@@ -248,6 +248,22 @@ class TemplateAgreesWithCodeTests(unittest.TestCase):
         self.assertNotIn("AWS::IAM", table)
         self.assertNotIn("AWS::Lambda", table)
 
+    def test_the_feedback_stack_joins_an_existing_configuration_set_and_only_hears_from_it(self):
+        with open(os.path.join(SAM, "feedback-template.yaml"), encoding="utf-8") as f:
+            fb = f.read()
+        self.assertNotIn("Type: AWS::SES::ConfigurationSet\n", fb)                    # it must not create or replace the set
+        self.assertIn("MatchingEventTypes: [bounce, complaint]", fb)
+        self.assertIn('"AWS:SourceAccount": !Ref AWS::AccountId', fb)
+        self.assertIn(":configuration-set/${ConfigurationSetName}\"", fb)
+        self.assertIn('Condition: {ArnEquals: {"aws:SourceArn": !Ref FeedbackTopic}}', fb)
+        self.assertIn("DependsOn: [FeedbackTopicPolicy, FeedbackSubscription]", fb)   # SES may publish only once the queue listens
+        self.assertEqual(fb.count("SqsManagedSseEnabled: true"), 2)                  # the notices hold addresses
+        self.assertIn("  FeedbackDeadLetterQueue:", fb)                              # dead_letters.py needs DeadLetter in the name
+        self.assertEqual([ln for ln in fb.splitlines() if "@" in ln], [])            # no address
+        self.assertNotIn("\nTransform:", fb)
+        self.assertNotIn("AWS::IAM", fb)
+        self.assertNotIn("AWS::Lambda", fb)
+
     def test_every_variable_the_applier_reads_is_set_by_the_template(self):
         block = self.text[self.text.index("  ApplierFunction:"):self.text.index("  ApplierStreamMapping:")]
         names = ["EVENTS_TABLE", "STATE_TABLE", "POLICY_BUCKET", "POLICY_KMS_KEY_ARN", "SYSTEM_ENTITY_ID",

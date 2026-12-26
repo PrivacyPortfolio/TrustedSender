@@ -34,6 +34,7 @@ import transport_adapter as ta  # noqa: E402
 import trusted_sender_service as tss  # noqa: E402
 
 NEEDED = ("TABLE_NAME", "SYSTEM_ENTITY_ID", "OWN_DOMAINS", "SENDER", "CAPTURE_BCC", "CONFIG_SET")
+SIMULATE = {"bounce": "bounce@simulator.amazonses.com", "complaint": "complaint@simulator.amazonses.com"}  # SES's own test mailboxes
 
 
 def outside(addresses: list[str], own: list[str]) -> list[str]:
@@ -49,7 +50,10 @@ def outside(addresses: list[str], own: list[str]) -> list[str]:
 def main(argv=None, *, environ=None, ses_client=None, service=None, region: str | None = None, send_store=None) -> int:
     env = os.environ if environ is None else environ
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--to", nargs="+", required=True, help="one or more recipients, all in OWN_DOMAINS")
+    who = ap.add_mutually_exclusive_group(required=True)
+    who.add_argument("--to", nargs="+", help="one or more recipients, all in OWN_DOMAINS")
+    who.add_argument("--simulate", choices=sorted(SIMULATE),
+                     help="send to SES's test mailbox for a bounce or a complaint instead; needs SEND_STORE_TABLE")
     ap.add_argument("--subject", required=True)
     ap.add_argument("--text", required=True)
     a = ap.parse_args(argv)
@@ -59,9 +63,13 @@ def main(argv=None, *, environ=None, ses_client=None, service=None, region: str 
         print(f"error: set {', '.join(missing)} (see the top of send_one.py)", file=sys.stderr)
         return 2
     own = [d.strip().lower() for d in env["OWN_DOMAINS"].split(",") if d.strip()]
-    refused = outside([*a.to, env["SENDER"]], own)
+    to = [SIMULATE[a.simulate]] if a.simulate else list(a.to)
+    refused = outside([*(a.to or []), env["SENDER"]], own)
     if refused:
         print(f"error: {len(refused)} address(es) are outside OWN_DOMAINS; nothing was sent", file=sys.stderr)
+        return 2
+    if a.simulate and not (env.get("SEND_STORE_TABLE") or send_store):
+        print("error: set SEND_STORE_TABLE; without it the notice cannot be matched to this send. Nothing was sent", file=sys.stderr)
         return 2
 
     try:
@@ -87,7 +95,7 @@ def main(argv=None, *, environ=None, ses_client=None, service=None, region: str 
                                 capture_bcc=env["CAPTURE_BCC"], is_suppressed=lambda address: False)
         message_id = idmint.mint_event_id()[0]            # a UUIDv7, which is the message-id format
         request = ta.SendRequest(task_id=str(uuid.uuid4()), message_id=message_id, idempotency_key=f"send-one|{message_id}",
-                                 sender=env["SENDER"], to=list(a.to), subject=a.subject, text=a.text)
+                                 sender=env["SENDER"], to=to, subject=a.subject, text=a.text)
         sent, logged = sent_log.send_and_log(adapter, service, request, system_entity=env["SYSTEM_ENTITY_ID"], region=region)
     except Exception as exc:                              # the AWS client's own errors are short and carry no message text
         print(f"error: {type(exc).__name__}: {exc}", file=sys.stderr)
