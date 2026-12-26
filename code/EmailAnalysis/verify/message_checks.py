@@ -52,7 +52,7 @@ def signals(msg, text: str) -> dict[str, list[str]]:
 def auth_dmarc(p):
     """The dmarc= result in the topmost Authentication-Results header. Lower ones can be the sender's own."""
     top = str(p.msg.get("Authentication-Results") or "")
-    found = re.search(r"\bdmarc\s*=\s*([a-z]+)", top, re.I)
+    found = re.search(r"(?<![\w.-])dmarc\s*=\s*([a-z]+)", top, re.I)
     if not found:
         return Undecided("the topmost Authentication-Results header gives no DMARC result" if top else
                          "the message has no Authentication-Results header")

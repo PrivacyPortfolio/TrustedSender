@@ -36,6 +36,7 @@ USAGE:
 import argparse
 import csv
 import re
+import sys
 
 
 # Domains that are relaying/hosting on behalf of a SPECIFIC OTHER
@@ -94,6 +95,10 @@ CORPORATE_SUFFIXES_TO_STRIP = {
 }
 
 
+# Of those, the ones safe to cut from the end of a joined-up name. "co" and "global" are not: Costco, Cisco, Sysco.
+JOINED_SUFFIXES = ("incorporated", "corporation", "holdings", "group", "corp", "inc", "llc", "ltd")
+
+
 def strip_noise_prefixes(domain_parts: list) -> list:
     """Remove leading subdomain labels that are known noise (email.,
     notifications., etc.), stopping at the first label that isn't noise."""
@@ -110,7 +115,8 @@ def registrable_domain(full_domain: str) -> str:
     hardcoded list; not exhaustive for every ccTLD, but covers the
     overwhelming majority of business email domains."""
     parts = full_domain.lower().split(".")
-    two_part_tlds = {"co.uk", "com.au", "co.jp", "com.br", "co.nz", "com.mx"}
+    two_part_tlds = {"co.uk", "com.au", "co.jp", "com.br", "co.nz", "com.mx", "org.uk", "gov.uk", "ac.uk", "nhs.uk", "org.au",
+                     "gov.au", "net.au", "edu.au", "govt.nz", "org.nz", "co.in", "co.za", "co.kr", "com.sg", "com.hk"}
     if len(parts) >= 3 and ".".join(parts[-2:]) in two_part_tlds:
         return ".".join(parts[-3:])
     if len(parts) >= 2:
@@ -122,9 +128,12 @@ def guess_org_name(core_token: str) -> str:
     """Clean up a domain's core token into a readable org name guess:
     strip common corporate suffixes, title-case it."""
     token = core_token
-    for suffix in CORPORATE_SUFFIXES_TO_STRIP:
+    while "-" in token and token.rpartition("-")[2] in CORPORATE_SUFFIXES_TO_STRIP:
+        token = token.rpartition("-")[0]
+    for suffix in JOINED_SUFFIXES:
         if token.endswith(suffix) and len(token) > len(suffix) + 2:
             token = token[: -len(suffix)]
+            break
     return token.strip("-_").title() if token else core_token.title()
 
 
@@ -181,19 +190,26 @@ def infer_organization(domain: str):
     )
 
 
-def main():
+def main() -> int:
     parser = argparse.ArgumentParser(description="Add organization-guess columns to a sender_report.csv")
     parser.add_argument("report_csv", help="Path to sender_report.csv from mbox_sender_analysis.py")
     parser.add_argument("--out", default="report_with_org.csv", help="Output CSV path")
     args = parser.parse_args()
 
-    with open(args.report_csv, newline="", encoding="utf-8-sig") as f:
-        reader = csv.DictReader(f)
-        rows = list(reader)
-        fieldnames = reader.fieldnames + ["org_guess", "is_likely_intermediary", "org_guess_confidence", "org_guess_note"]
+    try:
+        with open(args.report_csv, newline="", encoding="utf-8-sig") as f:
+            reader = csv.DictReader(f)
+            rows = list(reader)
+    except OSError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    if "domain" not in (reader.fieldnames or []):
+        print("error: this is not a CSV report from mbox_sender_analysis.py: it has no domain column", file=sys.stderr)
+        return 2
+    fieldnames = reader.fieldnames + ["org_guess", "is_likely_intermediary", "org_guess_confidence", "org_guess_note"]
 
     for row in rows:
-        org_guess, is_intermediary, confidence, note = infer_organization(row.get("domain", ""))
+        org_guess, is_intermediary, confidence, note = infer_organization(row.get("domain") or "")
         row["org_guess"] = org_guess or ""
         row["is_likely_intermediary"] = is_intermediary
         row["org_guess_confidence"] = confidence
@@ -207,7 +223,8 @@ def main():
     print(f"Wrote {len(rows)} rows with organization guesses to {args.out}")
     print("Every row is a SUGGESTION for manual review — not a final answer.")
     print("Extend KNOWN_INTERMEDIARY_DOMAINS and NOISE_SUBDOMAIN_PREFIXES in this script as you find gaps.")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

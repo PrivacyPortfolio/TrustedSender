@@ -5,8 +5,6 @@ headers, which a sender can set. Times are calendar days. A finding is only as c
 """
 from __future__ import annotations
 
-import mailbox
-import os
 import re
 from collections import Counter
 from dataclasses import dataclass, field
@@ -18,7 +16,7 @@ from email.utils import getaddresses
 import checks as C
 import message_checks as M
 from checks import Obs, Undecided
-from mbox_sender_analysis import get_date, is_sent_message
+from mbox_sender_analysis import get_date, header_text, is_sent_message, is_spam, read_messages
 from sender_org_inference import registrable_domain
 
 REPLY_DAYS = 45          # how long a sender gets before silence counts
@@ -40,25 +38,6 @@ class Item:
     automatic: bool = False
 
 
-def _raw_messages(paths):
-    for path in paths:
-        if os.path.isdir(path):
-            for folder, _, names in os.walk(path):
-                for name in sorted(names):
-                    if name.lower().endswith(".eml"):
-                        with open(os.path.join(folder, name), "rb") as f:
-                            yield f.read()
-        elif os.path.isfile(path):
-            box = mailbox.mbox(path, create=False)
-            try:
-                for key in box.iterkeys():
-                    yield box.get_bytes(key)
-            finally:
-                box.close()
-        else:
-            raise OSError(f"no such mail history: {path}")
-
-
 def _domains(msg, *headers) -> set[str]:
     pairs = getaddresses([str(v) for h in headers for v in msg.get_all(h, [])])
     return {registrable_domain(a.rpartition("@")[2]) for _, a in pairs if "@" in a}
@@ -76,10 +55,10 @@ class History:
         self.received, self.sent, self.domains, self.alias_from = [], [], Counter(), Counter()
         self.first = self.last = None
         seen, parser = set(), BytesParser(policy=policy.compat32)
-        for raw in _raw_messages(paths):
+        for raw in read_messages(paths):
             head = parser.parsebytes(raw, headersonly=True)
             date, mid = get_date(head), str(head.get("Message-ID") or "").strip()
-            if date is None or (mid and mid in seen):
+            if date is None or (mid and mid in seen) or is_spam(head):         # spam can be forged in the sender's name
                 continue
             seen.add(mid)
             self.first, self.last = min(self.first or date, date), max(self.last or date, date)
@@ -93,7 +72,7 @@ class History:
                 continue
             parsed = C.Parsed(raw)
             text = M.body(parsed)
-            own = f"{head.get('Subject') or ''} " + re.split(r"\bOn .{5,120} wrote:|-----Original Message-----", text)[0]
+            own = f"{header_text(head, 'Subject')} " + re.split(r"\bOn .{5,120} wrote:|-----Original Message-----", text)[0]
             item = Item(date, mid, set(re.findall(r"<[^>]+>", f"{head.get('In-Reply-To') or ''} {head.get('References') or ''}")))
             if mine:
                 item.request, item.stop = bool(_REQUEST.search(own)), bool(_STOP.search(own))
