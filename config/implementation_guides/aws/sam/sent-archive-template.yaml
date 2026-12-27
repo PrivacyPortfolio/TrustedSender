@@ -1,0 +1,113 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  TrustedSender sent-mail archive step: the Lambda that runs sent_archive.py on the queue capture-template.yaml creates,
+  and logs SentEmailArchived in the table events-table-template.yaml creates. Own stack; it changes neither of those.
+  What it refuses goes back to the queue and then to the capture stack's dead-letter queue, whose alarm covers it.
+  Build with `package_lambda.py --sent-archive`, then `aws cloudformation package` and `aws cloudformation deploy`
+  with CAPABILITY_IAM, in the region of the queue.
+
+Parameters:
+  CaptureQueueArn:
+    Type: String
+    AllowedPattern: '^arn:\S+$'
+    Description: CaptureQueueArn, an output of the capture stack
+  CaptureBucketName:
+    Type: String
+    Description: CaptureBucketName, an output of the capture stack
+  CaptureKeyArn:
+    Type: String
+    AllowedPattern: '^arn:\S+$'
+    Description: CaptureKeyArn, an output of the capture stack
+  ObjectKeyPrefix:
+    Type: String
+    Default: raw/sent/
+    AllowedPattern: '^\S+/$'
+    Description: ObjectKeyPrefix, an output of the capture stack
+  EventsTableName:
+    Type: String
+    Description: EventsTableName, an output of the events-table stack
+  SystemEntityId:
+    Type: String
+    AllowedPattern: '^\S+$'
+    Description: The actor on every event this step logs. Use the id run_queue.py has been given, not a new one.
+  OwnDomains:
+    Type: String
+    AllowedPattern: '^[^@\s]+$'
+    Description: The domains your sent mail comes from, separated by commas, no spaces
+  LogRetentionDays:
+    Type: Number
+    Default: 90
+
+Resources:
+  ArchiveLogs:
+    Type: AWS::Logs::LogGroup
+    Properties: {RetentionInDays: !Ref LogRetentionDays}
+
+  ArchiveRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: {Service: lambda.amazonaws.com}
+            Action: "sts:AssumeRole"
+      Policies:
+        - PolicyName: archive-sent-mail
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: ReadTheCaptureQueue
+                Effect: Allow
+                Action: [sqs:ReceiveMessage, sqs:DeleteMessage, sqs:GetQueueAttributes]
+                Resource: !Ref CaptureQueueArn
+              - Sid: ReadCapturedCopies
+                Effect: Allow
+                Action: s3:GetObject
+                Resource: !Sub "arn:${AWS::Partition}:s3:::${CaptureBucketName}/${ObjectKeyPrefix}*"
+              - Sid: DecryptCapturedCopies
+                Effect: Allow
+                Action: kms:Decrypt
+                Resource: !Ref CaptureKeyArn
+              # Append-only log: this role can add events and read one back, nothing else (BACKLOG 59).
+              - Sid: EventLogAddAndReadBack
+                Effect: Allow
+                Action: [dynamodb:PutItem, dynamodb:GetItem]
+                Resource: !Sub "arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${EventsTableName}"
+              - Sid: WriteItsOwnLog
+                Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt ArchiveLogs.Arn
+
+  ArchiveFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      Description: TrustedSender sent-mail archive step (capture queue to event log)
+      Runtime: python3.13
+      Handler: sent_archive.handler
+      Code: build/sent-archive         # made by package_lambda.py --sent-archive; `cloudformation package` uploads it
+      Role: !GetAtt ArchiveRole.Arn
+      MemorySize: 512                  # a message can be 40 MB and is held in memory while its signature is checked
+      Timeout: 50                      # must not exceed the capture queue's visibility timeout (60)
+      LoggingConfig: {LogGroup: !Ref ArchiveLogs}
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref EventsTableName
+          SYSTEM_ENTITY_ID: !Ref SystemEntityId
+          SENT_BUCKET: !Ref CaptureBucketName
+          SENT_PREFIX: !Ref ObjectKeyPrefix
+          OWN_DOMAINS: !Ref OwnDomains
+          DICTIONARY_PATH: /var/task/dictionary.source.json
+
+  ArchiveQueueMapping:
+    Type: AWS::Lambda::EventSourceMapping
+    Properties:
+      FunctionName: !Ref ArchiveFunction
+      EventSourceArn: !Ref CaptureQueueArn
+      BatchSize: 1                     # one message at a time, so a slow one cannot delay another past the timeout
+      ScalingConfig: {MaximumConcurrency: 2}
+      FunctionResponseTypes: [ReportBatchItemFailures]
+
+Outputs:
+  ArchiveFunctionName: {Value: !Ref ArchiveFunction}
+  ArchiveLogGroup: {Value: !Ref ArchiveLogs}

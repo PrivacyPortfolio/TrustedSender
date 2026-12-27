@@ -58,10 +58,10 @@ yours to do or decide. What future work should know, but nobody has to fix, is u
     message to the capture address is stored and announced on the queue, and a message sent through SES with a blind copy to it arrives with
     `Message-ID` `<id@email.amazonses.com>` in both copies. The SES setup notice (`AMAZON_SES_SETUP_NOTIFICATION`) is also announced on the queue
     whenever the rule is created or changed; `sent_archive.py` refuses it, so it ends in the dead-letter queue: purge it by hand, or accept it quietly if
-    that ever becomes noise. Left: packaging and
-    deploy of the archive step (until then `run_queue.py` runs it from a machine, 85); the first run of `run_queue.py` against the real queue; a check that
-    hand-sent mail is DKIM-signed for an own domain; a sweep for `EmailSent` with no archived copy; bounce and complaint
-    logging, which needs a durable `Message-ID` index because retry keys expire after seven days.
+    that ever becomes noise. Left: deploy
+    `sent-archive-template.yaml`, the Lambda that runs this step on the capture queue (packaged with `package_lambda.py --sent-archive`;
+    tested with mocks, not run on AWS). Until then `run_queue.py` runs it from a machine (85). Also left: a check that hand-sent mail is
+    DKIM-signed for an own domain. The capture rule lives in WorkMail's rule set, which must outlive WorkMail (March 31, 2027) or be replaced.
     Alerts: `alarm-topic-template.yaml` creates an SNS topic with an email subscription (the address is a deploy parameter, never stored); pass its
     `AlertTopicArn` as `AlarmTopicArn` to the capture stack so the dead-letter alarm reaches a person. The subscription needs one confirmation click.
     `code/EmailAnalysis/intake/dead_letters.py` shows what is in the dead-letter queue (SQS id, receive count, SES message id; no address or body) and, with
