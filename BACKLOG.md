@@ -235,12 +235,22 @@ yours to do or decide. What future work should know, but nobody has to fix, is u
     instead of counting in `their_automatic`; and drafts should not count as sent. Until then, the engagement counts are
     reliable only when every sending address's inbox is in the export.
 
+90. **A workflow for onboarding TrustedSenders** (maintainer). Not the same as onboarding API clients (56). The registration form
+    stays short, because a long one loses the people it is for; the workflow does the rest. After registering, the contact is
+    asked for their preferences, a configuration is proposed, and the two sides settle on one. An example question: "Do you
+    want me to block other senders in your organization from sending me email?" Choices like that are the contact's to
+    answer, not defaults to build in. Open: the questions, who sends them, how an answer is recorded, and what applies until
+    they are settled. Related: 42, 75.
+91. **Delete: placeholder** (maintainer). Not one operation but a workflow that starts with a request, from a Sender, the owner, an
+    agent or anyone else, and carries legal obligations. Do not build a delete operation until the workflow is designed. It
+    has to be reconciled with Object Lock (47), the append-only log (59) and erasure (64).
+
 ## Dictionary decisions
 
 No dictionary change is made here. Each item needs a decision first; then it goes in as a pending patch in
 `code/data-dictionary/patches/` applied with `dictpatch.py` (AGENTS.md). The dictionary's own rule: MINOR = additions,
 MAJOR = removal, rename or meaning change, and released keys are never repurposed. Budgets today: 95 of 96 placeholder
-keys, 22 of 32 event types, 15 of 24 action types. The owner's principles, so changes are judged against them: there is
+keys, 23 of 32 event types, 15 of 24 action types. The owner's principles, so changes are judged against them: there is
 no absolute trust score; "Preferences" in the API's name means each owner configures their own; the owner negotiates
 with and cultivates senders and does not isolate them; the Mom Rule: some senders are never blocked, only restricted to
 the owner.
@@ -309,6 +319,18 @@ the owner.
     does not. The repo copy of that template also has `CP_contact_email`, which the owner's copy lacks. Sender Email
     Analysis v2 exists as two files and promises to separate interpretation from observation but has only the
     observation section. Decide key names and the budget before any patch; a rename is MAJOR.
+
+92. **Events for the mail operations and for requests: proposed, not decided.** Nine event types are free (23 of 32). Proposed, eight:
+    - `RequestRecorded` and `RequestStatusChanged`: a request of any kind, by anyone to anyone, and what became of it. Kinds would
+      cover an invitation to register, a change of address, stop, delete, a complaint the owner makes and a proposed
+      configuration. The request is the same event whatever it asks for; no kind outranks another.
+    - `MessageReleased`: a held message was let through, by whom, and the decision it overrides (78).
+    - `MessageDelivered`: the mailbox server accepted or refused a message that was allowed or released. Nothing records this today.
+    - `MessageUndecided`: a message could not be classified, and why (70, 80).
+    - `MessageAccessed`: a person or an agent read a message's content (72).
+    - `SuppressionChanged`: the owner's own mail to an address was stopped or resumed.
+    - `ClientChanged`: an API client was onboarded, or its key or scope changed (56).
+    A notice skipped because of a limit (77) would take the ninth. Each needs its evidence and who may cause it; then one patch.
 
 ## API, authentication and policy
 
