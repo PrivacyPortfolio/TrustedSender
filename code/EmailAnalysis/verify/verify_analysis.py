@@ -149,9 +149,10 @@ def add_source_arguments(ap: argparse.ArgumentParser) -> None:
     ap.add_argument("--live", action="store_true", help="also ask DNS, Spamhaus and the domain registry about the sender's domain")
     ap.add_argument("--ip", help="the address that delivered the message, if the top Received line does not show it")
     ap.add_argument("--helo", help="the name the delivering server gave itself, if the top Received line does not show it")
-    ap.add_argument("--history", nargs="*", default=[], help="your mail: mbox files, or folders of .eml files")
+    ap.add_argument("--history", nargs="*", default=[], help="your mail: mbox files, or folders of .mbox and .eml files")
     ap.add_argument("--me", nargs="*", default=[], help="your own addresses, to tell sent mail from received")
-    ap.add_argument("--request-date", type=H.parse_day, metavar="YYYY-MM-DD", help="the day you engaged or opted out")
+    ap.add_argument("--request-date", type=H.parse_day, metavar="YYYY-MM-DD", help="the day you asked this sender to stop")
+    ap.add_argument("--event-date", type=H.parse_day, metavar="YYYY-MM-DD", help="the day anything else changed, for beh-after")
     ap.add_argument("--alias", nargs="*", default=[], help="an address you gave to this sender and nobody else")
     ap.add_argument("--compare", metavar="OTHER.eml", help="the same mailing as another address of yours received it")
 
@@ -176,7 +177,8 @@ def sources(raw: bytes, a) -> C.Sources:
         if not domain:
             raise ValueError("--history needs a message with a single From address")
         history = H.History(a.history, H.registrable_domain(domain), a.me, a.alias)
-    return C.Sources(history, L.Rdap() if a.live else None, a.request_date, tuple(a.alias), other_copy(raw, a.compare) if a.compare else None)
+    return C.Sources(history, L.Rdap() if a.live else None, a.request_date, tuple(a.alias),
+                     other_copy(raw, a.compare) if a.compare else None, a.event_date)
 
 
 def _write(path: str, obj) -> None:

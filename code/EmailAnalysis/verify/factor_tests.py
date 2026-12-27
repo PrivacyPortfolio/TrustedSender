@@ -3,7 +3,8 @@
 
     python factor_tests.py message.eml [--json]
         [--live] [--ip 192.0.2.1] [--helo mail.example.org]
-        [--history mail.mbox folder ...] [--me you@example.org ...] [--request-date YYYY-MM-DD] [--alias only-them@example.org]
+        [--history mail.mbox folder ...] [--me you@example.org ...] [--request-date YYYY-MM-DD] [--event-date YYYY-MM-DD]
+        [--alias only-them@example.org]
         [--compare same-mailing-to-another-address.eml]
 
 Labels, as the Decision-Factors worksheet defines them:

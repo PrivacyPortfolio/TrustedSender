@@ -51,17 +51,66 @@ import datetime
 import email.utils
 import json
 import mailbox
+import os
 import re
-from collections import defaultdict
+import sys
+from collections import Counter, defaultdict
+from email.header import decode_header, make_header
+from email.parser import BytesHeaderParser
+
+from sender_org_inference import SHARED_MAIL_DOMAINS, infer_organization, registrable_domain
 
 
+# The name must stand alone: Google's "gateway.spf=pass" says a message came through a gateway the owner configured, not
+# that SPF passed.
 AUTH_RESULT_RE = {
-    "spf": re.compile(r"\bspf\s*=\s*(\w+)", re.IGNORECASE),
-    "dkim": re.compile(r"\bdkim\s*=\s*(\w+)", re.IGNORECASE),
-    "dmarc": re.compile(r"\bdmarc\s*=\s*(\w+)", re.IGNORECASE),
+    "spf": re.compile(r"(?<![\w.-])spf\s*=\s*(\w+)", re.IGNORECASE),
+    "dkim": re.compile(r"(?<![\w.-])dkim\s*=\s*(\w+)", re.IGNORECASE),
+    "dmarc": re.compile(r"(?<![\w.-])dmarc\s*=\s*(\w+)", re.IGNORECASE),
 }
 
 NOREPLY_PATTERN = re.compile(r"no.?reply|do.?not.?reply|donotreply", re.IGNORECASE)
+
+
+def header_text(msg, name: str) -> str:
+    """One header as text, or "". A header with raw non-English bytes is not a str in Python, and an encoded one
+    (=?utf-8?...?=) has to be decoded before its words can be compared."""
+    raw = msg.get(name)
+    if raw is None:
+        return ""
+    try:
+        return str(make_header(decode_header(raw)))
+    except (LookupError, UnicodeError, ValueError):
+        return str(raw)
+
+
+def addresses(msg, *headers) -> set:
+    """Every address in these headers, not only the first."""
+    pairs = email.utils.getaddresses([str(v) for h in headers for v in msg.get_all(h, [])])
+    return {a.strip().lower() for _, a in pairs if "@" in a}
+
+
+def read_messages(paths):
+    """The raw bytes of each message in mbox files, or in folders of .mbox and .eml files. Raises OSError for a path that
+    is not there: mailbox.mbox would create an empty file instead."""
+    for path in paths:
+        if os.path.isdir(path):
+            for folder, _, names in os.walk(path):
+                for name in sorted(names):
+                    if name.lower().endswith(".eml"):
+                        with open(os.path.join(folder, name), "rb") as f:
+                            yield f.read()
+                    elif name.lower().endswith(".mbox"):
+                        yield from read_messages([os.path.join(folder, name)])
+        elif os.path.isfile(path):
+            box = mailbox.mbox(path, create=False)
+            try:
+                for key in box.iterkeys():
+                    yield box.get_bytes(key)
+            finally:
+                box.close()
+        else:
+            raise OSError(f"no such mailbox file or folder: {path}")
 
 
 def parse_auth_results(msg) -> dict:
@@ -69,7 +118,7 @@ def parse_auth_results(msg) -> dict:
     Authentication-Results header. Providers vary in whether/how they
     stamp this; absence means 'unknown', not 'fail'."""
     results = {"spf": None, "dkim": None, "dmarc": None}
-    for header_value in msg.get_all("Authentication-Results", []):
+    for header_value in map(str, msg.get_all("Authentication-Results", [])[:1]):   # lower ones can be the sender's own
         for key, pattern in AUTH_RESULT_RE.items():
             match = pattern.search(header_value)
             if match and results[key] is None:
@@ -78,7 +127,7 @@ def parse_auth_results(msg) -> dict:
 
 
 def get_address(msg, header_name: str):
-    raw = msg.get(header_name)
+    raw = str(msg.get(header_name) or "")
     if not raw:
         return None, None
     _, addr = email.utils.parseaddr(raw)
@@ -88,7 +137,7 @@ def get_address(msg, header_name: str):
 
 
 def get_date(msg):
-    raw = msg.get("Date")
+    raw = str(msg.get("Date") or "")
     if not raw:
         return None
     try:
@@ -96,8 +145,40 @@ def get_date(msg):
         if dt.tzinfo is None:
             dt = dt.replace(tzinfo=datetime.timezone.utc)
         return dt
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return None
+
+
+def gmail_labels(msg) -> set:
+    """The labels Takeout gives a message. A label with a comma in it is quoted."""
+    text = " ".join(header_text(msg, "X-Gmail-Labels").split())
+    return {label.strip() for row in csv.reader([text], skipinitialspace=True) for label in row} - {""}
+
+
+def is_spam(msg) -> bool:
+    """The mailbox provider filed it as spam, so its From may be forged. Trash is not spam: owners delete real mail."""
+    folder = header_text(msg, "X-Source-Folder")
+    return "Spam" in gmail_labels(msg) or bool(re.search(r"\b(?:spam|junk)\b", folder, re.IGNORECASE))
+
+
+KINDS = ("personal", "bulk", "service notice", "auto-reply", "delivery notice")
+AUTOMATIC_KINDS = ("service notice", "auto-reply", "delivery notice")
+
+
+def message_kind(msg) -> str:
+    """What sort of message the headers say this is. "personal" means only that nothing marks it as another kind."""
+    content_type = header_text(msg, "Content-Type").lower()
+    local = (get_address(msg, "From")[0] or "").partition("@")[0]
+    auto = header_text(msg, "Auto-Submitted").strip().lower()
+    if local == "mailer-daemon" or ("multipart/report" in content_type and "delivery-status" in content_type):
+        return "delivery notice"
+    if auto.startswith("auto-replied") or "disposition-notification" in content_type or msg.get("X-Autoreply") or msg.get("X-Autorespond"):
+        return "auto-reply"
+    if msg.get("List-Unsubscribe") or msg.get("List-Id") or header_text(msg, "Precedence").strip().lower() in ("bulk", "list", "junk"):
+        return "bulk"
+    if (auto and not auto.startswith("no")) or NOREPLY_PATTERN.search(local):
+        return "service notice"
+    return "personal"
 
 
 def is_sent_message(msg) -> bool:
@@ -109,17 +190,17 @@ def is_sent_message(msg) -> bool:
         (Comcast, ProtonMail, etc.), set to the actual IMAP folder name
     Falls back to None (unknown) rather than guessing wrong if neither
     signal is present."""
-    labels = msg.get("X-Gmail-Labels", "")
+    labels = gmail_labels(msg)
     if "Sent" in labels:
         return True
     if "Inbox" in labels or "Received" in labels:
         return False
 
-    source_folder = msg.get("X-Source-Folder", "")
+    source_folder = header_text(msg, "X-Source-Folder")
     if source_folder:
         # Case-insensitive match against common "sent" folder naming
         # conventions across providers (Sent, Sent Items, Sent Mail, etc.)
-        if re.search(r"sent", source_folder, re.IGNORECASE):
+        if re.search(r"(?:^|[^a-z])sent(?:$|[^a-z]|items|mail|messages)", source_folder, re.IGNORECASE):
             return True
         # Anything else with an X-Source-Folder value is a real IMAP
         # folder that isn't a sent folder — treat as received.
@@ -128,7 +209,9 @@ def is_sent_message(msg) -> bool:
     return None  # unknown — neither signal present
 
 
-def analyze_mbox(paths):
+def analyze_mbox(paths, me=()):
+    """(senders by address, messages read, messages with no From). `me` is the owner's addresses, for mail that carries
+    neither of the signals is_sent_message knows. A message found twice, by its Message-ID, is counted once."""
     # sender_key (address) -> aggregate record
     senders = defaultdict(lambda: {
         "address": None,
@@ -136,94 +219,82 @@ def analyze_mbox(paths):
         "message_count": 0,
         "first_seen": None,
         "last_seen": None,
-        "auth_spf_seen": set(),
-        "auth_dkim_seen": set(),
-        "auth_dmarc_seen": set(),
+        "auth_spf_seen": Counter(),
+        "auth_dkim_seen": Counter(),
+        "auth_dmarc_seen": Counter(),
         "reply_to_mismatch_count": 0,
         "precedence_bulk_count": 0,
         "list_unsubscribe_present_count": 0,
+        "bulk_count": 0,
         "noreply_address_count": 0,
-        "user_replied_to_this_sender": False,  # set True if we ever sent TO this address
+        "spam_count": 0,           # filed as spam: not in message_count or any other figure
+        "sent_to_address_count": 0,
+        "sent_to_domain_count": 0,
         "subjects_sample": [],
     })
+    me = {a.lower() for a in me}
+    sent_to_address, sent_to_domain = Counter(), Counter()
+    seen, total_messages, unparsed = set(), 0, 0
+    parser = BytesHeaderParser()
 
-    sent_to_addresses = set()  # addresses the mailbox owner sent mail to
-
-    total_messages = 0
-    unparsed = 0
-
-    # First pass: build the set of addresses the owner sent mail to,
-    # so we can mark engagement regardless of message order in the file.
-    for path in paths:
-        try:
-            mbox = mailbox.mbox(path)
-        except Exception as e:
-            print(f"WARNING: could not open {path}: {e}")
+    for raw in read_messages(paths):
+        msg = parser.parsebytes(raw)
+        message_id = str(msg.get("Message-ID") or "").strip()
+        if message_id and message_id in seen:
             continue
-        for msg in mbox:
-            total_messages += 1
-            if is_sent_message(msg):
-                to_addr, _ = get_address(msg, "To")
-                if to_addr:
-                    sent_to_addresses.add(to_addr)
+        seen.add(message_id)
+        total_messages += 1
 
-    # Second pass: aggregate per-sender data for received messages.
-    for path in paths:
-        try:
-            mbox = mailbox.mbox(path)
-        except Exception as e:
+        from_addr, from_domain = get_address(msg, "From")
+        if is_sent_message(msg) or from_addr in me:
+            to = addresses(msg, "To", "Cc", "Bcc")
+            sent_to_address.update(to)
+            sent_to_domain.update({registrable_domain(a.rpartition("@")[2]) for a in to})
+            continue  # the owner's own messages are not sender stats
+        if not from_addr:
+            unparsed += 1
             continue
-        for msg in mbox:
-            sent_flag = is_sent_message(msg)
-            if sent_flag is True:
-                continue  # skip the owner's own sent messages for sender stats
 
-            from_addr, from_domain = get_address(msg, "From")
-            if not from_addr:
-                unparsed += 1
-                continue
+        rec = senders[from_addr]
+        rec["address"] = from_addr
+        rec["domain"] = from_domain
+        if is_spam(msg):
+            rec["spam_count"] += 1
+            continue
+        rec["message_count"] += 1
 
-            rec = senders[from_addr]
-            rec["address"] = from_addr
-            rec["domain"] = from_domain
-            rec["message_count"] += 1
+        date = get_date(msg)
+        if date:
+            if rec["first_seen"] is None or date < rec["first_seen"]:
+                rec["first_seen"] = date
+            if rec["last_seen"] is None or date > rec["last_seen"]:
+                rec["last_seen"] = date
 
-            date = get_date(msg)
-            if date:
-                if rec["first_seen"] is None or date < rec["first_seen"]:
-                    rec["first_seen"] = date
-                if rec["last_seen"] is None or date > rec["last_seen"]:
-                    rec["last_seen"] = date
+        for name, verdict in parse_auth_results(msg).items():
+            if verdict:
+                rec[f"auth_{name}_seen"][verdict] += 1
 
-            auth = parse_auth_results(msg)
-            if auth["spf"]:
-                rec["auth_spf_seen"].add(auth["spf"])
-            if auth["dkim"]:
-                rec["auth_dkim_seen"].add(auth["dkim"])
-            if auth["dmarc"]:
-                rec["auth_dmarc_seen"].add(auth["dmarc"])
+        reply_to_addr, _ = get_address(msg, "Reply-To")
+        if reply_to_addr and reply_to_addr != from_addr:
+            rec["reply_to_mismatch_count"] += 1
 
-            reply_to_addr, _ = get_address(msg, "Reply-To")
-            if reply_to_addr and reply_to_addr != from_addr:
-                rec["reply_to_mismatch_count"] += 1
+        old_bulk = header_text(msg, "Precedence").strip().lower() in ("bulk", "list", "junk")
+        unsubscribe = bool(msg.get("List-Unsubscribe"))
+        rec["precedence_bulk_count"] += old_bulk
+        rec["list_unsubscribe_present_count"] += unsubscribe
+        rec["bulk_count"] += old_bulk or unsubscribe
 
-            precedence = (msg.get("Precedence") or "").lower()
-            if precedence in ("bulk", "list", "junk"):
-                rec["precedence_bulk_count"] += 1
+        if NOREPLY_PATTERN.search(from_addr):
+            rec["noreply_address_count"] += 1
 
-            if msg.get("List-Unsubscribe"):
-                rec["list_unsubscribe_present_count"] += 1
+        subject = header_text(msg, "Subject")
+        if subject and len(rec["subjects_sample"]) < 3:
+            rec["subjects_sample"].append(subject)
 
-            if NOREPLY_PATTERN.search(from_addr):
-                rec["noreply_address_count"] += 1
-
-            if from_addr in sent_to_addresses:
-                rec["user_replied_to_this_sender"] = True
-
-            subject = msg.get("Subject", "")
-            if subject and len(rec["subjects_sample"]) < 3:
-                rec["subjects_sample"].append(subject)
-
+    for address, rec in senders.items():
+        domain = registrable_domain(rec["domain"] or "")
+        rec["sent_to_address_count"] = sent_to_address[address]
+        rec["sent_to_domain_count"] = sent_to_address[address] if domain in SHARED_MAIL_DOMAINS else sent_to_domain[domain]
     return senders, total_messages, unparsed
 
 
@@ -246,17 +317,25 @@ def build_report(senders: dict):
             "precedence_bulk_count": rec["precedence_bulk_count"],
             "list_unsubscribe_present_count": rec["list_unsubscribe_present_count"],
             "noreply_address_count": rec["noreply_address_count"],
-            "user_ever_sent_to_this_address": rec["user_replied_to_this_sender"],
+            "user_ever_sent_to_this_address": rec["sent_to_address_count"] > 0,
             "subjects_sample": rec["subjects_sample"],
+            "company_domain": registrable_domain(rec["domain"] or ""),
+            "user_ever_sent_to_this_company": rec["sent_to_domain_count"] > 0,
+            "bulk_count": rec["bulk_count"],
+            "spam_count": rec["spam_count"],
         }
 
         # Simple, transparent heuristic — NOT a trust determination.
         # Surfaces a starting bucket for human/downstream review only.
         no_reply_ratio = rec["noreply_address_count"] / rec["message_count"] if rec["message_count"] else 0
-        bulk_ratio = rec["precedence_bulk_count"] / rec["message_count"] if rec["message_count"] else 0
+        bulk_ratio = rec["bulk_count"] / rec["message_count"] if rec["message_count"] else 0
 
-        if rec["user_replied_to_this_sender"]:
+        if rec["sent_to_address_count"]:
             entry["migration_candidate_bucket"] = "notify (bidirectional engagement confirmed)"
+        elif not rec["message_count"]:
+            entry["migration_candidate_bucket"] = "hold (only seen in spam)"
+        elif rec["sent_to_domain_count"]:
+            entry["migration_candidate_bucket"] = "notify (you wrote to another address at this company)"
         elif no_reply_ratio > 0.5 or bulk_ratio > 0.5:
             entry["migration_candidate_bucket"] = "hold (one-way/bulk pattern — review before notifying)"
         else:
@@ -268,8 +347,43 @@ def build_report(senders: dict):
     return report
 
 
+def company_summary(senders: dict, domain: str) -> dict:
+    """Every address at one company added up. A verdict of "none recorded" is a message whose receiver wrote none."""
+    company = registrable_domain(domain.strip().lower().rpartition("@")[2])
+    rows = [r for r in senders.values() if registrable_domain(r["domain"] or "") == company]
+    total = sum(r["message_count"] for r in rows)
+    out = {"company_domain": company, "organization": infer_organization(company)[0], "messages": total,
+           "spam_not_counted": sum(r["spam_count"] for r in rows),
+           "first": min((r["first_seen"] for r in rows if r["first_seen"]), default=None),
+           "last": max((r["last_seen"] for r in rows if r["last_seen"]), default=None),
+           "addresses": {r["address"]: r["message_count"] for r in sorted(rows, key=lambda r: -r["message_count"]) if r["message_count"]}}
+    for name in ("spf", "dkim", "dmarc"):
+        seen = sum((r[f"auth_{name}_seen"] for r in rows), Counter())
+        seen["none recorded"] = total - sum(seen.values())
+        out[name] = {k: n for k, n in seen.most_common() if n}
+    for key in ("bulk_count", "list_unsubscribe_present_count", "reply_to_mismatch_count", "noreply_address_count"):
+        out[key] = sum(r[key] for r in rows)
+    return out
+
+
+def print_summary(s: dict, you_wrote: int) -> None:
+    def verdicts(v):
+        return ", ".join(f"{k} {n}" for k, n in v.items()) or "-"
+    days = f"{s['first']:%Y-%m-%d} to {s['last']:%Y-%m-%d}" if s["first"] else "no dates"
+    for label, value in (
+            ("company", f"{s['company_domain']} ({s['organization'] or 'organization unknown'})"),
+            ("messages", f"{s['messages']}, {days}"), ("filed as spam", f"{s['spam_not_counted']} (not counted anywhere else)"),
+            ("addresses", ", ".join(f"{a} {n}" for a, n in s["addresses"].items()) or "-"),
+            ("you wrote", f"{you_wrote} message(s) to this company"),
+            ("bulk mail", f"{s['bulk_count']}, of which {s['list_unsubscribe_present_count']} can be unsubscribed from"),
+            ("SPF", verdicts(s["spf"])), ("DKIM", verdicts(s["dkim"])), ("DMARC", verdicts(s["dmarc"])),
+            ("other Reply-To", s["reply_to_mismatch_count"]), ("no-reply address", s["noreply_address_count"])):
+        line = f"{label:<18}{value}"
+        print("".join(c if c.isascii() and c.isprintable() else "?" for c in line))
+
+
 def write_json(report, path):
-    with open(path, "w") as f:
+    with open(path, "w", encoding="utf-8") as f:
         json.dump(report, f, indent=2, default=str)
 
 
@@ -281,8 +395,9 @@ def write_csv(report, path):
         "auth_spf_verdicts_seen", "auth_dkim_verdicts_seen", "auth_dmarc_verdicts_seen",
         "reply_to_mismatch_count", "precedence_bulk_count", "list_unsubscribe_present_count",
         "noreply_address_count", "user_ever_sent_to_this_address", "migration_candidate_bucket",
+        "company_domain", "user_ever_sent_to_this_company", "bulk_count", "spam_count",
     ]
-    with open(path, "w", newline="") as f:
+    with open(path, "w", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(f, fieldnames=fieldnames, extrasaction="ignore")
         writer.writeheader()
         for row in report:
@@ -292,24 +407,42 @@ def write_csv(report, path):
             writer.writerow(row)
 
 
-def main():
+def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description="Analyze exported mbox mailboxes for pre-migration TrustedSender gating.")
-    parser.add_argument("mbox_files", nargs="+", help="One or more mbox files to analyze")
-    parser.add_argument("--out", default="sender_report.json", help="JSON output path")
+    parser.add_argument("mbox_files", nargs="+", help="mbox files, or folders of .eml files")
+    parser.add_argument("--out", default=None, help="JSON output path (default sender_report.json, or no file with --sender)")
     parser.add_argument("--csv", default=None, help="Optional CSV output path")
-    args = parser.parse_args()
+    parser.add_argument("--sender", metavar="DOMAIN", help="print one summary of every address at this company")
+    parser.add_argument("--me", nargs="*", default=[], help="your own addresses, for mail that has no Gmail labels")
+    args = parser.parse_args(argv)
 
-    senders, total_messages, unparsed = analyze_mbox(args.mbox_files)
-    report = build_report(senders)
-
-    write_json(report, args.out)
-    if args.csv:
-        write_csv(report, args.csv)
-
-    print(f"Processed {total_messages} messages, {unparsed} had no parseable From address.")
+    try:
+        senders, total_messages, unparsed = analyze_mbox(args.mbox_files, args.me)
+        print(f"Processed {total_messages} messages, {unparsed} had no parseable From address.")
+        if args.sender:
+            summary = company_summary(senders, args.sender)
+            rows = {a: r for a, r in senders.items() if registrable_domain(r["domain"] or "") == summary["company_domain"]}
+            if not rows:
+                print(f"No mail from {summary['company_domain']}.")
+                return 0
+            shared = summary["company_domain"] in SHARED_MAIL_DOMAINS
+            counts = [r["sent_to_address_count"] if shared else r["sent_to_domain_count"] for r in rows.values()]
+            print_summary(summary, sum(counts) if shared else max(counts))
+            senders = rows
+        report = build_report(senders)
+        out = args.out or (None if args.sender else "sender_report.json")
+        if out:
+            write_json(report, out)
+        if args.csv:
+            write_csv(report, args.csv)
+    except OSError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
     print(f"Unique senders: {len(report)}")
-    print(f"Report written to {args.out}" + (f" and {args.csv}" if args.csv else ""))
+    if out or args.csv:
+        print(f"Report written to {' and '.join(p for p in (out, args.csv) if p)}")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

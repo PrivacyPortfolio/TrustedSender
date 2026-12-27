@@ -44,9 +44,10 @@ class Sources:
     """What a check may use besides the message and DNS. Everything is optional."""
     history: object = None         # history_checks.History
     rdap: object = None            # live_checks.Rdap
-    request_date: object = None    # the day the owner engaged or opted out
+    request_date: object = None    # the day the owner asked the sender to stop
     aliases: tuple = ()            # addresses given to this sender only
     other_copy: object = None      # Parsed: the same mailing as another address received it
+    event_date: object = None      # the day anything else changed; beh-after compares before and after it
 
     def known_domains(self):
         return self.history.domains if self.history else ()
@@ -138,10 +139,11 @@ class _Tags(HTMLParser):
 
 
 def tags(p: Parsed) -> _Tags:
-    t = _Tags()
-    for h in p.html:
-        t.feed(h)
-    return t
+    if "_tags" not in p.__dict__:           # read once: every check of links and images asks for them
+        p._tags = _Tags()
+        for h in p.html:
+            p._tags.feed(h)
+    return p._tags
 
 
 def _addresses(p: Parsed, header: str) -> set[str]:

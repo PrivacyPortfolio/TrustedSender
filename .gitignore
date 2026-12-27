@@ -17,6 +17,14 @@ archive/
 # Local evidence (never commit)
 evidence/
 
+# Mail exports and the reports made from them (never commit)
+*.mbox
+sender_report*
+report_with_org*
+emails.csv
+responses.csv
+engagement.csv
+
 # Generated directory listings
 mytree-files.txt
 tree-files.txt

@@ -223,6 +223,18 @@ yours to do or decide. What future work should know, but nobody has to fix, is u
     one builder's rules and then the other's to a fake and compare the rule names. Proposed, not decided: one builder owns
     the rule list, and `gate apply` leaves rules alone unless given `--rules`.
 
+87. **Notices need a type, and the ones that need something from the owner must stand out** (maintainer). The mailbox report
+    sorts mail into broad kinds (service notice, auto-reply, delivery notice, bulk, personal) and stops there. A notice is
+    not an answer to a request, but it can still call for an action or a decision. Work out its type, starting from the
+    subject line: a sign-in code (2FA), a templated report, an auto-response, a delivery failure and so on. Then say
+    whether the owner has to act or decide, and list those. It applies to mail from any address. Open: the list of types,
+    which of them call for action, and what to do when the subject alone does not settle it.
+88. **The engagement report overstates silence.** On hold (maintainer). `verify/responses.py` says "nothing" when the inbox that
+    would receive the answer is not in the export; it should say "cannot tell". Also: a counterparty whose only messages
+    from the owner failed should read "never reached them", not "you write, no answer"; delivery notices need their own column
+    instead of counting in `their_automatic`; and drafts should not count as sent. Until then, the engagement counts are
+    reliable only when every sending address's inbox is in the export.
+
 ## Dictionary decisions
 
 No dictionary change is made here. Each item needs a decision first; then it goes in as a pending patch in
@@ -418,6 +430,12 @@ the owner.
     `business_domain` and `platform_domain`; another implementer might use one, or a `branded_domain`. It matters: it
     probably changes the party prefixes (`CP_`, `IP_`, possibly `SP_`). Also in the gate config
     (`gate_mailmanager.py`): a named mailbox as recipient, and a `capture` setting for `journal@`, though the journal is out.
+89. **A sweeper or linter for dependencies on one implementation of TrustedSender** (maintainer). Anyone should be able to run
+    TrustedSender in their own environment (AWS, Google, Microsoft) by following the Implementation Guides. The check reads the
+    repo and lists what ties it to one installation: domains and addresses (44), account ids, regions, the names of stacks,
+    buckets, tables and rule sets, and calls to one provider's services outside `config/implementation_guides/`. A strong
+    guideline, not a hard rule: findings are advisory and never fail the build. Open: how to mark a dependency that is
+    intended. The `Microsoft` guide holds only a placeholder, and `google` covers only journal routing.
 50. **Test `code/FormIntake/Code.gs` from the live website** (*maintainer*), with `generic_form_submission_handler.js`
     uploaded beside the two pages that load it. It is deployed and saved all three forms to Drive from local pages.
 ## Notes for future work

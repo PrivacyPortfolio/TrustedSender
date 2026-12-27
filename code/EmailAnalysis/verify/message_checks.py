@@ -20,7 +20,9 @@ from sender_org_inference import registrable_domain  # noqa: E402
 
 # ---------------------------------------------------------------- shared readers
 def body(p) -> str:
-    return C.squash("\n".join([*p.text, *(C._Text.strip(h) for h in p.html)]))
+    if "_body" not in p.__dict__:
+        p._body = C.squash("\n".join([*p.text, *(C._Text.strip(h) for h in p.html)]))
+    return p._body
 
 
 def links(p) -> list[tuple[str, str]]:
@@ -33,11 +35,13 @@ TRANSACTIONAL = re.compile(r"\b(order (?:number|confirmation|#)|receipt|invoice|
                            r"|reset your password|verification code|payment (?:received|due)|your (?:statement|booking|reservation))\b", re.I)
 HEALTH = re.compile(r"\b(diagnos(?:is|ed)|prescriptions?|lab results?|test results|your (?:doctor|provider|medication|treatment|symptoms)"
                     r"|patient portal|medical record|explanation of benefits)\b", re.I)
+OWN_HEALTH = re.compile(r"\byour\s+(?:\w+\s+)?(?:diagnosis|prescriptions?|lab results?|test results?|medications?|treatment|symptoms"
+                        r"|medical records?|explanation of benefits)\b", re.I)
 SENSITIVE = re.compile(r"\b(social security number|ssn|passport number|driver'?s licen[cs]e number|bank account number)\b", re.I)
 
 
 def signals(msg, text: str) -> dict[str, list[str]]:
-    """{marketing, transactional, health, sensitive: the clues found}. Also used on each message of the history."""
+    """{marketing, transactional, health, own_health, sensitive: the clues found}. Also used on each message of the history."""
     def words(rx):
         return sorted({f'says "{m.group(0).lower()}"' for m in rx.finditer(f"{msg.get('Subject') or ''} {text}")})[:3]
     marketing = words(MARKETING)
@@ -45,14 +49,15 @@ def signals(msg, text: str) -> dict[str, list[str]]:
         marketing.append("has a List-Unsubscribe header")
     if str(msg.get("Precedence") or "").strip().lower() in ("bulk", "list"):
         marketing.append("has a bulk Precedence header")
-    return {"marketing": marketing, "transactional": words(TRANSACTIONAL), "health": words(HEALTH), "sensitive": words(SENSITIVE)}
+    return {"marketing": marketing, "transactional": words(TRANSACTIONAL), "health": words(HEALTH), "sensitive": words(SENSITIVE),
+            "own_health": words(OWN_HEALTH)}
 
 
 # ---------------------------------------------------------------- who sent it
 def auth_dmarc(p):
     """The dmarc= result in the topmost Authentication-Results header. Lower ones can be the sender's own."""
     top = str(p.msg.get("Authentication-Results") or "")
-    found = re.search(r"\bdmarc\s*=\s*([a-z]+)", top, re.I)
+    found = re.search(r"(?<![\w.-])dmarc\s*=\s*([a-z]+)", top, re.I)
     if not found:
         return Undecided("the topmost Authentication-Results header gives no DMARC result" if top else
                          "the message has no Authentication-Results header")
