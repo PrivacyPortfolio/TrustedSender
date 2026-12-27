@@ -6,6 +6,8 @@
 Writes to FOLDER:
   emails.csv      one row for each email you received, spam included: its kind, and every v2 factor with its label. The
                   factors about earlier mail use only what had arrived by that email's date
+  responses.csv   one row for each message you sent: whether it asks something, what came back, and how soon
+  engagement.csv  one row for each counterparty: who writes, who answers and how soon, in both directions
 
 The files hold addresses, dates and ids, and no subject, body text or link. For con-ask they say only that something is
 asked. message_sha256 is of the message as the export holds it, which can differ from a copy saved another way.
@@ -36,6 +38,7 @@ import factor_tests as F  # noqa: E402
 import history_checks as H  # noqa: E402
 import live_checks as L  # noqa: E402
 import mailbox_index as I  # noqa: E402
+import responses  # noqa: E402
 from dnsutil import Dns  # noqa: E402
 from factors import FACTORS  # noqa: E402
 from mbox_sender_analysis import get_address, get_date, is_spam, message_kind, read_messages  # noqa: E402
@@ -144,6 +147,9 @@ def main(argv=None, *, dns=None, rdap=None) -> int:
         box = I.Mailbox(a.mail, a.me)
         rows, broken = email_rows(a.mail, box, dns, rdap, a.alias)
         write_csv(os.path.join(a.out, "emails.csv"), EMAIL_COLUMNS + [c for fid in FACTORS for c in (fid, f"{fid} label")], rows)
+        write_csv(os.path.join(a.out, "responses.csv"), responses.RESPONSE_COLUMNS, responses.response_rows(box, box.responses()))
+        engagement = responses.engagement_rows(box, box.responses())
+        write_csv(os.path.join(a.out, "engagement.csv"), responses.ENGAGEMENT_COLUMNS, engagement)
     except OSError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
@@ -152,6 +158,10 @@ def main(argv=None, *, dns=None, rdap=None) -> int:
         print(f"  {kind:<16}{n}")
     for what, n in Counter(r["delivery_about"] for r in rows if r.get("delivery_action") in ("failed", None) and r.get("delivery_about")).most_common():
         print(f"  delivery failures, {what}: {n}")
+    outcomes = Counter((r.sent.asks != "no", r.outcome()) for r in box.responses())
+    for asked, label in ((True, "messages you sent that ask something"), (False, "other messages you sent")):
+        print(f"{label}: " + ", ".join(f"{o} {outcomes[asked, o]}" for o in responses.OUTCOMES))
+    print("counterparties: " + ", ".join(f"{word} {n}" for word, n in Counter(r["engagement"] for r in engagement).most_common()))
     for fid, n in broken.most_common():
         print(f"  the {fid} test broke on {n} email(s); they are marked Test failed", file=sys.stderr)
     return 0

@@ -20,8 +20,8 @@ trk-click|1|bool|Inferred|Are links unique to me?
 opt-out|1|bool|Validated|Is there one-click unsubscribe?
 beh-freq|2|int|Validated|How often do they write? (messages in the history)
 beh-after|2|bool|Inferred|Did anything change after I engaged or opted out?
-beh-reply|2|bool|Observed|Do they answer my privacy requests?
-beh-honor|2|bool|Inferred|Do they honor LIMIT, KNOW, OPT OUT and DELETE?
+beh-response|2|bool|Observed|Do they respond to my messages?
+beh-honor|2|bool|Inferred|Did they do what I asked?
 data-share|2|bool|Inferred|Do they share or enrich my data?
 data-merge|2|bool|Inferred|Do they mix health data with marketing?
 inf-tls|3|str|Observed|Was delivery encrypted, and with what TLS version? (for example TLSv1.3, or none)

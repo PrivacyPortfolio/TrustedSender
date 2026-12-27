@@ -106,9 +106,11 @@ def read_failure(raw: bytes) -> Failure:
 
 
 class Mailbox:
+    """The owner's mail, received and sent, each in date order."""
+
     def __init__(self, paths, me=()):
         self.me = {a.lower() for a in me}
-        self.received, self.sent = [], []
+        self.received, self.sent, self._responses = [], [], None
         self.received_from, self.sent_to = defaultdict(list), defaultdict(list)   # by registrable domain
         self.first_from = {}                                                      # domain -> its first message to the owner
         self.first = self.last = None
@@ -131,6 +133,13 @@ class Mailbox:
             for domain in {registrable_domain(a.rpartition("@")[2]) for a in i.to}:
                 self.sent_to[domain].append(i)
         self.sent_ids = {i.message_id for i in self.sent if i.message_id}
+
+    def responses(self) -> list:
+        """What came back for each message sent, worked out once."""
+        if self._responses is None:
+            import responses
+            self._responses = responses.responses(self)
+        return self._responses
 
     def is_mine(self, head) -> bool:
         return bool(addresses(head, "From") & self.me) or is_sent_message(head) is True

@@ -202,21 +202,25 @@ class History(unittest.TestCase):
 
     ASK = dict(frm=ME, to=SENDER, text="Under the CCPA, delete my data.", mid="<ask@mine>")
 
-    def test_beh_reply(self):
-        reply = dict(day=12, In_Reply_To="<ask@mine>")
-        self.assertEqual(self.got("beh-reply", mail(day=10, **self.ASK), mail(**reply))["value"], True)
+    def test_beh_response_any_answered_message_counts(self):
+        plain = dict(frm=ME, to=SENDER, text="Here is the form.", mid="<ask@mine>")
+        f = self.got("beh-response", mail(day=10, **plain), mail(day=12, In_Reply_To="<ask@mine>"))
+        self.assertEqual((f["value"], f["label"]), (True, "Observed"), f)
+        self.assertIn("1 of your 1 messages", f["why"])
 
-    def test_beh_reply_an_automatic_reply_is_not_an_answer(self):
+    def test_beh_response_an_automatic_reply_is_not_an_answer(self):
         auto = mail(day=10, In_Reply_To="<ask@mine>", Auto_Submitted="auto-replied")
-        f = self.got("beh-reply", mail(day=10, **self.ASK), auto, mail(day=80))
+        f = self.got("beh-response", mail(day=10, **self.ASK), auto, mail(day=80))
         self.assertEqual((f["value"], f["label"]), (False, "Observed"), f)
+        self.assertIn("1 had only an automatic reply", f["why"])
 
-    def test_beh_reply_needs_time_and_a_request(self):
-        self.assertIsNone(self.got("beh-reply", mail(day=10, **self.ASK), mail(day=30))["value"])
+    def test_beh_response_needs_time_and_something_asked(self):
+        self.assertIsNone(self.got("beh-response", mail(day=10, **self.ASK), mail(day=20))["value"])
+        self.assertIs(self.got("beh-response", mail(day=10, **self.ASK), mail(day=25))["value"], False)
 
-    def test_beh_reply_ordinary_mail_is_not_a_request(self):
-        quoted = mail(day=1, frm=ME, to=SENDER, text="Thanks!\nOn Monday, 1 January, Sender <x> wrote: unsubscribe here")
-        self.assertIn("no question or request", self.got("beh-reply", quoted, mail(day=80))["why"])
+    def test_beh_response_words_quoted_from_them_are_not_a_request(self):
+        quoted = mail(day=1, frm=ME, to=SENDER, text="Thanks!\nOn Monday, 1 January, Sender <x> wrote: please unsubscribe here?")
+        self.assertIn("none of your messages", self.got("beh-response", quoted, mail(day=80))["why"])
 
     def test_beh_honor(self):
         promo = lambda day: mail("Shop now", day=day)

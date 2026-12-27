@@ -10,11 +10,12 @@ from datetime import datetime, timedelta, timezone
 
 import checks as C
 import message_checks as M
+import responses
 from checks import Obs, Undecided
 from mailbox_index import Mailbox
 from sender_org_inference import registrable_domain
 
-REPLY_DAYS = 45          # how long a sender gets before silence counts
+ANSWER_DAYS = 14         # how long a sender gets before silence counts
 STOP_DAYS = 21           # how long marketing may continue after a request to stop
 WINDOW_DAYS = 90         # the most that is compared before and after a date
 
@@ -30,6 +31,9 @@ class History:
         self.sent = [i for i in box.sent_to[sender] if by_then(i)]
         self.domains = {d for d, first in box.first_from.items() if until is None or first <= until}
         self.alias_from = Counter(i.domain for i in box.received if aliases & i.to and by_then(i)) if aliases else Counter()
+        self.sender, self.end = responses.counterparty(f"x@{sender}"), (until or box.last or datetime(9000, 1, 1, tzinfo=timezone.utc)) + timedelta(seconds=1)
+        mine = {id(i) for i in self.sent}
+        self.responses = [r for r in box.responses() if id(r.sent) in mine]
         self.first, self.last = box.first, min(until, box.last) if until and box.last else box.last
 
 
@@ -72,24 +76,32 @@ def beh_after(p):
                confidence="medium" if before + after >= 10 else "low", disprove="another reason for the change, such as a season or a sale")
 
 
-def beh_reply(p):
-    """A reply is a message from the sender that refers to your request and is not marked automatic."""
+def beh_response(p):
+    """Any message counts, not only a privacy request. Silence counts against them only for a message that asked
+    something and has waited long enough."""
     if _need(p):
         return _need(p)
     h = p.src.history
-    asked = [i for i in h.sent if i.asks != "no"]
-    if not asked:
-        return Undecided("the history holds no question or request from you to this sender")
-    answered = [r for r in asked if any(r.message_id and r.message_id in i.refs and not i.automatic for i in h.received)]
-    if answered:
-        return Obs(True, why=f"{len(answered)} of {len(asked)} questions or requests have a reply that is not marked automatic")
-    if h.last - asked[0].date < timedelta(days=REPLY_DAYS):
-        return Undecided(f"no reply yet, and the history ends less than {REPLY_DAYS} days after the request")
-    return Obs(False, provable=False, why=f"no reply to {len(asked)} question(s) or request(s) in this history; one sent as a new message would not be seen")
+    if not h.responses:
+        return Undecided("the history holds no message from you to this sender")
+    waits = sorted((r.answers[h.sender] - r.sent.date).total_seconds() / 86400 for r in h.responses if r.answers.get(h.sender, h.end) < h.end)
+    asked = [r for r in h.responses if r.sent.asks != "no"]
+    if waits:
+        middle = waits[len(waits) // 2]
+        return Obs(True, why=f"{len(waits)} of your {len(h.responses)} messages had an answer that is not automatic, typically after {middle:.1f} days; "
+                             f"{len(asked)} asked something")
+    receipts = sum(r.receipts.get(h.sender, h.end) < h.end for r in h.responses)
+    old = [r for r in asked if h.last - r.sent.date >= timedelta(days=ANSWER_DAYS)]
+    if old:
+        return Obs(False, provable=False, why=f"no answer to {len(old)} question(s) or request(s) sent {ANSWER_DAYS} or more days before the history ends; "
+                                              f"{receipts} had only an automatic reply")
+    return Undecided("none of your messages to this sender asked something" if not asked else
+                     f"no answer yet, and the history ends less than {ANSWER_DAYS} days after you asked")
 
 
 def beh_honor(p):
-    """Only shows whether marketing went on after a request to stop. LIMIT and KNOW leave no such trace."""
+    """Only a request to stop leaves a trace that can be tested: whether marketing went on. Whether anything else you asked
+    for was done has to be read in the answer."""
     if _need(p):
         return _need(p)
     h, when = p.src.history, p.src.request_date
@@ -106,7 +118,7 @@ def beh_honor(p):
     if not any(i.date < when and i.signals["marketing"] for i in h.received):
         return Undecided("there was no marketing before the request, so its absence afterwards shows nothing")
     return Obs(True, provable=False, why=f"no marketing in the history from {STOP_DAYS} days after the request of {when:%Y-%m-%d}",
-               confidence="low", disprove="marketing sent to another address; LIMIT and KNOW are not shown by mail")
+               confidence="low", disprove="marketing sent to another address; other requests are not shown this way")
 
 
 def data_share(p):
@@ -137,7 +149,7 @@ def data_merge(p):
     return Undecided("no message was found with both marketing and wording about your own health" + ("" if p.src.history else "; --history would look at earlier mail"))
 
 
-CHECKS = {"beh-freq": beh_freq, "beh-after": beh_after, "beh-reply": beh_reply, "beh-honor": beh_honor, "data-share": data_share,
+CHECKS = {"beh-freq": beh_freq, "beh-after": beh_after, "beh-response": beh_response, "beh-honor": beh_honor, "data-share": data_share,
           "data-merge": data_merge}
 
 

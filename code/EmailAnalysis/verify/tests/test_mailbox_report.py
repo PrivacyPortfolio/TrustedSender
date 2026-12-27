@@ -153,6 +153,77 @@ class DeliveryNotices(Case):
         rows = self.report(raw(0, ME, to="a@b.example", mid="<mine>"), plain, two)
         self.assertEqual([r["delivery_about"] for r in rows], ["yours", "cannot tell"])
 
+    def test_a_failure_among_the_responses(self):
+        self.report(raw(0, ME, to="a@b.example", mid="<mine>", text="Can you help?"), notice(1, "<mine>"), raw(2, ME, to="a@b.example", mid="<late>", text="And?"),
+                    notice(3, "<late>", action="delayed"))
+        self.assertEqual([r["outcome"] for r in self.rows("responses.csv")], ["delivery failed", "nothing"])
+
+
+def sent(day, mid, text="Can you help?", to="Help <help@shop.example>", **h):
+    return raw(day, ME, to=to, mid=mid, text=text, **h)
+
+
+class Responses(Case):
+    def outcomes(self, *messages):
+        self.report(*messages)
+        return [(r["outcome"], r["days_to_answer"], r["days_to_first_automatic"]) for r in self.rows("responses.csv")]
+
+    def test_the_four_outcomes_are_measured_from_what_comes_back(self):
+        got = self.outcomes(sent(0, "<a>"), raw(2, In_Reply_To="<a>"), sent(3, "<b>", Subject="B"), raw(3.5, "no-reply@shop.example", References="<b>"),
+                            sent(5, "<c>", Subject="C"), raw(9, "x@else.example"))
+        self.assertEqual(got, [("answered", "2.0", ""), ("automatic only", "", "0.5"), ("nothing", "", "")])
+        self.assertEqual([r["days_waiting"] for r in self.rows("responses.csv")], ["", "6.0", "4.0"])
+
+    def test_a_ticket_that_is_followed_up_is_answered_and_one_that_is_not_is_not(self):
+        receipt = raw(0.1, "help@shop.example", In_Reply_To="<a>", Auto_Submitted="auto-generated", Subject="[Ticket #48213] Hi", mid="<r>")
+        self.assertEqual(self.outcomes(sent(0, "<a>"), receipt, raw(3, "agent@shop.example", Subject="Your case 99999"), raw(4, "agent@shop.example", Subject="Ticket #48213 update")),
+                         [("answered", "4.0", "0.1")])
+        self.assertEqual(self.outcomes(sent(0, "<a>"), receipt, raw(3, "agent@shop.example", Subject="Your case 99999"), raw(4, "agent@shop.example", Subject="Other")),
+                         [("automatic only", "", "0.1")])
+
+    def test_an_answer_that_names_only_the_receipt_counts(self):
+        receipt = raw(0.1, "help@shop.example", In_Reply_To="<a>", Auto_Submitted="auto-generated", mid="<r>")
+        self.assertEqual(self.outcomes(sent(0, "<a>"), receipt, raw(2, Subject="Other", References="<r>"))[0][0], "answered")
+
+    def test_the_same_subject_counts_only_from_whom_it_was_sent_to_and_only_without_another_reference(self):
+        subject = {"Subject": "Broken login"}
+        for reply, outcome in ((raw(1, Subject="RE: Broken login"), "answered"), (raw(1, "x@else.example", Subject="Re: Broken login"), "nothing"),
+                               (raw(1, Subject="Re: Broken login", In_Reply_To="<other>"), "nothing"), (raw(90, Subject="Re: Broken login"), "nothing"),
+                               (raw(1, Subject="Broken login", List_Unsubscribe="<https://x.example>"), "nothing")):
+            self.assertEqual(self.outcomes(sent(0, "<a>", **subject), reply)[0][0], outcome, reply)
+        self.assertEqual(self.outcomes(sent(0, "<a>"), raw(1))[0][0], "nothing")                       # both are only "Hi"
+        self.assertEqual(self.outcomes(sent(0, "<a>", **subject), raw(1, Subject="[#4821] Re: Broken login"))[0][0], "answered")
+
+    def test_engagement_in_one_direction_is_not_called_two_way(self):
+        self.report(sent(0, "<a>"), raw(1, In_Reply_To="<a>"), raw(2, "bo@other.example", mid="<b>"), sent(3, "<c>", "Thanks", to="bo@other.example", In_Reply_To="<b>"))
+        self.assertEqual([(r["counterparty"], r["engagement"]) for r in self.rows("engagement.csv")],
+                         [("shop.example", "they answer you"), ("other.example", "you answer them")])
+
+    def test_what_a_message_asks(self):
+        for text, asks in (("How am I doing as a customer?", "question"), ("Please send the invoice.", "request"), ("I would like a refund", "request"),
+                           ("Please find the form attached.", "no"), ("Thanks, all good.", "no"), ("See https://x.example/?a=1", "no"),
+                           ("Thanks\n> Can you help?", "no"), ("Thanks\n\nOn Mon, Jan 5, 2026 at 3:00 PM Ann <a@b.example>\nwrote:\n\nCan you help?", "no"),
+                           ("Thanks\n-- \nQuestions? Call me", "no")):
+            self.write(sent(0, "<a>", text))
+            self.assertEqual(I.Mailbox([self.mail], [ME]).sent[0].asks, asks, text)
+
+    def test_engagement_is_measured_in_both_directions(self):
+        self.report(sent(0, "<a>"), raw(1, In_Reply_To="<a>", mid="<b>"), sent(3, "<c>", "Thanks", In_Reply_To="<b>"), sent(4, "<d>"),
+                    sent(5, "<e>", to="x@quiet.example"), raw(6, "news@list.example", List_Unsubscribe="<https://x.example>"),
+                    sent(7, "<f>", to="ann@gmail.com"), raw(8, "bob@gmail.com"))
+        rows = {r["counterparty"]: r for r in self.rows("engagement.csv")}
+        shop = rows["shop.example"]
+        self.assertEqual([shop[c] for c in ("engagement", "you_sent", "you_asked", "they_answered", "no_response", "their_median_days", "they_wrote_personal",
+                                            "you_answered", "your_median_days")], ["two-way", "3", "2", "1", "2", "1.0", "1", "1", "2.0"])
+        self.assertEqual({p: r["engagement"] for p, r in rows.items() if p != "shop.example"},
+                         {"quiet.example": "you write, no answer", "list.example": "automatic or bulk only", "ann@gmail.com": "you write, no answer",
+                          "bob@gmail.com": "they write to you"})                       # two strangers at one mail service
+        self.assertEqual(self.rows("engagement.csv")[0]["counterparty"], "shop.example")
+
+    def test_beh_response_in_a_row_uses_only_what_had_come_by_then(self):
+        rows = self.report(raw(0), sent(1, "<a>"), raw(5, mid="<n>"), raw(9, In_Reply_To="<a>"))
+        self.assertEqual([r["beh-response"] for r in rows], ["", "", "yes"])
+
 
 if __name__ == "__main__":
     unittest.main()
