@@ -223,6 +223,18 @@ yours to do or decide. What future work should know, but nobody has to fix, is u
     one builder's rules and then the other's to a fake and compare the rule names. Proposed, not decided: one builder owns
     the rule list, and `gate apply` leaves rules alone unless given `--rules`.
 
+87. **Notices need a type, and the ones that need something from the owner must stand out** (maintainer). The mailbox report
+    sorts mail into broad kinds (service notice, auto-reply, delivery notice, bulk, personal) and stops there. A notice is
+    not an answer to a request, but it can still call for an action or a decision. Work out its type, starting from the
+    subject line: a sign-in code (2FA), a templated report, an auto-response, a delivery failure and so on. Then say
+    whether the owner has to act or decide, and list those. It applies to mail from any address. Open: the list of types,
+    which of them call for action, and what to do when the subject alone does not settle it.
+88. **The engagement report overstates silence.** On hold (maintainer). `verify/responses.py` says "nothing" when the inbox that
+    would receive the answer is not in the export; it should say "cannot tell". Also: a counterparty whose only messages
+    from the owner failed should read "never reached them", not "you write, no answer"; delivery notices need their own column
+    instead of counting in `their_automatic`; and drafts should not count as sent. Until then, the engagement counts are
+    reliable only when every sending address's inbox is in the export.
+
 ## Dictionary decisions
 
 No dictionary change is made here. Each item needs a decision first; then it goes in as a pending patch in
