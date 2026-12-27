@@ -325,9 +325,10 @@ the owner.
     `RecordAccessed`, `SuppressionChanged`, `ClientChanged`, `SendWithheld`; the `requests`, `messageKinds` and
     `registration.preferences` vocabulary; address link statuses and mailbox types; the `recipient` role. All 32 event types
     are used, so another one needs a higher `maxEventTypes`. To build, each on its own:
-    - **First: found addresses must carry no trust.** `registry.lookup()` returns TrustedSender for any address bound to an accepted
-      registration, confirmed or not. Add the link status, treat `found` as not trusted, and ask the contact to confirm.
-    - Withhold a send to a found or unregistered address when the owner's settings say so, and log `SendWithheld`.
+    - Found addresses carry no trust: done in `registry.py` (`add_found`, `confirm`, `reject`). Left: the code that finds an
+      address and asks the contact to confirm it (a `confirm-address` request).
+    - Withhold a send to a found or unregistered address: `registry.withhold_reason()` gives the reason, from the statuses the
+      owner sends to. Left: call it before sending, keep the owner's setting somewhere, and log `SendWithheld`.
     - Recognize sign-in codes and classify them `restrict`; let in thread answers by the 30-day rule; read `onBehalfOf` (87, 69).
     - Log SES deliveries and delays as `MessageDelivered`, together with a Lambda for bounces and complaints, which `run_queue.py`
       still handles by hand (13).
