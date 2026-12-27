@@ -58,7 +58,7 @@ from collections import Counter, defaultdict
 from email.header import decode_header, make_header
 from email.parser import BytesHeaderParser
 
-from sender_org_inference import infer_organization, registrable_domain
+from sender_org_inference import SHARED_MAIL_DOMAINS, infer_organization, registrable_domain
 
 
 # The name must stand alone: Google's "gateway.spf=pass" says a message came through a gateway the owner configured, not
@@ -70,13 +70,6 @@ AUTH_RESULT_RE = {
 }
 
 NOREPLY_PATTERN = re.compile(r"no.?reply|do.?not.?reply|donotreply", re.IGNORECASE)
-
-
-# Anyone can have an address at these, so writing to one address there says nothing about the others.
-SHARED_MAIL_DOMAINS = {
-    "gmail.com", "googlemail.com", "outlook.com", "hotmail.com", "live.com", "msn.com", "yahoo.com", "aol.com",
-    "icloud.com", "me.com", "proton.me", "protonmail.com", "comcast.net",
-}
 
 
 def header_text(msg, name: str) -> str:

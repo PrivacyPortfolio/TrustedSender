@@ -18,8 +18,7 @@ from datetime import datetime, timedelta
 from statistics import median
 
 import mailbox_index as I
-from mbox_sender_analysis import SHARED_MAIL_DOMAINS
-from sender_org_inference import registrable_domain
+from sender_org_inference import SHARED_MAIL_DOMAINS, registrable_domain
 
 PAIR_DAYS = 60           # how long a new message with the same subject can still be an answer
 SUBJECT_LENGTH = 8       # a shorter subject ("Hi", "Invoice") is shared by unrelated messages

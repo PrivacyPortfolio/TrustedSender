@@ -20,6 +20,7 @@ from dnsutil import DnsError  # noqa: E402
 from factors import FACTORS  # noqa: E402
 from fakedns import FakeDns  # noqa: E402
 from mbox_sender_analysis import message_kind  # noqa: E402
+from sender_org_inference import organization_behind  # noqa: E402
 
 DAY0 = datetime(2026, 1, 1, 12, tzinfo=timezone.utc)
 ME = "me@mine.example"
@@ -223,6 +224,61 @@ class Responses(Case):
     def test_beh_response_in_a_row_uses_only_what_had_come_by_then(self):
         rows = self.report(raw(0), sent(1, "<a>"), raw(5, mid="<n>"), raw(9, In_Reply_To="<a>"))
         self.assertEqual([r["beh-response"] for r in rows], ["", "", "yes"])
+
+    def test_a_mailbox_with_no_dated_mail(self):
+        rows = self.report(raw(0, Date=None))
+        self.assertEqual((len(rows), rows[0]["beh-freq label"]), (1, "Unknown"))
+
+
+class WhoIsBehind(Case):
+    KNOWN = ("acme.example", "globex.example", "target.example")
+
+    def behind(self, message, known=KNOWN):
+        return organization_behind(message, known, {"mine.example"})
+
+    def test_a_webinar_invitation_is_traced_to_the_company_in_the_body(self):
+        found = self.behind(raw(0, "Zoom <no-reply@zoom.us>", text="You are registered. Your host is Acme, see https://acme.example/webinar"))
+        self.assertEqual((found.organization, found.domain, found.known, found.confidence), ("Acme", "acme.example", True, "low"))
+        self.assertEqual(found.clues, ["body", "link or address in the body"])
+
+    def test_two_kinds_of_clue_make_it_medium_and_nothing_makes_it_more(self):
+        found = self.behind(raw(0, "Acme Webinars <no-reply@zoom.us>", Reply_To="events@acme.example", Subject="Acme demo", text="Acme https://acme.example/"))
+        self.assertEqual((found.domain, found.confidence), ("acme.example", "medium"))
+        self.assertEqual(self.behind(raw(0, "Acme Webinars <no-reply@zoom.us>")).confidence, "low")       # one clue
+
+    def test_a_calendar_invitation_names_its_organizer(self):
+        ics = "BEGIN:VCALENDAR\nORGANIZER;CN=\"Pat, Globex\":mailto:pat@glo\n bex.example\nEND:VCALENDAR"
+        found = self.behind(raw(0, "calendar-notification@google.com", Content_Type="text/calendar; charset=utf-8", text=ics))
+        self.assertEqual((found.domain, found.clues[:2], found.confidence), ("globex.example", ["calendar organizer", "calendar organizer's name"], "medium"))
+
+    def test_a_company_the_owner_has_no_mail_from_can_be_named_but_is_marked(self):
+        found = self.behind(raw(0, "no-reply@zoom.us", Reply_To="host@newco.example"))
+        self.assertEqual((found.domain, found.known, found.confidence), ("newco.example", False, "low"))
+
+    def test_a_stranger_is_looked_at_and_a_known_sender_or_a_personal_mailbox_is_not(self):
+        text = "From your friends at Acme"
+        self.assertEqual(self.behind(raw(0, "x@acme-events.example", text=text)).domain, "acme.example")
+        for frm in ("x@globex.example", "x@mail.globex.example", "x@gmail.com", "nobody"):
+            self.assertIsNone(self.behind(raw(0, frm, text=text)), frm)
+
+    def test_a_tie_names_nobody(self):
+        self.assertIsNone(self.behind(raw(0, "no-reply@zoom.us", text="Acme and Globex invite you")))
+
+    def test_an_ordinary_word_is_not_a_company_and_neither_is_part_of_a_word(self):
+        for text in ("our target is growth", "Targeted offers", "write to x@Target-shop.test", "nothing here"):
+            self.assertIsNone(self.behind(raw(0, "no-reply@zoom.us", text=text)), text)
+        self.assertIsNone(self.behind(raw(0, "no-reply@zoom.us", text="Ibm invites you"), known=("ibm.example",)))   # too short to trust
+
+    def test_the_owner_the_service_and_shared_mail_are_never_the_answer(self):
+        message = raw(0, "no-reply@zoom.us", Reply_To="me@mine.example, x@gmail.com, y@zoom.us, z@calendly.com", text="Zoom https://zoom.us/j/1 me@mine.example")
+        self.assertIsNone(self.behind(message, known=("zoom.us", "mine.example", "gmail.com")))
+
+    def test_the_report_uses_only_companies_known_by_then_and_prints_no_text(self):
+        invite = "no-reply@zoom.us", dict(text="Acme invites you to private-topic")
+        rows = self.report(raw(0, invite[0], **invite[1], mid="<1>"), raw(1, "a@acme.example"), raw(2, invite[0], **invite[1], mid="<2>"),
+                           sent(3, "<3>", to="a@globex.example"), raw(4, "x@webinars.example", text="Globex invites you"))
+        self.assertEqual([r["seems_to_be_for_domain"] for r in rows], ["", "", "acme.example", "globex.example"])
+        self.assertNotIn("private-topic", str(rows))
 
 
 if __name__ == "__main__":

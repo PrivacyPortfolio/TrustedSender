@@ -27,8 +27,8 @@ class History:
         box = mailbox or Mailbox(paths, me)
         aliases = {a.lower() for a in aliases}
         by_then = (lambda i: i.date <= until) if until else (lambda i: True)
-        self.received = [i for i in box.received_from[sender] if by_then(i)]
-        self.sent = [i for i in box.sent_to[sender] if by_then(i)]
+        self.received = [i for i in box.received_from.get(sender, ()) if by_then(i)]
+        self.sent = [i for i in box.sent_to.get(sender, ()) if by_then(i)]
         self.domains = {d for d, first in box.first_from.items() if until is None or first <= until}
         self.alias_from = Counter(i.domain for i in box.received if aliases & i.to and by_then(i)) if aliases else Counter()
         self.sender, self.end = responses.counterparty(f"x@{sender}"), (until or box.last or datetime(9000, 1, 1, tzinfo=timezone.utc)) + timedelta(seconds=1)

@@ -12,6 +12,9 @@ Writes to FOLDER:
 The files hold addresses, dates and ids, and no subject, body text or link. For con-ask they say only that something is
 asked. message_sha256 is of the message as the export holds it, which can differ from a copy saved another way.
 
+When an email comes from a service that sends for others (a webinar, a calendar, a mailer) or from a domain that has not
+written before, seems_to_be_for names the organization it looks like it is for. That is a guess, never proof.
+
 A delivery notice is compared with your sent mail:
   yours           it is about a message in your sent mail
   not in sent     it is about a message your sent mail does not hold: sent from elsewhere, sent by someone else in your
@@ -42,9 +45,10 @@ import responses  # noqa: E402
 from dnsutil import Dns  # noqa: E402
 from factors import FACTORS  # noqa: E402
 from mbox_sender_analysis import get_address, get_date, is_spam, message_kind, read_messages  # noqa: E402
-from sender_org_inference import registrable_domain  # noqa: E402
+from sender_org_inference import organization_behind, registrable_domain  # noqa: E402
 
 EMAIL_COLUMNS = ["date", "from_address", "from_domain", "kind", "spam", "delivery_action", "delivery_status", "delivery_about",
+                 "seems_to_be_for", "seems_to_be_for_domain", "seems_to_be_for_known", "seems_to_be_for_confidence", "seems_to_be_for_clues",
                  "message_id", "message_sha256"]
 
 
@@ -101,8 +105,18 @@ def email_row(raw: bytes, head, box, dns=None, rdap=None, aliases=()) -> tuple[d
     if kind == "delivery notice":
         failure = I.read_failure(raw)
         row.update(delivery_action=failure.action, delivery_status=failure.status, delivery_about=about(failure, box))
+    parsed = C.Parsed(raw, dns=dns)
+    known = {d for d, first in box.first_from.items() if date and first < date}
+    known |= {d for d, items in box.sent_to.items() if date and items[0].date < date}
+    try:
+        behind = organization_behind(parsed, known, {a.rpartition("@")[2] for a in box.me})
+    except Exception:
+        behind = None
+    if behind:
+        row.update(seems_to_be_for=behind.organization, seems_to_be_for_domain=behind.domain, seems_to_be_for_known=behind.known,
+                   seems_to_be_for_confidence=behind.confidence, seems_to_be_for_clues=behind.clues)
     history = H.History((), domain, aliases=aliases, mailbox=box, until=date) if date else None
-    parsed, broken = C.Parsed(raw, dns=dns, src=C.Sources(history, rdap, aliases=tuple(aliases))), []
+    parsed.src, broken = C.Sources(history, rdap, aliases=tuple(aliases)), []
     for fid in FACTORS:
         try:
             found = F.finding(fid, parsed)

@@ -189,6 +189,19 @@ class Commands(Case):
                     sys.argv = old
         return Module
 
+    def test_the_second_script_says_whom_an_invitation_seems_to_be_for(self):
+        path = self.mbox(msg(frm="a@acme.example"))
+        self.main(path, "--out", self.path("r.json"), "--csv", self.path("r.csv"))
+        for name, frm, says in (("1.eml", "no-reply@zoom.us", "Seems to be for Acme (acme.example), confidence low; you have mail from them"),
+                                ("2.eml", "x@acme.example", "Nothing to add")):
+            with open(self.path(name), "wb") as f:
+                f.write(msg(frm=frm).replace(b"hello", b"Join Acme on Friday"))
+            code, out, _ = self.main(self.path("r.csv"), "--message", self.path(name), "--out", self.path("o.csv"), module=self.org())
+            self.assertEqual(code, 0)
+            self.assertIn(says, out)
+        self.assertFalse(os.path.exists(self.path("o.csv")))
+        self.assertEqual(self.main(self.path("r.csv"), "--message", self.path("none.eml"), module=self.org())[0], 2)
+
     def test_the_second_script_refuses_what_is_not_a_report(self):
         with open(self.path("x.csv"), "w", encoding="utf-8") as f:
             f.write("a,b\n1,2\n")

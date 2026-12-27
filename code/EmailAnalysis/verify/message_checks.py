@@ -20,7 +20,9 @@ from sender_org_inference import registrable_domain  # noqa: E402
 
 # ---------------------------------------------------------------- shared readers
 def body(p) -> str:
-    return C.squash("\n".join([*p.text, *(C._Text.strip(h) for h in p.html)]))
+    if "_body" not in p.__dict__:
+        p._body = C.squash("\n".join([*p.text, *(C._Text.strip(h) for h in p.html)]))
+    return p._body
 
 
 def links(p) -> list[tuple[str, str]]:

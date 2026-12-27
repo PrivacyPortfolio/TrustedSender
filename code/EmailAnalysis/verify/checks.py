@@ -139,10 +139,11 @@ class _Tags(HTMLParser):
 
 
 def tags(p: Parsed) -> _Tags:
-    t = _Tags()
-    for h in p.html:
-        t.feed(h)
-    return t
+    if "_tags" not in p.__dict__:           # read once: every check of links and images asks for them
+        p._tags = _Tags()
+        for h in p.html:
+            p._tags.feed(h)
+    return p._tags
 
 
 def _addresses(p: Parsed, header: str) -> set[str]:
