@@ -21,6 +21,9 @@ evidence/
 *.mbox
 sender_report*
 report_with_org*
+emails.csv
+responses.csv
+engagement.csv
 
 # Generated directory listings
 mytree-files.txt

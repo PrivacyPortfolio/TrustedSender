@@ -155,6 +155,13 @@ class Commands(Case):
         self.assertEqual(os.listdir(self.dir), ["all.mbox"])
         self.assertIn("No mail from absent.example", self.main(path, "--sender", "absent.example")[1])
 
+    def test_a_folder_of_mailboxes_and_messages_is_read_whole(self):
+        self.mbox(msg(), name="1.mbox")
+        self.mbox(msg(), name="2.MBOX")
+        with open(self.path("3.eml"), "wb") as f:
+            f.write(msg())
+        self.assertEqual(A.analyze_mbox([self.dir])[1], 3)
+
     def test_a_missing_mailbox_is_an_error_and_is_not_created(self):
         code, _, err = self.main(self.path("typo.mbox"), "--out", self.path("r.json"))
         self.assertEqual((code, os.listdir(self.dir)), (2, []))
@@ -192,7 +199,7 @@ class Commands(Case):
 
 class Names(unittest.TestCase):
     def test_company_names(self):
-        for domain, name in (("costco.com", "Costco"), ("cisco.com", "Cisco"), ("paubox.com", "Paubox"), ("acmecorp.com", "Acme"), ("acme-group-co.com", "Acme"),
+        for domain, name in (("costco.com", "Costco"), ("cisco.com", "Cisco"), ("acmecorp.com", "Acme"), ("acme-group-co.com", "Acme"),
                              ("mail.example.org.uk", "Example"), ("news.health.gov.uk", "Health"), ("zinc.com", "Zinc")):
             self.assertEqual(O.infer_organization(domain)[0], name, domain)
 

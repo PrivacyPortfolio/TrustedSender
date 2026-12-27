@@ -5,84 +5,32 @@ headers, which a sender can set. Times are calendar days. A finding is only as c
 """
 from __future__ import annotations
 
-import re
 from collections import Counter
-from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
-from email import policy
-from email.parser import BytesParser
-from email.utils import getaddresses
 
 import checks as C
 import message_checks as M
 from checks import Obs, Undecided
-from mbox_sender_analysis import get_date, header_text, is_sent_message, is_spam, read_messages
+from mailbox_index import Mailbox
 from sender_org_inference import registrable_domain
 
 REPLY_DAYS = 45          # how long a sender gets before silence counts
 STOP_DAYS = 21           # how long marketing may continue after a request to stop
 WINDOW_DAYS = 90         # the most that is compared before and after a date
-_REQUEST = re.compile(r"\b(opt[ -]?out|unsubscribe|do not (?:sell|share|contact)|delete my|erase my|right to (?:know|limit|delete)"
-                      r"|limit the use|CCPA|CPRA|GDPR|my personal (?:information|data))\b", re.I)
-_STOP = re.compile(r"\b(opt[ -]?out|unsubscribe|do not (?:sell|share|contact)|delete my|erase my|right to delete)\b", re.I)
-
-
-@dataclass
-class Item:
-    date: datetime
-    message_id: str
-    refs: set = field(default_factory=set)
-    signals: dict = field(default_factory=dict)
-    request: bool = False
-    stop: bool = False
-    automatic: bool = False
-
-
-def _domains(msg, *headers) -> set[str]:
-    pairs = getaddresses([str(v) for h in headers for v in msg.get_all(h, [])])
-    return {registrable_domain(a.rpartition("@")[2]) for _, a in pairs if "@" in a}
-
-
-def _addresses(msg, *headers) -> set[str]:
-    return {a.lower() for _, a in getaddresses([str(v) for h in headers for v in msg.get_all(h, [])]) if a}
 
 
 class History:
-    """One pass over the files, keeping only dates, ids and clues for one sender."""
+    """The mail to and from one sender. With `until`, only what had arrived by then."""
 
-    def __init__(self, paths, sender: str, me=(), aliases=()):
-        me, aliases = {a.lower() for a in me}, {a.lower() for a in aliases}
-        self.received, self.sent, self.domains, self.alias_from = [], [], Counter(), Counter()
-        self.first = self.last = None
-        seen, parser = set(), BytesParser(policy=policy.compat32)
-        for raw in read_messages(paths):
-            head = parser.parsebytes(raw, headersonly=True)
-            date, mid = get_date(head), str(head.get("Message-ID") or "").strip()
-            if date is None or (mid and mid in seen) or is_spam(head):         # spam can be forged in the sender's name
-                continue
-            seen.add(mid)
-            self.first, self.last = min(self.first or date, date), max(self.last or date, date)
-            frm = _domains(head, "From")
-            mine = bool(_addresses(head, "From") & me) or is_sent_message(head) is True
-            if not mine:
-                self.domains.update(frm)
-                if aliases & _addresses(head, "To", "Cc", "Delivered-To", "X-Original-To"):
-                    self.alias_from.update(frm)
-            if (mine and sender not in _domains(head, "To", "Cc")) or (not mine and sender not in frm):
-                continue
-            parsed = C.Parsed(raw)
-            text = M.body(parsed)
-            own = f"{header_text(head, 'Subject')} " + re.split(r"\bOn .{5,120} wrote:|-----Original Message-----", text)[0]
-            item = Item(date, mid, set(re.findall(r"<[^>]+>", f"{head.get('In-Reply-To') or ''} {head.get('References') or ''}")))
-            if mine:
-                item.request, item.stop = bool(_REQUEST.search(own)), bool(_STOP.search(own))
-                self.sent.append(item)
-            else:
-                item.signals = M.signals(parsed.msg, text)
-                item.automatic = str(head.get("Auto-Submitted") or "no").strip().lower() != "no"
-                self.received.append(item)
-        self.received.sort(key=lambda i: i.date)
-        self.sent.sort(key=lambda i: i.date)
+    def __init__(self, paths, sender: str, me=(), aliases=(), *, mailbox: Mailbox | None = None, until: datetime | None = None):
+        box = mailbox or Mailbox(paths, me)
+        aliases = {a.lower() for a in aliases}
+        by_then = (lambda i: i.date <= until) if until else (lambda i: True)
+        self.received = [i for i in box.received_from[sender] if by_then(i)]
+        self.sent = [i for i in box.sent_to[sender] if by_then(i)]
+        self.domains = {d for d, first in box.first_from.items() if until is None or first <= until}
+        self.alias_from = Counter(i.domain for i in box.received if aliases & i.to and by_then(i)) if aliases else Counter()
+        self.first, self.last = box.first, min(until, box.last) if until and box.last else box.last
 
 
 def _need(p):
@@ -107,11 +55,11 @@ def beh_freq(p):
 
 def beh_after(p):
     """Compares the number of messages in equal spans before and after the date you engaged or opted out."""
-    h, when = p.src.history, p.src.request_date
+    h, when = p.src.history, p.src.event_date or p.src.request_date
     if _need(p):
         return _need(p)
     if when is None:
-        return Undecided("needs --request-date: the day you engaged or opted out")
+        return Undecided("needs --event-date: the day you engaged, opted out or anything else changed")
     span = min(when - h.first, h.last - when, timedelta(days=WINDOW_DAYS))
     if span < timedelta(days=14):
         return Undecided("the history needs at least 14 days on each side of the date")
@@ -129,15 +77,15 @@ def beh_reply(p):
     if _need(p):
         return _need(p)
     h = p.src.history
-    asked = [i for i in h.sent if i.request]
+    asked = [i for i in h.sent if i.asks != "no"]
     if not asked:
-        return Undecided("the history holds no privacy request from you to this sender")
+        return Undecided("the history holds no question or request from you to this sender")
     answered = [r for r in asked if any(r.message_id and r.message_id in i.refs and not i.automatic for i in h.received)]
     if answered:
-        return Obs(True, why=f"{len(answered)} of {len(asked)} privacy requests have a reply that is not marked automatic")
+        return Obs(True, why=f"{len(answered)} of {len(asked)} questions or requests have a reply that is not marked automatic")
     if h.last - asked[0].date < timedelta(days=REPLY_DAYS):
         return Undecided(f"no reply yet, and the history ends less than {REPLY_DAYS} days after the request")
-    return Obs(False, provable=False, why=f"no reply to {len(asked)} privacy request(s) in this history; one sent as a new message would not be seen")
+    return Obs(False, provable=False, why=f"no reply to {len(asked)} question(s) or request(s) in this history; one sent as a new message would not be seen")
 
 
 def beh_honor(p):
@@ -178,15 +126,15 @@ def data_share(p):
 
 def data_merge(p):
     here = M.signals(p.msg, M.body(p))
-    if here["health"] and here["marketing"]:
-        return Obs(True, provable=False, why=f"this message has both: {', '.join(here['health'] + here['marketing'])}", confidence="medium",
+    if here["own_health"] and here["marketing"]:
+        return Obs(True, provable=False, why=f"this message has both: {', '.join(here['own_health'] + here['marketing'])}", confidence="medium",
                    disprove="reading it: the health wording is not about you")
     past = p.src.history.received if p.src.history else []
-    both = sum(bool(i.signals["health"] and i.signals["marketing"]) for i in past)
+    both = sum(bool(i.signals["own_health"] and i.signals["marketing"]) for i in past)
     if both:
-        return Obs(True, provable=False, why=f"{both} earlier message(s) have both health and marketing wording", confidence="medium",
+        return Obs(True, provable=False, why=f"{both} earlier message(s) have both marketing and wording about your own health", confidence="medium",
                    disprove="reading them: the health wording is not about you")
-    return Undecided("no message was found with both health and marketing wording" + ("" if p.src.history else "; --history would look at earlier mail"))
+    return Undecided("no message was found with both marketing and wording about your own health" + ("" if p.src.history else "; --history would look at earlier mail"))
 
 
 CHECKS = {"beh-freq": beh_freq, "beh-after": beh_after, "beh-reply": beh_reply, "beh-honor": beh_honor, "data-share": data_share,

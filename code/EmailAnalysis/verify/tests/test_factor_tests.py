@@ -81,7 +81,7 @@ class Message(unittest.TestCase):
 
     def test_id_platform(self):
         self.check("id-platform", mail(Return_Path="<b@em1.sendgrid.net>", DKIM_Signature="v=1; d=amazonses.com; s=x"), ["Amazon SES", "SendGrid"])
-        self.check("id-platform", mail(Return_Path="<b@paubox.com>"), ["Paubox"])
+        self.check("id-platform", mail(Message_ID="<1@mta.mailgun.net>"), ["Mailgun"])
         self.check("id-platform", mail(Return_Path="<b@notsendgrid.net>"), None)
         self.check("id-platform", mail(text="sent with sendgrid.net"), None)                          # the body does not count
 
@@ -184,7 +184,14 @@ class History(unittest.TestCase):
         few = [mail(day=d) for d in (0, 20)]
         f = self.got("beh-after", *few, *[mail(day=d) for d in range(31, 61, 3)], request=30)
         self.assertEqual((f["value"], f["label"], f["confidence"]), (True, "Inferred", "medium"), f)
-        self.assertIn("--request-date", self.got("beh-after", *few)["why"])
+        self.assertIn("--event-date", self.got("beh-after", *few)["why"])
+
+    def test_beh_after_an_event_is_not_a_request_to_stop(self):
+        promos = [mail("Shop now", day=d) for d in range(0, 121, 5)]
+        src = self.src(*promos)
+        src.event_date = DAY0 + timedelta(days=60)
+        self.assertIs(got("beh-after", mail(), src=src)["value"], False)
+        self.assertIsNone(got("beh-honor", mail(), src=src)["value"])                                   # nobody was asked to stop
 
     def test_beh_after_without_a_change_and_with_too_little(self):
         self.assertIs(self.got("beh-after", *[mail(day=d) for d in range(0, 61, 5)], request=30)["value"], False)
@@ -209,7 +216,7 @@ class History(unittest.TestCase):
 
     def test_beh_reply_ordinary_mail_is_not_a_request(self):
         quoted = mail(day=1, frm=ME, to=SENDER, text="Thanks!\nOn Monday, 1 January, Sender <x> wrote: unsubscribe here")
-        self.assertIn("no privacy request", self.got("beh-reply", quoted, mail(day=80))["why"])
+        self.assertIn("no question or request", self.got("beh-reply", quoted, mail(day=80))["why"])
 
     def test_beh_honor(self):
         promo = lambda day: mail("Shop now", day=day)
@@ -242,6 +249,7 @@ class History(unittest.TestCase):
 
     def test_data_merge(self):
         both = "Refill your prescription. Shop now"
+        self.assertIsNone(got("data-merge", mail("How lab results reach a patient portal. Shop now"))["value"])   # not about the reader
         self.assertIs(got("data-merge", mail(both))["value"], True)
         self.assertIsNone(got("data-merge", mail("Shop now"))["value"])
         self.assertIs(self.got("data-merge", mail(both, day=1))["value"], True)

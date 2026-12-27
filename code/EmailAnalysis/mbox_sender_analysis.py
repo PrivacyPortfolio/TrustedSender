@@ -98,8 +98,8 @@ def addresses(msg, *headers) -> set:
 
 
 def read_messages(paths):
-    """The raw bytes of each message in mbox files, or in folders of .eml files. Raises OSError for a path that is not
-    there: mailbox.mbox would create an empty file instead."""
+    """The raw bytes of each message in mbox files, or in folders of .mbox and .eml files. Raises OSError for a path that
+    is not there: mailbox.mbox would create an empty file instead."""
     for path in paths:
         if os.path.isdir(path):
             for folder, _, names in os.walk(path):
@@ -107,6 +107,8 @@ def read_messages(paths):
                     if name.lower().endswith(".eml"):
                         with open(os.path.join(folder, name), "rb") as f:
                             yield f.read()
+                    elif name.lower().endswith(".mbox"):
+                        yield from read_messages([os.path.join(folder, name)])
         elif os.path.isfile(path):
             box = mailbox.mbox(path, create=False)
             try:
@@ -164,6 +166,26 @@ def is_spam(msg) -> bool:
     """The mailbox provider filed it as spam, so its From may be forged. Trash is not spam: owners delete real mail."""
     folder = header_text(msg, "X-Source-Folder")
     return "Spam" in gmail_labels(msg) or bool(re.search(r"\b(?:spam|junk)\b", folder, re.IGNORECASE))
+
+
+KINDS = ("personal", "bulk", "service notice", "auto-reply", "delivery notice")
+AUTOMATIC_KINDS = ("service notice", "auto-reply", "delivery notice")
+
+
+def message_kind(msg) -> str:
+    """What sort of message the headers say this is. "personal" means only that nothing marks it as another kind."""
+    content_type = header_text(msg, "Content-Type").lower()
+    local = (get_address(msg, "From")[0] or "").partition("@")[0]
+    auto = header_text(msg, "Auto-Submitted").strip().lower()
+    if local == "mailer-daemon" or ("multipart/report" in content_type and "delivery-status" in content_type):
+        return "delivery notice"
+    if auto.startswith("auto-replied") or "disposition-notification" in content_type or msg.get("X-Autoreply") or msg.get("X-Autorespond"):
+        return "auto-reply"
+    if msg.get("List-Unsubscribe") or msg.get("List-Id") or header_text(msg, "Precedence").strip().lower() in ("bulk", "list", "junk"):
+        return "bulk"
+    if (auto and not auto.startswith("no")) or NOREPLY_PATTERN.search(local):
+        return "service notice"
+    return "personal"
 
 
 def is_sent_message(msg) -> bool:
