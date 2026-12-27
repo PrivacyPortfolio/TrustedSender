@@ -418,6 +418,12 @@ the owner.
     `business_domain` and `platform_domain`; another implementer might use one, or a `branded_domain`. It matters: it
     probably changes the party prefixes (`CP_`, `IP_`, possibly `SP_`). Also in the gate config
     (`gate_mailmanager.py`): a named mailbox as recipient, and a `capture` setting for `journal@`, though the journal is out.
+89. **A sweeper or linter for dependencies on one implementation of TrustedSender** (maintainer). Anyone should be able to run
+    TrustedSender in their own environment (AWS, Google, Microsoft) by following the Implementation Guides. The check reads the
+    repo and lists what ties it to one installation: domains and addresses (44), account ids, regions, the names of stacks,
+    buckets, tables and rule sets, and calls to one provider's services outside `config/implementation_guides/`. A strong
+    guideline, not a hard rule: findings are advisory and never fail the build. Open: how to mark a dependency that is
+    intended. The `Microsoft` guide holds only a placeholder, and `google` covers only journal routing.
 50. **Test `code/FormIntake/Code.gs` from the live website** (*maintainer*), with `generic_form_submission_handler.js`
     uploaded beside the two pages that load it. It is deployed and saved all three forms to Drive from local pages.
 ## Notes for future work
