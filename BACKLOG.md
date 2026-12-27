@@ -58,9 +58,9 @@ yours to do or decide. What future work should know, but nobody has to fix, is u
     message to the capture address is stored and announced on the queue, and a message sent through SES with a blind copy to it arrives with
     `Message-ID` `<id@email.amazonses.com>` in both copies. The SES setup notice (`AMAZON_SES_SETUP_NOTIFICATION`) is also announced on the queue
     whenever the rule is created or changed; `sent_archive.py` refuses it, so it ends in the dead-letter queue: purge it by hand, or accept it quietly if
-    that ever becomes noise. Left: deploy
-    `sent-archive-template.yaml`, the Lambda that runs this step on the capture queue (packaged with `package_lambda.py --sent-archive`;
-    tested with mocks, not run on AWS). Until then `run_queue.py` runs it from a machine (85). Also left: a check that hand-sent mail is
+    that ever becomes noise. The step
+    runs as a Lambda, `sent-archive-template.yaml` (package it with `package_lambda.py --sent-archive`), deployed as stack `ts-sent-archive`
+    and proven on real AWS on 2026-12-27; `run_queue.py --handler sent_archive` is no longer needed. Left: a check that hand-sent mail is
     DKIM-signed for an own domain. The capture rule lives in WorkMail's rule set, which must outlive WorkMail (March 31, 2027) or be replaced.
     Alerts: `alarm-topic-template.yaml` creates an SNS topic with an email subscription (the address is a deploy parameter, never stored); pass its
     `AlertTopicArn` as `AlarmTopicArn` to the capture stack so the dead-letter alarm reaches a person. The subscription needs one confirmation click.
@@ -250,7 +250,7 @@ yours to do or decide. What future work should know, but nobody has to fix, is u
 No dictionary change is made here. Each item needs a decision first; then it goes in as a pending patch in
 `code/data-dictionary/patches/` applied with `dictpatch.py` (AGENTS.md). The dictionary's own rule: MINOR = additions,
 MAJOR = removal, rename or meaning change, and released keys are never repurposed. Budgets today: 95 of 96 placeholder
-keys, 23 of 32 event types, 15 of 24 action types. The owner's principles, so changes are judged against them: there is
+keys, 32 of 32 event types, 15 of 24 action types. The owner's principles, so changes are judged against them: there is
 no absolute trust score; "Preferences" in the API's name means each owner configures their own; the owner negotiates
 with and cultivates senders and does not isolate them; the Mom Rule: some senders are never blocked, only restricted to
 the owner.
@@ -320,17 +320,24 @@ the owner.
     Analysis v2 exists as two files and promises to separate interpretation from observation but has only the
     observation section. Decide key names and the budget before any patch; a rename is MAJOR.
 
-92. **Events for the mail operations and for requests: proposed, not decided.** Nine event types are free (23 of 32). Proposed, eight:
-    - `RequestRecorded` and `RequestStatusChanged`: a request of any kind, by anyone to anyone, and what became of it. Kinds would
-      cover an invitation to register, a change of address, stop, delete, a complaint the owner makes and a proposed
-      configuration. The request is the same event whatever it asks for; no kind outranks another.
-    - `MessageReleased`: a held message was let through, by whom, and the decision it overrides (78).
-    - `MessageDelivered`: the mailbox server accepted or refused a message that was allowed or released. Nothing records this today.
-    - `MessageUndecided`: a message could not be classified, and why (70, 80).
-    - `MessageAccessed`: a person or an agent read a message's content (72).
-    - `SuppressionChanged`: the owner's own mail to an address was stopped or resumed.
-    - `ClientChanged`: an API client was onboarded, or its key or scope changed (56).
-    A notice skipped because of a limit (77) would take the ninth. Each needs its evidence and who may cause it; then one patch.
+92. **Dictionary 3.7.0 defines the events for requests and mail operations; nothing logs them yet.** Added, all agreed with the
+    maintainer: `RequestRecorded`, `RequestStatusChanged`, `MessageReleased`, `MessageDelivered`, `MessageUndecided`,
+    `RecordAccessed`, `SuppressionChanged`, `ClientChanged`, `SendWithheld`; the `requests`, `messageKinds` and
+    `registration.preferences` vocabulary; address link statuses and mailbox types; the `recipient` role. All 32 event types
+    are used, so another one needs a higher `maxEventTypes`. To build, each on its own:
+    - **First: found addresses must carry no trust.** `registry.lookup()` returns TrustedSender for any address bound to an accepted
+      registration, confirmed or not. Add the link status, treat `found` as not trusted, and ask the contact to confirm.
+    - Withhold a send to a found or unregistered address when the owner's settings say so, and log `SendWithheld`.
+    - Recognize sign-in codes and classify them `restrict`; let in thread answers by the 30-day rule; read `onBehalfOf` (87, 69).
+    - Log SES deliveries and delays as `MessageDelivered`, together with a Lambda for bounces and complaints, which `run_queue.py`
+      still handles by hand (13).
+    - Copy all mail sent from Google to the capture address and fill in `forwards` and `recipientStanding` on `EmailSent`. A second,
+      optional Google rule marks or quarantines a forward; it is off by default and never rejects, because a rejected message
+      gets no other rule and so would leave no record. To test: what Gmail writes in a forward, whether automatic forwards are
+      copied, and whether a quarantined message is.
+    - Match failure notices for mail sent by hand from Gmail (`BounceReceived.matchedBy`). The mailbox report already does it offline.
+    - The registry's roles, and `view-own-mail`, need the API to limit a Recipient to mail addressed to them.
+    - Filtered event feeds: today one Kafka topic carries everything (9).
 
 ## API, authentication and policy
 

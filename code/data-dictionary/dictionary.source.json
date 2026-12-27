@@ -1,6 +1,6 @@
 {
   "$comment": "Source of truth. Placeholder keys are GENERATED from this file by dictlint.py; never hand-edit a generated list. Semver: MINOR = additions, MAJOR = removal/rename/meaning change, PATCH = wording. Released keys are deprecated, never repurposed.",
-  "dictionaryVersion": "3.6.0",
+  "dictionaryVersion": "3.7.0",
   "budget": {
     "maxPlaceholderKeys": 96,
     "maxEventTypes": 32,
@@ -266,8 +266,20 @@
       "scope",
       "supersedes",
       "superseded_by",
-      "control_proof"
-    ]
+      "control_proof",
+      "link_status",
+      "mailbox_type"
+    ],
+    "linkStatuses": {
+      "found": "the system found the address and thinks it belongs to a Registration. It gives no trust, and a send to it can be withheld, until the contact confirms it",
+      "declared": "a representative listed the address (SenderDeclared)",
+      "confirmed": "the contact proved that the address is theirs"
+    },
+    "mailboxTypes": {
+      "personal": "one person reads it",
+      "shared": "several people read it, or it is passed on; a block or a stop affects everyone who uses it",
+      "unmonitored": "nobody is known to read it"
+    }
   },
   "logEnvelope": {
     "$comment": "Every Event is one append-only platform log entry with these fields. decided_by, decision_factors, outcome and impact record who or what made a decision, what it used, what resulted, and its effect.",
@@ -345,17 +357,24 @@
       "evidence": [
         "tlsVersion",
         "tlsAuditRef",
-        "rfcMessageId"
+        "rfcMessageId",
+        "forwards",
+        "forwardedEventId",
+        "recipientStanding",
+        "templateId",
+        "templateVersion",
+        "templateSha256"
       ],
-      "meaning": "tlsVersion = version on the hop into the recipient's MX, only if our provider's delivery log exposes it. Recorded, not verified. tlsAuditRef = latest TlsAuditCompleted for that MX: context only. rfcMessageId = the Message-ID header the recipient receives, angle brackets included, as on EmailReceived."
+      "meaning": "tlsVersion = version on the hop into the recipient's MX, only if our provider's delivery log exposes it. Recorded, not verified. tlsAuditRef = latest TlsAuditCompleted for that MX: context only. rfcMessageId = the Message-ID header the recipient receives, angle brackets included, as on EmailReceived. forwards = true when it passes on a message from someone else; forwardedEventId = that message's EmailReceived, if known. recipientStanding = a list with one entry per recipient, {identifier: identifier-id, standing: affiliated | unaffiliated | registered | unregistered}, unregistered = no accepted Registration is linked to the address. affiliated = registered with the same organization as the sender of the message being forwarded or answered; unaffiliated = registered elsewhere. With no such earlier message, a registered recipient has standing registered. template* identify the template it was rendered from, absent when it was written by hand."
     },
     "BounceReceived": {
       "logType": "email.bounce",
       "evidence": [
         "reason",
-        "rfcMessageId"
+        "rfcMessageId",
+        "matchedBy"
       ],
-      "meaning": "A sent message bounced. rfcMessageId = that message's Message-ID, matching its EmailSent. reason = a short bounce type or status code, such as Permanent/General or 5.1.1; never the bounce text."
+      "meaning": "A sent message bounced. rfcMessageId = that message's Message-ID, matching its EmailSent. reason = a short bounce type or status code, such as Permanent/General or 5.1.1; never the bounce text. matchedBy = provider-id | message-id | likely (recipient and time only). A failure notice that matches no sent message is not logged here, because it may be forged; it is a received message of kind delivery-failure."
     },
     "ComplaintReceived": {
       "logType": "email.complaint",
@@ -384,7 +403,11 @@
     },
     "WorkflowTimedOut": {
       "logType": "workflow.timed_out",
-      "evidence": []
+      "evidence": [
+        "requestEventId",
+        "waitingOn"
+      ],
+      "meaning": "A request or workflow passed its due date unfinished. requestEventId = the RequestRecorded; waitingOn = who it was waiting on. It is logged the same way whoever is late, the owner included."
     },
     "TlsAuditCompleted": {
       "logType": "tls.audit_completed",
@@ -443,7 +466,7 @@
         "fromValue",
         "toValue"
       ],
-      "meaning": "A representative changed a program preference of the Entity acted for."
+      "meaning": "A representative changed a program preference of the Entity acted for. preference = a registration.preferences name; fromValue and toValue are among its values."
     },
     "RepresentativeChanged": {
       "logType": "representative.changed",
@@ -469,9 +492,12 @@
         "senderClass",
         "trustedSenderId",
         "decidedBy",
-        "rulesSha256"
+        "rulesSha256",
+        "messageKind",
+        "onBehalfOf",
+        "possiblyForwarded"
       ],
-      "meaning": "A received message was classified. action = allow | hold | block | restrict. restrict = delivered to the owner only; no agent may read it. A reader that does not recognise an action value must treat the message as not for agents. senderClass = TrustedSender | InvitedSender | VisitingSender | UnknownSender | UnTrustedSender, the class of the matched Sender Identifier. rulesSha256 identifies the rules and lists used. A later change of decision is a new event; earlier ones are never edited."
+      "meaning": "A received message was classified. action = allow | hold | block | restrict. restrict = delivered to the owner only; no agent may read it. A reader that does not recognise an action value must treat the message as not for agents. senderClass = TrustedSender | InvitedSender | VisitingSender | UnknownSender | UnTrustedSender, the class of the matched Sender Identifier. rulesSha256 identifies the rules and lists used. A later change of decision is a new event; earlier ones are never edited. messageKind = a messageKinds value. onBehalfOf = who the message seems to be for: an entity-id, or an organization's domain if it is not registered. It is what the message suggests, not proof, and may differ from who sent it. possiblyForwarded = true when it answers a message of the owner's that never went to this address."
     },
     "MailPolicyChanged": {
       "logType": "mail_policy.changed",
@@ -480,9 +506,10 @@
         "fromSha256",
         "toSha256",
         "specUri",
-        "summary"
+        "summary",
+        "identifierChanges"
       ],
-      "meaning": "A representative changed the mail-handling policy of the Entity's gateway. policyKind = connection | handling | addresses. toSha256 identifies the new policy: the SHA-256 of its canonical JSON (see policy_adapter.py). fromSha256 is the policy it replaces, absent for the first. specUri locates the saved spec. The event records the decision, not that a gateway applied it: each gateway that applies it logs MailPolicyApplied. A later change is a new event; earlier ones are never edited.",
+      "meaning": "A representative changed the mail-handling policy of the Entity's gateway. policyKind = connection | handling | addresses. toSha256 identifies the new policy: the SHA-256 of its canonical JSON (see policy_adapter.py). fromSha256 is the policy it replaces, absent for the first. specUri locates the saved spec. The event records the decision, not that a gateway applied it: each gateway that applies it logs MailPolicyApplied. A later change is a new event; earlier ones are never edited. identifierChanges = for policyKind addresses, a list of {identifier: identifier-id, list: allow | hold | block, change: added | removed}; never the address.",
       "publicEvidence": [
         "policyKind"
       ]
@@ -515,6 +542,108 @@
         "sizeBytes"
       ],
       "meaning": "A copy of a sent message was stored. rfcMessageId = its Message-ID, matching its EmailSent. s3* and sha256 point at the stored bytes of the captured copy, whose delivery headers differ from the recipient's copy. No addresses or subject are recorded."
+    },
+    "RequestRecorded": {
+      "logType": "request.recorded",
+      "evidence": [
+        "kind",
+        "reason",
+        "direction",
+        "channel",
+        "waitingOn",
+        "dueAt",
+        "taskId",
+        "sourceEventId"
+      ],
+      "meaning": "Someone asked someone for something. This event's id identifies the request. kind = a requests.kinds value; no kind outranks another. direction = to-owner | from-owner | between-others. waitingOn = a requests.waitingOn value. dueAt = an ISO 8601 time, if there is one. taskId = the workflow or task it belongs to. sourceEventId = the event it came from, such as an EmailReceived. The system logs it because a requester may be unregistered and hold no role; from-identifier, to-identifier and identifier name the addresses by internal id. The request's text is never recorded."
+    },
+    "RequestStatusChanged": {
+      "logType": "request.status_changed",
+      "evidence": [
+        "requestEventId",
+        "fromStatus",
+        "toStatus",
+        "reason",
+        "waitingOn",
+        "dueAt",
+        "validUntil",
+        "decidedBy",
+        "sourceEventId"
+      ],
+      "meaning": "A request moved between statuses defined in requests.statuses. requestEventId = its RequestRecorded. reason is required when toStatus is refused. decidedBy = owner | agent | counterparty | rule; the side that was asked decides; the side that asked can only withdraw. The API checks this before the system logs it. validUntil = when an accepted agreement ends. An automatic reply is not an answer and changes no status."
+    },
+    "MessageReleased": {
+      "logType": "message.released",
+      "evidence": [
+        "emailReceivedEventId",
+        "classifiedEventId",
+        "requestEventId",
+        "reasonCode"
+      ],
+      "meaning": "A held message was let through. classifiedEventId = the MessageClassified it overrides, which is never edited. requestEventId = the request that led to it, if any. It covers only mail addressed to the Entity acted for. Releasing is not delivering: MessageDelivered records whether the mailbox server took it."
+    },
+    "MessageDelivered": {
+      "logType": "message.delivered",
+      "evidence": [
+        "direction",
+        "outcome",
+        "emailEventId",
+        "rfcMessageId",
+        "replyCode",
+        "reportedBy"
+      ],
+      "meaning": "A mail server answered when a message was handed to it. direction = inbound (to the owner's mailbox) | outbound (to a recipient). outcome = accepted | delayed | refused. emailEventId = the EmailReceived or EmailSent. replyCode = the server's status code only, such as 250 2.6.0, never its text. accepted says the server took the message; it does not say that it reached the inbox or was read. A final outbound failure is also logged as BounceReceived."
+    },
+    "MessageUndecided": {
+      "logType": "message.undecided",
+      "evidence": [
+        "emailReceivedEventId",
+        "reasonCode",
+        "disposition"
+      ],
+      "meaning": "A received message could not be classified, for example because the stored copy was missing or the classifier failed. disposition = held | delivered: what happened to it meanwhile. A later MessageClassified for the same emailReceivedEventId settles it."
+    },
+    "RecordAccessed": {
+      "logType": "record.accessed",
+      "evidence": [
+        "recordKind",
+        "recordEventId",
+        "access",
+        "purpose",
+        "readerType"
+      ],
+      "meaning": "A person or an agent read a stored record. recordKind = message | event-feed. recordEventId = the event the record belongs to. access = headers | body | events. readerType = human | agent. subject = the Entity that read it. Reading by the platform's own classifier is not logged here."
+    },
+    "SuppressionChanged": {
+      "logType": "suppression.changed",
+      "evidence": [
+        "change",
+        "scope",
+        "reason",
+        "causeEventId"
+      ],
+      "meaning": "The owner's own mail to an address was stopped or resumed. identifier = the address, by internal id. change = stopped | resumed. scope = all | the campaign-id. reason = owner | bounce | complaint | unsubscribe | unconfirmed-address. causeEventId = the event that led to it. When a person or agent asks for the change, the API first checks that they hold change-mail-policy."
+    },
+    "ClientChanged": {
+      "logType": "client.changed",
+      "evidence": [
+        "change",
+        "clientId",
+        "keyId",
+        "scopes"
+      ],
+      "meaning": "An API client was onboarded, changed or removed. change = onboarded | key-added | key-revoked | scopes-changed | removed. keyId names a key; no key, secret or token is ever recorded. scopes = what the client may call after the change."
+    },
+    "SendWithheld": {
+      "logType": "send.withheld",
+      "evidence": [
+        "reason",
+        "preference",
+        "causeEventId",
+        "taskId",
+        "templateId"
+      ],
+      "meaning": "A message, or its copy to one recipient, was not sent. to-identifier = the recipient, by internal id. reason = suppressed | preference | no-agreement | not-templated | unconfirmed-address | unregistered-address | limit. preference = the registration.preferences name, when reason is preference. causeEventId = the event that explains it. It is a choice made before sending, never a delivery failure."
     }
   },
   "actions": {
@@ -725,7 +854,10 @@
     "ADDRESS CHANGE: (a) any Trusted Identifier may request a change for its own Party's identifiers; (b) the request must come from an authenticated current Identifier (SPF/DKIM/DMARC aligned) and the new Identifier must separately prove control; (c) the new Identifier gets only the tag Provisioning assigns until both proofs exist; (d) the recipient may decline and nothing is enforced on them; (e) the old Identifier stays valid until its valid_to; (f) the organization's contact is notified. The old and new Identifiers are linked by supersedes/superseded_by.",
     "META TAGS: a page is not a message. Tags that describe one message (M_ and CTP_ keys) belong only to the message profile. The page profile describes the operator and the resource using CP_ and R_ keys, so a fork changes one site config and every tag follows.",
     "CONTROLS: a control attaches at the layer where it governs and its evidence where it was observed. Cooperative controls (enforced by the counterparty's server) need a reviewed backstop. Controls decided at connection time cannot live at message scope; there they are recorded as evidence. A party's capability, flexibility and controller are recorded as evidence, never in the catalog.",
-    "IDS: a primary ID locates one object and is minted only by the module named in idKinds, from a random source, never derived from PII. A composite ID resolves to a tuple of primary IDs and is never a key; it is at least as restricted as its most restricted component. Visibility is public, private or secret."
+    "IDS: a primary ID locates one object and is minted only by the module named in idKinds, from a random source, never derived from PII. A composite ID resolves to a tuple of primary IDs and is never a key; it is at least as restricted as its most restricted component. Visibility is public, private or secret.",
+    "FOUND ADDRESSES: an address the system finds is added to a Registration as found and its contact is asked to confirm it (a confirm-address request). It carries no trust until confirmed; a SenderDeclared by a representative records the confirmation.",
+    "THREADS: being copied on a message registers nobody. An unregistered address that answers in a thread is let in only if it was a recipient of the earlier message and that message is recent: 30 days, unless the deployment sets another limit.",
+    "SIGN-IN CODES: a sign-in code that authenticates is never held, because it expires. It is classified restrict: the owner sees it and no agent may read it. The owner is told of every code, because one they did not ask for may mean that someone else is signing in."
   ],
   "changelog": [
     {
@@ -923,6 +1055,54 @@
       "changes": [
         "Merged x-artifact-tag.patch.json: 1 change(s).",
         "add metaTags.tags.x-artifact"
+      ]
+    },
+    {
+      "version": "3.7.0",
+      "changes": [
+        "Merged requests-and-mail-operations.patch.json: 42 change(s).",
+        "add events.RequestRecorded",
+        "add eventAuthorization.events.RequestRecorded",
+        "add events.RequestStatusChanged",
+        "add eventAuthorization.events.RequestStatusChanged",
+        "add events.MessageReleased",
+        "add eventAuthorization.events.MessageReleased",
+        "add events.MessageDelivered",
+        "add eventAuthorization.events.MessageDelivered",
+        "add events.MessageUndecided",
+        "add eventAuthorization.events.MessageUndecided",
+        "add events.RecordAccessed",
+        "add eventAuthorization.events.RecordAccessed",
+        "add events.SuppressionChanged",
+        "add eventAuthorization.events.SuppressionChanged",
+        "add events.ClientChanged",
+        "add eventAuthorization.events.ClientChanged",
+        "add events.SendWithheld",
+        "add eventAuthorization.events.SendWithheld",
+        "replace events.MessageClassified.evidence",
+        "replace events.MessageClassified.meaning",
+        "replace events.EmailSent.evidence",
+        "replace events.EmailSent.meaning",
+        "replace events.BounceReceived.evidence",
+        "replace events.BounceReceived.meaning",
+        "replace events.MailPolicyChanged.evidence",
+        "replace events.MailPolicyChanged.meaning",
+        "replace events.WorkflowTimedOut.evidence",
+        "add events.WorkflowTimedOut.meaning",
+        "replace events.PreferencesChanged.meaning",
+        "add requests",
+        "add messageKinds",
+        "add registration.preferences",
+        "replace identifier.fields",
+        "add identifier.linkStatuses",
+        "add identifier.mailboxTypes",
+        "add representation.decisions.release-message",
+        "add representation.decisions.view-own-mail",
+        "replace representation.roles.owner",
+        "add representation.roles.recipient",
+        "replace representation.readDecisions",
+        "add representation.recipient",
+        "replace principles"
       ]
     }
   ],
@@ -1839,6 +2019,63 @@
           ]
         }
       }
+    },
+    "preferences": {
+      "$comment": "Not placeholders. What a TrustedSender can choose, recorded with PreferencesChanged. untilSet = what applies before they choose; 'not set' means that they have not been asked or have not answered, and the Maintainer's own setting applies. When a TrustedSender's and the Maintainer's settings differ, the stricter one applies.",
+      "agents-read-body": {
+        "meaning": "agents may read the full content of their messages",
+        "values": [
+          "yes",
+          "no"
+        ],
+        "untilSet": "no"
+      },
+      "phi-to-baa-holders": {
+        "meaning": "protected health information may be sent to them. The preference alone is never enough: an agreement request for a business associate agreement must be accepted and in force",
+        "values": [
+          "yes",
+          "no"
+        ],
+        "untilSet": "no"
+      },
+      "event-feed": {
+        "meaning": "a list of event types they subscribe to. A feed carries only events about their own Registration, in the public projection",
+        "values": "list of event types",
+        "untilSet": "none"
+      },
+      "replies": {
+        "meaning": "the replies they accept",
+        "values": [
+          "templated-only",
+          "any"
+        ],
+        "untilSet": "not set"
+      },
+      "analysis-summaries": {
+        "meaning": "whether they are sent summaries of email analysis",
+        "values": [
+          "send",
+          "suppress"
+        ],
+        "untilSet": "not set"
+      },
+      "forwarding": {
+        "meaning": "whether the owner and the owner's agents may pass their messages on. It is a request that is honored and reported on; a forward is found after it is sent, unless the mail system stops it",
+        "values": [
+          "allowed",
+          "affiliated-only",
+          "none"
+        ],
+        "untilSet": "not set"
+      },
+      "confirm-receipt": {
+        "meaning": "they agree to confirm that they received a message when asked",
+        "values": [
+          "yes",
+          "no"
+        ],
+        "untilSet": "not set"
+      }
     }
   },
   "representation": {
@@ -1857,7 +2094,9 @@
       "view-activity": "read the events accountable to the Registration",
       "manage-representatives": "add or remove representatives and their roles",
       "close-registration": "revoke the Registration",
-      "change-mail-policy": "change how the Entity's mail gateway accepts, copies and disposes of inbound mail"
+      "change-mail-policy": "change how the Entity's mail gateway accepts, copies and disposes of inbound mail",
+      "release-message": "let through a held message addressed to the Entity",
+      "view-own-mail": "read the decisions about mail addressed to the reader, and nobody else's"
     },
     "roles": {
       "owner": [
@@ -1867,7 +2106,9 @@
         "view-activity",
         "manage-representatives",
         "close-registration",
-        "change-mail-policy"
+        "change-mail-policy",
+        "release-message",
+        "view-own-mail"
       ],
       "manager": [
         "declare-sender",
@@ -1877,12 +2118,17 @@
       ],
       "viewer": [
         "view-activity"
+      ],
+      "recipient": [
+        "view-own-mail"
       ]
     },
     "selfRole": "owner",
     "readDecisions": [
-      "view-activity"
-    ]
+      "view-activity",
+      "view-own-mail"
+    ],
+    "recipient": "A Recipient has a mailbox on a Maintainer's installation, and holds the recipient role for the Maintainer's Entity. For their own Entity they hold the selfRole like anyone else, so they set their own preferences there. To change a decision of the Maintainer's they make a request (precedence, complaint-message or complaint-decision)."
   },
   "eventAuthorization": {
     "$comment": "Not placeholders. Who may log each event. By convention a system event carries the same Entity id as actor and acted_for until system actors are defined. A person who presents an unsubscribe token acts through the system, which validates the token and logs the event.",
@@ -1965,7 +2211,120 @@
       },
       "SentEmailArchived": {
         "by": "system"
+      },
+      "RequestRecorded": {
+        "by": "system"
+      },
+      "RequestStatusChanged": {
+        "by": "system"
+      },
+      "MessageReleased": {
+        "by": "role",
+        "decision": "release-message"
+      },
+      "MessageDelivered": {
+        "by": "system"
+      },
+      "MessageUndecided": {
+        "by": "system"
+      },
+      "RecordAccessed": {
+        "by": "system"
+      },
+      "SuppressionChanged": {
+        "by": "system"
+      },
+      "ClientChanged": {
+        "by": "system"
+      },
+      "SendWithheld": {
+        "by": "system"
       }
     }
+  },
+  "requests": {
+    "$comment": "Not placeholders. Vocabulary for RequestRecorded and RequestStatusChanged. A request is the same thing whatever it asks for and whoever asks.",
+    "kinds": {
+      "register": "join the TrustedSender Program",
+      "change-address": "use another address",
+      "confirm-address": "say whether an address found by the system is yours",
+      "confirm-receipt": "say that a message arrived and who has it",
+      "stop": "stop sending, in whole or for a campaign",
+      "delete": "PLACEHOLDER: erase data. The workflow and its legal obligations are not designed; nothing may act on it yet",
+      "correct-record": "fix a record that is wrong, such as a membership never taken out",
+      "agreement": "accept a proposed configuration or a contract, such as a business associate agreement",
+      "precedence": "let a Recipient's preference take precedence over the Maintainer's",
+      "complaint-message": "a complaint about a message. reason = spam | phishing | inappropriate | other",
+      "complaint-decision": "a complaint about how the system judged a message. reason = false-positive | missed-threat | other",
+      "action": "do something by a date, such as renew, sign, pay or review",
+      "question": "answer a question",
+      "other": "none of these"
+    },
+    "waitingOn": [
+      "owner",
+      "counterparty",
+      "agent",
+      "nobody"
+    ],
+    "statuses": {
+      "open": {
+        "meaning": "asked; no answer from a person or agent yet",
+        "next": [
+          "acknowledged",
+          "accepted",
+          "refused",
+          "done",
+          "withdrawn",
+          "expired"
+        ]
+      },
+      "acknowledged": {
+        "meaning": "someone has it; no decision yet",
+        "next": [
+          "accepted",
+          "refused",
+          "done",
+          "withdrawn",
+          "expired"
+        ]
+      },
+      "accepted": {
+        "meaning": "agreed: under way, or in force if it is an agreement",
+        "next": [
+          "done",
+          "withdrawn",
+          "expired"
+        ]
+      },
+      "refused": {
+        "meaning": "answered no, with a reason",
+        "next": []
+      },
+      "done": {
+        "meaning": "finished",
+        "next": []
+      },
+      "withdrawn": {
+        "meaning": "taken back, or an agreement ended early",
+        "next": []
+      },
+      "expired": {
+        "meaning": "the due date passed, or an agreement reached its end",
+        "next": []
+      }
+    },
+    "whilePending": "The Maintainer's decision stands while a request is open. The exception is a phishing complaint, which holds similar mail at once."
+  },
+  "messageKinds": {
+    "$comment": "Not placeholders. What sort of message this is, judged from its headers, its structure and then its subject. Only 'personal' can be an answer to a request.",
+    "personal": "written by a person or their agent, as far as the headers show",
+    "service-notice": "an automatic notice about an account or an order",
+    "sign-in-code": "a code or link used to sign in or to prove identity",
+    "report": "a report produced from a template",
+    "bulk": "sent to a list",
+    "auto-reply": "an automatic answer, such as out of office. It may carry news: the person has left, or someone else should be contacted",
+    "delivery-failure": "a mail server says that a message was not delivered",
+    "invitation": "a calendar, meeting or event invitation",
+    "unknown": "not settled"
   }
 }
