@@ -3,6 +3,7 @@
 
     python package_lambda.py                  # x86_64, Python 3.13
     python package_lambda.py --arch arm64     # then deploy with the Architecture parameter set to arm64
+    python package_lambda.py --sent-archive   # build/sent-archive instead, for sent-archive-template.yaml
 
 It copies the modules the handlers import (an allow-list, so race_check.py and the broken trusted_sender_action.py
 stay out) and dictionary.source.json, then installs PyJWT and cryptography as Linux wheels for the Lambda runtime. pip
@@ -25,6 +26,12 @@ MODULES = {SERVICE: ["authorizer", "dynamodb_store", "idmint", "oauth_clients", 
                      "policy_adapter", "policy_stores", "representation_store", "totp", "trusted_sender_service"],
            PREFS: ["api_router", "app", "classify_routes", "policy_routes"],
            GATE: ["applier_app", "mailmanager_policy_adapter"]}
+# What sent_archive imports. Its two libraries are pure Python, so one folder runs on either architecture; dkimpy is
+# published as source only, so pip builds it here.
+INTAKE = os.path.join(REPO, "code", "EmailAnalysis", "intake")
+ARCHIVE_MODULES = {INTAKE: ["sent_archive", "sns_intake"], os.path.dirname(INTAKE): ["trust_classifier"],
+                   SERVICE: ["dynamodb_store", "idmint", "sent_log", "trusted_sender_service"]}
+ARCHIVE_REQUIREMENTS = ["dkimpy", "dnspython"]
 PLATFORM = {"x86_64": "manylinux2014_x86_64", "arm64": "manylinux2014_aarch64"}
 SKIP_REQUIREMENTS = {"boto3", "confluent-kafka"}
 
@@ -39,18 +46,30 @@ def requirements() -> list[str]:
     return out
 
 
+def copy_modules(modules: dict, out: str) -> None:
+    """A fresh folder holding the modules and the dictionary."""
+    shutil.rmtree(out, ignore_errors=True)
+    os.makedirs(out)
+    for folder, names in modules.items():
+        for name in names:
+            shutil.copy2(os.path.join(folder, name + ".py"), os.path.join(out, name + ".py"))
+    shutil.copy2(DICTIONARY, os.path.join(out, "dictionary.source.json"))
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--arch", choices=sorted(PLATFORM), default="x86_64")
     ap.add_argument("--python-version", default="3.13", help="the Lambda runtime's version (template.yaml says python3.13)")
-    ap.add_argument("--out", default=os.path.join(HERE, "build", "lambda"))
+    ap.add_argument("--sent-archive", action="store_true", help="build the Lambda that logs archived sent mail")
+    ap.add_argument("--out", help="default: build/lambda, or build/sent-archive, next to this file")
     args = ap.parse_args(argv)
-    shutil.rmtree(args.out, ignore_errors=True)
-    os.makedirs(args.out)
-    for folder, names in MODULES.items():
-        for name in names:
-            shutil.copy2(os.path.join(folder, name + ".py"), os.path.join(args.out, name + ".py"))
-    shutil.copy2(DICTIONARY, os.path.join(args.out, "dictionary.source.json"))
+    args.out = args.out or os.path.join(HERE, "build", "sent-archive" if args.sent_archive else "lambda")
+    copy_modules(ARCHIVE_MODULES if args.sent_archive else MODULES, args.out)
+    if args.sent_archive:
+        subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--target", args.out, "--no-deps", "--no-compile",
+                        *ARCHIVE_REQUIREMENTS], check=True)
+        print(f"{args.out}: {len(os.listdir(args.out))} entries")
+        return 0
     subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--target", args.out,
                     "--platform", PLATFORM[args.arch], "--implementation", "cp", "--python-version", args.python_version,
                     "--only-binary=:all:", "--upgrade", *requirements()], check=True)
