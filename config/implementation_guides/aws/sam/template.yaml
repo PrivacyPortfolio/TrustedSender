@@ -1,12 +1,30 @@
 AWSTemplateFormatVersion: "2010-09-09"
 Transform: AWS::Serverless-2016-10-31
 Description: >-
-  TrustedSender Preferences API: HTTP API, three Lambdas (API, token endpoint, authorizer), the event, state and
-  registry tables, the policy-spec bucket and the token-signing key. Optionally (EnableApplier) the mail-policy
+  TrustedSender Preferences API: HTTP API, three Lambdas (API, token endpoint, authorizer), the state, requests
+  and registry tables, the policy-spec bucket and the token-signing key. Optionally (EnableApplier) the mail-policy
   applier that carries a decided policy change to SES Mail Manager. Does not create the mail bucket (the gate's
-  `storage` command does), the forwarder or the sweeper.
+  `storage` command does), the forwarder, the sweeper, or the event table: that is events-table-template.yaml's, deployed first, so that there is
+  only ever one log. api_parameters.py fills in the parameters. It takes two deploys, because the token endpoint needs
+  the API's address and the authorizer needs the signing key, and neither exists until the first one is done.
 
 Parameters:
+  EventsTableName:
+    Type: String
+    AllowedPattern: '^[A-Za-z0-9_.-]{3,255}$'
+    Description: EventsTableName, an output of the events-table stack
+  EventsTableStreamArn:
+    Type: String
+    Default: ""
+    AllowedPattern: '^(arn:\S+)?$'
+    Description: EventsStreamArn, an output of the events-table stack. Only the applier needs it.
+  OwnerEntityId:
+    Type: String
+    Default: ""
+    AllowedPattern: '^(ent_\S+)?$'
+    Description: >-
+      The 'ent_...' id of the Host, whose installation this is. Without it and SystemEntityId the request routes answer 503.
+      Make it once and never change it: roles and requests are kept under it.
   TokenIssuer:
     Type: String
     AllowedPattern: '^https://\S+$'
@@ -79,7 +97,7 @@ Parameters:
     AllowedPattern: '^(ent_\S+)?$'
     Description: >-
       The 'ent_...' id every system event is logged under. Make one once (`python -c "import idmint;
-      print(idmint.mint_entity_id())"` in code/TrustedSenderService) and use the same one for sns_intake.py.
+      print(idmint.mint_entity_id())"` in code/TrustedSenderService) and use the same one everywhere: sns_intake.py, sent_archive.py and here.
   GateTrafficPolicyId:
     Type: String
     Default: ""
@@ -130,6 +148,7 @@ Rules:
     RuleCondition: !Equals [!Ref EnableApplier, "true"]
     Assertions:
       - {Assert: !Not [!Equals [!Ref SystemEntityId, ""]], AssertDescription: "EnableApplier needs SystemEntityId"}
+      - {Assert: !Not [!Equals [!Ref EventsTableStreamArn, ""]], AssertDescription: "EnableApplier needs EventsTableStreamArn"}
       - {Assert: !Not [!Equals [!Ref GateTrafficPolicyId, ""]], AssertDescription: "EnableApplier needs GateTrafficPolicyId"}
       - {Assert: !Not [!Equals [!Ref GateRuleSetId, ""]], AssertDescription: "EnableApplier needs GateRuleSetId"}
       - {Assert: !Not [!Equals [!Ref GateRoleArn, ""]], AssertDescription: "EnableApplier needs GateRoleArn"}
@@ -147,40 +166,12 @@ Globals:
   Function:
     Runtime: python3.13           # package_lambda.py defaults to 3.13 too
     Architectures: [!Ref Architecture]
-    CodeUri: build/lambda          # made by package_lambda.py
     MemorySize: 256
     Timeout: 10
 
 Resources:
   # ---- Tables -------------------------------------------------------------------------------------------------
-  # Keep these in step with dynamodb_store.create_table and oauth_clients.create_table.
-  EventsTable:
-    Type: AWS::DynamoDB::Table
-    DeletionPolicy: Retain
-    UpdateReplacePolicy: Retain
-    Properties:
-      BillingMode: PAY_PER_REQUEST
-      DeletionProtectionEnabled: true
-      PointInTimeRecoverySpecification:
-        PointInTimeRecoveryEnabled: true
-      AttributeDefinitions:
-        - {AttributeName: pk, AttributeType: S}
-        - {AttributeName: unpublished, AttributeType: S}
-        - {AttributeName: recorded_at_ms, AttributeType: N}
-      KeySchema:
-        - {AttributeName: pk, KeyType: HASH}
-      GlobalSecondaryIndexes:
-        - IndexName: unpublished-index
-          KeySchema:
-            - {AttributeName: unpublished, KeyType: HASH}
-            - {AttributeName: recorded_at_ms, KeyType: RANGE}
-          Projection: {ProjectionType: ALL}
-      StreamSpecification:
-        StreamViewType: NEW_IMAGE
-      TimeToLiveSpecification:
-        AttributeName: expires_at
-        Enabled: true
-
+  # Keep these in step with oauth_clients.create_table and registry.DynamoItems.create_table.
   StateTable:                       # heads, roles, clients, applied state, assertion ids (jti)
     Type: AWS::DynamoDB::Table
     DeletionPolicy: Retain
@@ -197,6 +188,22 @@ Resources:
       TimeToLiveSpecification:
         AttributeName: expires_at
         Enabled: true
+
+  RequestsTable:                    # what was asked, and every step since: request_desk.py. It holds the parameters and wording
+    Type: AWS::DynamoDB::Table      # that the event log leaves out, so treat it as personal data.
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      DeletionProtectionEnabled: true
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+      AttributeDefinitions:
+        - {AttributeName: pk, AttributeType: S}
+        - {AttributeName: sk, AttributeType: S}
+      KeySchema:
+        - {AttributeName: pk, KeyType: HASH}
+        - {AttributeName: sk, KeyType: RANGE}
 
   RegistryTable:                    # who is behind an address and what class it has: registry.py, BACKLOG 40
     Type: AWS::DynamoDB::Table      # Nothing writes to it yet: no Lambda here has access until the registry has a caller.
@@ -318,21 +325,23 @@ Resources:
     Type: AWS::Serverless::Function
     Properties:
       Handler: app.handler
+      CodeUri: build/lambda          # made by package_lambda.py; `cloudformation package` does not read it from Globals
       Description: TrustedSender Preferences API router
       LoggingConfig: {LogGroup: !Ref ApiLogs}
       Environment:
         Variables:
-          EVENTS_TABLE: !Ref EventsTable
+          EVENTS_TABLE: !Ref EventsTableName
           STATE_TABLE: !Ref StateTable
           POLICY_BUCKET: !Ref PolicyBucket
           POLICY_KMS_KEY_ARN: !If [HasPolicyKey, !Ref PolicyKmsKeyArn, !Ref "AWS::NoValue"]
+          REQUESTS_TABLE: !Ref RequestsTable
+          OWNER_ENTITY_ID: !Ref OwnerEntityId
+          SYSTEM_ENTITY_ID: !Ref SystemEntityId
       Events:
         Any:
           Type: HttpApi
           Properties:
-            ApiId: !Ref HttpApi
-            Path: /$default
-            Method: x-amazon-apigateway-any-method
+            ApiId: !Ref HttpApi             # no path or method given; that is what makes it the catch-all ($default) route
       Policies:
         - Version: "2012-10-17"
           Statement:
@@ -341,11 +350,15 @@ Resources:
             - Sid: EventLogAddAndReadBack
               Effect: Allow
               Action: [dynamodb:PutItem, dynamodb:GetItem]
-              Resource: !GetAtt EventsTable.Arn
+              Resource: !Sub "arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${EventsTableName}"
             - Sid: StateHeadsRolesApplied
               Effect: Allow
               Action: [dynamodb:PutItem, dynamodb:GetItem]
               Resource: !GetAtt StateTable.Arn
+            - Sid: RequestsAddAndRead            # each step is a new item; nothing is changed or deleted
+              Effect: Allow
+              Action: [dynamodb:PutItem, dynamodb:GetItem, dynamodb:Query]
+              Resource: !GetAtt RequestsTable.Arn
             - Sid: PolicySpecs
               Effect: Allow
               Action: [s3:PutObject, s3:GetObject]
@@ -375,6 +388,7 @@ Resources:
     Type: AWS::Serverless::Function
     Properties:
       Handler: oauth_tokens.token_handler
+      CodeUri: build/lambda          # made by package_lambda.py; `cloudformation package` does not read it from Globals
       Description: TrustedSender OAuth token endpoint (private_key_jwt)
       LoggingConfig: {LogGroup: !Ref TokenLogs}
       Environment:
@@ -408,6 +422,7 @@ Resources:
     Type: AWS::Serverless::Function
     Properties:
       Handler: authorizer.handler
+      CodeUri: build/lambda          # made by package_lambda.py; `cloudformation package` does not read it from Globals
       Description: TrustedSender Lambda authorizer (verifies access tokens)
       LoggingConfig: {LogGroup: !Ref AuthorizerLogs}
       Environment:
@@ -460,12 +475,13 @@ Resources:
     Condition: ApplierEnabled
     Properties:
       Handler: applier_app.handler
+      CodeUri: build/lambda          # made by package_lambda.py; `cloudformation package` does not read it from Globals
       Description: TrustedSender mail-policy applier (events stream to SES Mail Manager)
       Timeout: 60                     # a policy change can be a few hundred address-list calls
       LoggingConfig: {LogGroup: !Ref ApplierLogs}
       Environment:
         Variables:
-          EVENTS_TABLE: !Ref EventsTable
+          EVENTS_TABLE: !Ref EventsTableName
           STATE_TABLE: !Ref StateTable
           POLICY_BUCKET: !Ref PolicyBucket
           POLICY_KMS_KEY_ARN: !If [HasPolicyKey, !Ref PolicyKmsKeyArn, !Ref "AWS::NoValue"]
@@ -486,7 +502,7 @@ Resources:
             - Sid: ReadThisStreamOnly
               Effect: Allow
               Action: [dynamodb:DescribeStream, dynamodb:GetRecords, dynamodb:GetShardIterator]
-              Resource: !GetAtt EventsTable.StreamArn
+              Resource: !Ref EventsTableStreamArn
             - Sid: ListStreams             # an event source mapping needs it and it cannot be limited to one stream
               Effect: Allow
               Action: dynamodb:ListStreams
@@ -494,7 +510,7 @@ Resources:
             - Sid: EventLogAddAndRead      # reads the changed event, adds MailPolicyApplied (read back after the write)
               Effect: Allow
               Action: [dynamodb:PutItem, dynamodb:GetItem]
-              Resource: !GetAtt EventsTable.Arn
+              Resource: !Sub "arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${EventsTableName}"
             - Sid: StateAppliedAndRoles
               Effect: Allow
               Action: [dynamodb:PutItem, dynamodb:GetItem]
@@ -551,7 +567,7 @@ Resources:
     Condition: ApplierEnabled
     Properties:
       FunctionName: !Ref ApplierFunction
-      EventSourceArn: !GetAtt EventsTable.StreamArn
+      EventSourceArn: !Ref EventsTableStreamArn
       StartingPosition: TRIM_HORIZON
       BatchSize: 10
       MaximumBatchingWindowInSeconds: 0
@@ -571,8 +587,7 @@ Outputs:
   ApiEndpoint:
     Value: !Sub "https://${HttpApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}"
     Description: The default address. Put a custom domain in front (hosting-and-dns.md) and use it for TokenIssuer, TokenAudience and TokenUrl.
-  EventsTableName: {Value: !Ref EventsTable}
-  EventsTableStreamArn: {Value: !GetAtt EventsTable.StreamArn, Description: For the forwarder's event source mapping}
+  RequestsTableName: {Value: !Ref RequestsTable}
   StateTableName: {Value: !Ref StateTable}
   PolicyBucketName: {Value: !Ref PolicyBucket}
   TokenSigningKeyId: {Value: !Ref TokenSigningKey}

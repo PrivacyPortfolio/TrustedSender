@@ -63,6 +63,23 @@ class SignInCodes(unittest.TestCase):
             self.assertIn(part, rules[0])
 
 
+class Glossary(unittest.TestCase):
+    def test_names_in_data_and_references_exist(self):
+        g = D["glossary"]
+        used = {*D["requests"]["waitingOn"], *D["representation"]["roles"], "system"}
+        for name, actor in g["actors"].items():
+            self.assertTrue(actor["meaning"].endswith("."), name)
+            self.assertIn(actor.get("inData", "system"), used, name)
+        for part in ("sides", "accessRoles"):
+            node = D
+            for step in g[part]["see"].split("."):
+                node = node[step]
+            self.assertTrue(node)
+
+    def test_the_word_that_goes_wrong_most_has_its_three_nouns(self):
+        self.assertEqual(set(D["glossary"]["names"]), {"TrustedSender", *(f"TrustedSender {n}" for n in ("System", "Program", "Campaign"))})
+
+
 class WhoMayLog(unittest.TestCase):
     def setUp(self):
         self.reps = tss.MemoryRepresentations()

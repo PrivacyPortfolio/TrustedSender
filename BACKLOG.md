@@ -350,9 +350,10 @@ the owner.
     the dictionary's 23 actions, that action's parameters, and the answer. No version in the message, and no due date: the system
     works out `dueAt`. A test keeps the schema and the dictionary equal. The routes are built and tested,
     not deployed: `request_routes.py` and `code/TrustedSenderService/request_desk.py`, which has the rules for who may ask and who
-    answers. They record and track; nothing carries an action out yet. To build: that step, one action at a time; `answer_days`
-    from the owner's settings, and a timer that logs `WorkflowTimedOut` and expires what is overdue; the requests table and its
-    three variables in `template.yaml`; `Connected` or `Permissions` wired in `app.from_env` (it uses `Default`); the registry, without
+    answers. To deploy them: `template.yaml` with `api_parameters.py` (two deploys: the second needs the first one's address and key),
+    then `sign_ins.py` for the Host's own sign-in, then `first_request.py`, which sends one request and one response through the API
+    and looks for them in the event log. All three were rehearsed against a mock, not run on AWS. They record and track; nothing carries an action out yet. To build: that step, one action at a time; `answer_days`
+    from the owner's settings, and a timer that logs `WorkflowTimedOut` and expires what is overdue; `Connected` or `Permissions` wired in `app.from_env` (it uses `Default`); the registry, without
     which the owner cannot ask a TrustedSender anything; a partner on a grant for actions about an address; an index for `list`,
     which reads every request of a party; and a generic response template. The two
     `trustedsender-request-response` pages answer only "become a TrustedSender", are the same page but for a `Message-ID` tag, and
@@ -362,9 +363,19 @@ the owner.
     each answer for the controls around their own use of TrustedSender. `code/TrustedSenderService/permissions.py` has one question
     with three possible answers (yes, no, ask the owner) and three things that can answer it: `Default`; `Permissions`, an option for
     implementers with no permission system, with "don't ask again during this workflow"; and `Connected`, which asks the
-    implementer's own decision-maker. What stands behind `Connected` is out of scope here (AGENTS.md, "Where TrustedSender ends").
+    implementer's own decision-maker. What stands behind `Connected` is out of scope here (AGENTS.md, "Where the TrustedSender System ends").
     The request routes call it. Left: call it from the sender and the expected-code check; let a deployment name the function that
     reaches its decision-maker (`app.from_env`); and a table for `Permissions`.
+
+95. **Artifacts: one pass over the forms, pages and templates, with TransFormeR** (maintainer: set aside until just before the first end-to-end
+    test, which may be only a request and a response). To bring in line with the dictionary's `glossary`:
+    - The contact address: `{{CP_contact_email}}` in templates, never a fixed one. By convention `trustedsender@` the Host's own domain;
+      this Host's landing pages show `trustedsender@yo-ai.ai`, once it is receiving mail.
+    - Names of the Host's own agents, still in three landing pages, three templates and `TrustedSender.md`. The links to an
+      `agent.json` become the `x-agent-card` tag.
+    - "TrustedSender" alone where the System, the Program or the Campaign is meant.
+    - The out-of-date statements in the request-response pages (93), and the form vendor's embed (18).
+    Older backlog items and docstrings use "maintainer" and "owner" in the old way; change them only when they are edited anyway.
 
 ## API, authentication and policy
 
@@ -400,7 +411,8 @@ the owner.
     `authorizer.py`. Open:
     - Lost phone, lost key, lost mailbox (see `docs/unsubscribe-token-options.md`, "To decide"). WebAuthn would resist
       phishing better than TOTP.
-    - How an operator widens a client's scopes or role. No self-service path exists, on purpose.
+    - How an operator widens a client's scopes or role: `sign_ins.py` does it for the Host's own sign-in, and logs it. Left: agents,
+      Recipients and TrustedSenders, and removing one. No self-service path exists, on purpose.
     - Onboarding and authorization outcomes (client onboarded, key added or revoked, token issued or refused) are not
       dictionary events. `Onboarding` takes an `on_event` hook that emits plain names; mapping them needs a dictionary patch.
     - `KmsSigner` and `KmsSealer` have not run against real KMS. Package `cryptography` for the Lambda architecture.
@@ -440,11 +452,10 @@ the owner.
     identity and send a DKIM test mail (36). Set each page's `data-endpoint`. Hosting and DNS: see 12.
 85. **The events table can be deployed alone, and a local runner can feed it.**
     `config/implementation_guides/aws/sam/events-table-template.yaml` creates the table with the same layout as
-    `EventsTable` in `template.yaml`; a test keeps the two equal. Deletion protection and point-in-time recovery are on, and the table is kept if the stack is deleted.
+    `dynamodb_store.create_table`; `template.yaml` takes that table as a parameter and makes none of its own. Deletion protection and point-in-time recovery are on, and the table is kept if the stack is deleted.
     `code/EmailAnalysis/intake/run_queue.py` reads a queue with your own AWS credentials and runs `sent_archive` or
     `classify_chain`, so events can be logged before any Lambda exists; it holds back what the handler refuses and prints
-    counts only. Open: `template.yaml` still creates its own events table, so deploying it later would split the log in
-    two; it should take this table as a parameter. The runner acts as you, which has the write access that 59 says no
+    counts only. Open: the runner acts as you, which has the write access that 59 says no
     human should have; the code only does conditional puts, but nothing enforces it, so use it for the first events
     and move to a writer role. Both ran against real AWS on 2026-12-26: the table was deployed as stack `ts-events`, and the runner
     logged `EmailSent` and `SentEmailArchived` for a message sent through SES. `code/TrustedSenderService/tail_events.py` prints the latest events with
