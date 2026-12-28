@@ -42,6 +42,23 @@ The dictionary lint reports 0 errors. Keep it that way, and do not silence the l
 - `x-endpoint`, `x-schema-ref` and `x-agent-card` are set by whoever generates an artifact, so it can be traced
   to an agent. They are not fixed values in this repository.
 
+## Where TrustedSender ends
+
+The hosting organization runs TrustedSender; it is not part of it. Its agents, its platform and its internal controls are out of
+scope. Do not name them in this repository, and do not build for one of them. Say "the owner's authorized agent": an agent that the
+owner has registered and given a role.
+
+| TrustedSender | The hosting organization |
+|---|---|
+| Checks who is calling and which role they hold | Decides who gets a role, and keeps its keys safe |
+| Asks whether an agent may go ahead, and obeys the answer (`permissions.py`) | Connects its own decision-maker, or uses the option provided |
+| Records the workflow id it is given | Makes sure an agent cannot choose or reuse one |
+| Records every request, answer and decision | Runs its agents, and answers for what they do |
+| Leaves an owner's decision to a person | Makes sure that person is really there |
+
+An agent is judged by the role it holds, never by its name, its address or what it says about itself. TrustedSenders and other
+parties have the same boundary on their side.
+
 ## Conventions
 
 - Tests live in a `tests/` folder inside each component, so that component folders show only working code.

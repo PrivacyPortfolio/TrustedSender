@@ -45,7 +45,7 @@ class AgreesWithTheDictionary(unittest.TestCase):
         self.assertEqual(response["outcome"]["enum"], D["outcomes"])
 
     def test_the_message_carries_no_version_and_no_due_date(self):
-        self.assertEqual(set(DEFS["request"]["properties"]), {"action", "parameters", "obo"})
+        self.assertEqual(set(DEFS["request"]["properties"]), {"action", "parameters", "obo", "to"})
         self.assertEqual(set(DEFS["response"]["properties"]), {"requestId", "action", "status", "outcome", "reason", "events"})
 
     def test_shared_lists_are_the_shared_definitions(self):

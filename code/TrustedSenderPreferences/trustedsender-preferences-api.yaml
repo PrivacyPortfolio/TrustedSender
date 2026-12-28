@@ -183,6 +183,9 @@ paths:
         parameters are allowed. Who is asking comes from the access token, never from the body, and the role that party
         holds decides which actions they may ask for. The answer says where the request stands; a request that somebody
         has to decide is answered as open, and changes later.
+      parameters:
+        - {name: Idempotency-Key, in: header, required: true, schema: {type: string, minLength: 1, maxLength: 200, pattern: "^[\\x21-\\x7e]+$"}}
+        - {name: X-Context-Id, in: header, required: false, description: "The workflow this belongs to.", schema: {type: string, format: uuid}}
       requestBody:
         required: true
         content:
@@ -202,6 +205,97 @@ paths:
         "400": {$ref: "#/components/responses/Error"}
         "401": {$ref: "#/components/responses/Error"}
         "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+        "413": {$ref: "#/components/responses/Error"}
+        "415": {$ref: "#/components/responses/Error"}
+        "503": {$ref: "#/components/responses/Error"}
+
+  /trusted-sender/requests:
+    get:
+      operationId: listRequests
+      summary: List your requests, and those waiting on you
+      description: >
+        Newest first, at most 100, without parameters or history. The owner's side sees every request; anyone else sees the
+        ones they made and the ones sent to them. For the owner, waiting_on=owner is the list of what needs a decision.
+      security:
+        - clientAssertionOAuth: ["preferences:read"]
+      parameters:
+        - {name: waiting_on, in: query, schema: {type: string, enum: [owner, counterparty, agent, nobody]}}
+        - {name: status, in: query, schema: {$ref: "../../artifacts/forms/trustedsender-request-response.schema.json#/$defs/response/properties/status"}}
+        - {name: action, in: query, schema: {$ref: "../../artifacts/forms/trustedsender-request-response.schema.json#/$defs/action"}}
+      responses:
+        "200":
+          description: The requests. more is true when there are others.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, more]
+                properties:
+                  items: {type: array, items: {$ref: "#/components/schemas/RequestSummary"}}
+                  more: {type: boolean}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "503": {$ref: "#/components/responses/Error"}
+
+  /trusted-sender/requests/{request_id}:
+    get:
+      operationId: getRequest
+      summary: Read one request, its parameters and its history
+      description: A request that is not yours to see answers 404, the same as one that does not exist.
+      security:
+        - clientAssertionOAuth: ["preferences:read"]
+      parameters:
+        - {name: request_id, in: path, required: true, schema: {$ref: "../../artifacts/forms/trustedsender-request-response.schema.json#/$defs/eventId"}}
+      responses:
+        "200":
+          description: The request.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/RequestDetail"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+        "503": {$ref: "#/components/responses/Error"}
+
+  /trusted-sender/requests/{request_id}/status:
+    post:
+      operationId: answerRequest
+      summary: Accept, refuse, finish or withdraw a request
+      description: >
+        The side that was asked decides; the side that asked can only withdraw, and either side can end an agreement. Only a
+        person answers for the owner, never an agent. A refusal needs a reason. When the owner accepts what an agent wants to
+        ask a TrustedSender, the request goes on to them. Nobody can accept a deletion request yet.
+      security:
+        - clientAssertionOAuth: ["preferences:write"]
+      parameters:
+        - {name: request_id, in: path, required: true, schema: {$ref: "../../artifacts/forms/trustedsender-request-response.schema.json#/$defs/eventId"}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [status]
+              properties:
+                status: {type: string, enum: [acknowledged, accepted, refused, done, withdrawn]}
+                reason: {type: string, maxLength: 1000, description: "Kept with the request, never in the event log."}
+                validUntil: {type: string, format: date-time, description: "When an accepted agreement ends."}
+      responses:
+        "200":
+          description: The request as it now stands.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/RequestDetail"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+        "503": {$ref: "#/components/responses/Error"}
 
   /trusted-sender/status/{sender_email}:
     get:
@@ -253,6 +347,50 @@ components:
             "policy:write": Decide mail-handling policy. Granted by the operator, never self-service.
             "classify:run": Ask for a received message to be classified again. Granted by the operator, never self-service.
   schemas:
+    RequestSummary:
+      type: object
+      required: [requestId, action, status, waitingOn, askedBy, recordedAt]
+      properties:
+        requestId: {$ref: "../../artifacts/forms/trustedsender-request-response.schema.json#/$defs/eventId"}
+        action: {$ref: "../../artifacts/forms/trustedsender-request-response.schema.json#/$defs/action"}
+        status: {$ref: "../../artifacts/forms/trustedsender-request-response.schema.json#/$defs/response/properties/status"}
+        outcome: {$ref: "../../artifacts/forms/trustedsender-request-response.schema.json#/$defs/response/properties/outcome"}
+        waitingOn: {type: string, enum: [owner, counterparty, agent, nobody]}
+        askedBy: {type: string, enum: [owner, recipient, counterparty]}
+        to: {type: string, description: "The trusted-sender-id, when the owner's side asked a TrustedSender."}
+        obo: {type: string}
+        reason: {type: string}
+        recordedAt: {type: string, format: date-time}
+        dueAt: {type: string, format: date-time}
+        validUntil: {type: string, format: date-time}
+    RequestDetail:
+      type: object
+      required: [requestId, action, status, waitingOn, askedBy, recordedAt, parameters, events, history]
+      properties:
+        requestId: {$ref: "../../artifacts/forms/trustedsender-request-response.schema.json#/$defs/eventId"}
+        action: {$ref: "../../artifacts/forms/trustedsender-request-response.schema.json#/$defs/action"}
+        status: {$ref: "../../artifacts/forms/trustedsender-request-response.schema.json#/$defs/response/properties/status"}
+        outcome: {$ref: "../../artifacts/forms/trustedsender-request-response.schema.json#/$defs/response/properties/outcome"}
+        waitingOn: {type: string, enum: [owner, counterparty, agent, nobody]}
+        askedBy: {type: string, enum: [owner, recipient, counterparty]}
+        to: {type: string, description: "The trusted-sender-id, when the owner's side asked a TrustedSender."}
+        obo: {type: string}
+        reason: {type: string}
+        recordedAt: {type: string, format: date-time}
+        dueAt: {type: string, format: date-time}
+        validUntil: {type: string, format: date-time}
+        parameters: {type: object}
+        events: {type: array, items: {$ref: "../../artifacts/forms/trustedsender-request-response.schema.json#/$defs/eventId"}}
+        history:
+          type: array
+          items:
+            type: object
+            required: [status, at, by]
+            properties:
+              status: {$ref: "../../artifacts/forms/trustedsender-request-response.schema.json#/$defs/response/properties/status"}
+              at: {type: string, format: date-time}
+              by: {type: string, enum: [owner, agent, counterparty, rule]}
+              reason: {type: string}
     TrustedSenderStatus:
       type: object
       properties:

@@ -590,6 +590,12 @@
           "maxLength": 200,
           "title": "Behalf of (OBO)",
           "description": "The person or organization you represent. It is a claim; who is asking comes from the sign-in."
+        },
+        "to": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "title": "To",
+          "description": "The trusted-sender-id of the party being asked. Only the owner's side sends it; anyone else is always asking the owner."
         }
       },
       "allOf": [
