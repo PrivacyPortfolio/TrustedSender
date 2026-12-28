@@ -362,9 +362,19 @@ the owner.
     each answer for the controls around their own use of TrustedSender. `code/TrustedSenderService/permissions.py` has one question
     with three possible answers (yes, no, ask the owner) and three things that can answer it: `Default`; `Permissions`, an option for
     implementers with no permission system, with "don't ask again during this workflow"; and `Connected`, which asks the
-    implementer's own decision-maker. What stands behind `Connected` is out of scope here (AGENTS.md, "Where TrustedSender ends").
+    implementer's own decision-maker. What stands behind `Connected` is out of scope here (AGENTS.md, "Where the TrustedSender System ends").
     The request routes call it. Left: call it from the sender and the expected-code check; let a deployment name the function that
     reaches its decision-maker (`app.from_env`); and a table for `Permissions`.
+
+95. **Artifacts: one pass over the forms, pages and templates, with TransFormeR** (maintainer: set aside until just before the first end-to-end
+    test, which may be only a request and a response). To bring in line with the dictionary's `glossary`:
+    - The contact address: `{{CP_contact_email}}` in templates, never a fixed one. By convention `trustedsender@` the Host's own domain;
+      this Host's landing pages show `trustedsender@yo-ai.ai`, once it is receiving mail.
+    - Names of the Host's own agents, still in three landing pages, three templates and `TrustedSender.md`. The links to an
+      `agent.json` become the `x-agent-card` tag.
+    - "TrustedSender" alone where the System, the Program or the Campaign is meant.
+    - The out-of-date statements in the request-response pages (93), and the form vendor's embed (18).
+    Older backlog items and docstrings use "maintainer" and "owner" in the old way; change them only when they are edited anyway.
 
 ## API, authentication and policy
 

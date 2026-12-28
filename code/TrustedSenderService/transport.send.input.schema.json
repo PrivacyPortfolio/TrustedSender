@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://yo-ai.ai/schemas/transport.send.input.schema.json",
   "title": "Transport.Send.Input",
-  "description": "DRAFT. Request from the owner's authorized agent to a transport adapter to send one outbound message. The adapter is a replaceable vendor wrapper (e.g. SES); nothing here is vendor-specific.",
+  "description": "DRAFT. Request from the Host's authorized agent to a transport adapter to send one outbound message. The adapter is a replaceable vendor wrapper (e.g. SES); nothing here is vendor-specific.",
   "type": "object",
   "properties": {
     "envelope": {

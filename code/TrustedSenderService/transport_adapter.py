@@ -1,5 +1,5 @@
 """
-transport_adapter.py -- DRAFT transport contract for the owner's authorized agent, called the broker here.
+transport_adapter.py -- DRAFT transport contract for the Host's authorized agent, called the broker here.
 
 The broker owns correlation (task_id is the primary key). A transport adapter is a
 replaceable wrapper around one vendor. It does exactly three things:

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://yo-ai.ai/schemas/transport.status.event.schema.json",
   "title": "Transport.Status.Event",
-  "description": "DRAFT. Normalized status event from a transport adapter to the owner's authorized agent. Vendor events are translated at the adapter edge. Delivery is at-least-once and unordered: consumers dedupe on eventId and apply monotonic status rules. 'orphaned' is never emitted by an adapter; the broker generates it when a deadline passes with no terminal event.",
+  "description": "DRAFT. Normalized status event from a transport adapter to the Host's authorized agent. Vendor events are translated at the adapter edge. Delivery is at-least-once and unordered: consumers dedupe on eventId and apply monotonic status rules. 'orphaned' is never emitted by an adapter; the broker generates it when a deadline passes with no terminal event.",
   "type": "object",
   "properties": {
     "eventId": { "type": "string", "description": "Deterministic id derived from vendor reference, vendor event type and timestamp, so duplicates collapse." },

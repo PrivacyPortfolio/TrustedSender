@@ -1,0 +1,71 @@
+{
+  "$comment": "Agreed with the maintainer on 2026-12-28. Words only: no key, event, action or role changes. Names already released, such as owner and counterparty, stay as they are in data; inData says which actor each one means.",
+  "glossary": {
+    "$comment": "Not placeholders. The words for who does what, so that documents, code and messages mean the same thing. Three questions are kept apart: who someone is (actors), what they may do (accessRoles), and which side they are on in one message (sides). Write actors with a capital.",
+    "actors": {
+      "Host": {
+        "meaning": "The person or organization that runs an installation of the TrustedSender System and whose mail it protects. It has the final say.",
+        "inData": "owner"
+      },
+      "Implementer": {
+        "meaning": "Sets the installation up."
+      },
+      "Maintainer": {
+        "meaning": "Keeps the installation running and sets its policy, for the Host."
+      },
+      "Recipient": {
+        "meaning": "Has a Host mailbox and may ask for exceptions to the Maintainer's decisions.",
+        "inData": "recipient"
+      },
+      "Sender": {
+        "meaning": "An address that sends mail. An address, not a person."
+      },
+      "TrustedSender": {
+        "meaning": "A registrant of the TrustedSender Program: a person or an organization, answerable for its own addresses and identified by its Contact, never by a domain. Two Contacts at one organization are two TrustedSenders.",
+        "inData": "counterparty"
+      },
+      "Contact": {
+        "meaning": "The one person who answers for a TrustedSender."
+      },
+      "Unregistered sender": {
+        "meaning": "An address linked to no Registration."
+      },
+      "Intermediary": {
+        "meaning": "Passes on or sends mail for someone else, such as an email service."
+      },
+      "Authorized agent": {
+        "meaning": "Software that the party it acts for has registered and given a role. Always say whose: the Host's, or the TrustedSender's."
+      },
+      "System": {
+        "meaning": "The TrustedSender System acting by itself, when it records or enforces something.",
+        "inData": "system"
+      }
+    },
+    "names": {
+      "TrustedSender": "Alone, only ever a registrant. If 'a' fits in front of it, it stands alone; otherwise it needs one of the nouns below.",
+      "TrustedSender System": "The software in this repository.",
+      "TrustedSender Program": "What registrants join: the rules, and what each side commits to.",
+      "TrustedSender Campaign": "A Host's outreach that invites senders to join and builds the relationship. It may cover more of the Host's business than its installation does."
+    },
+    "things": {
+      "Host mailbox": "Any mailbox an installation protects.",
+      "Installation": "One Host's running copy of the TrustedSender System."
+    },
+    "sides": {
+      "meaning": "The roles CP, CTP, IP and SP hold for one message or action only, and change with the next. Whoever starts it is the CP. They never say who someone is.",
+      "see": "roles"
+    },
+    "accessRoles": {
+      "meaning": "What someone may do for an Entity. Always write 'the owner role', never 'the owner', which reads as the Host.",
+      "see": "representation.roles"
+    },
+    "useInstead": {
+      "owner": "Host, for the actor. 'the owner role', for access.",
+      "hosting organization": "Host.",
+      "recipient": "Recipient, for someone with a Host mailbox. 'addressee', for whoever a message is addressed to.",
+      "counterparty": "TrustedSender, for the actor. CTP, for the other side of one message.",
+      "maintainer": "Maintainer, of an installation. 'repository maintainer', of this repository.",
+      "trusted (of a person)": "'Trusted address'. Trust attaches to an address, never to a person."
+    }
+  }
+}
