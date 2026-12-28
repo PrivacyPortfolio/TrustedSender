@@ -122,10 +122,10 @@ class Asking(unittest.TestCase):
     def test_the_implementers_decision_maker_is_asked(self):
         seen = []
 
-        def door_keeper(q):
+        def decision_maker(q):
             seen.append(q)
             return {"ask_id": q["ask_id"], "decision": {"AllowAddress": "yes", "BlockAddress": "no"}[q["action"]], "reason": "r"}
-        w = Desk(decider=permissions.Connected(door_keeper))
+        w = Desk(decider=permissions.Connected(decision_maker))
         self.assertEqual(w.ask("helper", "AllowAddress", workflow=WORKFLOW, address=SECRET).body["status"], "accepted")
         r = w.ask("helper", "BlockAddress", address=SECRET)
         self.assertEqual((r.status, r.body["status"], r.body["outcome"]), (200, "refused", "rejected"))

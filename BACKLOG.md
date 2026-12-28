@@ -362,10 +362,9 @@ the owner.
     each answer for the controls around their own use of TrustedSender. `code/TrustedSenderService/permissions.py` has one question
     with three possible answers (yes, no, ask the owner) and three things that can answer it: `Default`; `Permissions`, an option for
     implementers with no permission system, with "don't ask again during this workflow"; and `Connected`, which asks the
-    implementer's own decision-maker. The maintainer uses `Connected`: Door-Keeper decides, Workflow-Builder makes the workflow ids,
-    Solicitor-General routes. The request routes call it. Left: call it from the sender and the expected-code check; write the function
-    that reaches Door-Keeper (which interface, how it proves who it is, and the timeout); a table for `Permissions`; and log each
-    answer with the request it was about (`decidedBy`).
+    implementer's own decision-maker. What stands behind `Connected` is out of scope here (AGENTS.md, "Where TrustedSender ends").
+    The request routes call it. Left: call it from the sender and the expected-code check; let a deployment name the function that
+    reaches its decision-maker (`app.from_env`); and a table for `Permissions`.
 
 ## API, authentication and policy
 
