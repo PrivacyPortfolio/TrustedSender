@@ -1,5 +1,7 @@
 {
   "private": true,
-  "description": "Only for dom_test.js: run `npm install` here, then `node tests/dom_test.js`.",
-  "devDependencies": { "jsdom": "*" }
+  "description": "Only for the browser tests. `python check.py --setup` installs it.",
+  "devDependencies": {
+    "jsdom": "26.1.0"
+  }
 }

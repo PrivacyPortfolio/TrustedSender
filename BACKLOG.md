@@ -300,7 +300,8 @@ the owner.
     the codes become dictionary vocabulary, and whether an unreadable message needs its own event.
 81. **Decision-factor ids have no home in the dictionary.** The current list is the v2 Decision-Factors worksheet: 23
     factors in four groups, ids like `auth-spf` and `inf-tls`, labels Validated, Observed, Inferred and Unknown. The v2
-    file is not in `artifacts/templates`; the older page with about 100 numbered factors still is. The dictionary has
+    file is `artifacts/templates/TrustedSender_Decision-Factors_Template_v2.html`, and a test keeps its ids equal to `factors.py`; the
+    older page with about 100 numbered factors is still there too. The dictionary has
     three `decision_factor_*` keys (reciprocity, friction, dpa), which are tri-state registration answers and a
     different thing. `code/EmailAnalysis/verify` holds the ids in `factors.py`, five checks that need only the message
     (`id-reply`, `con-links`, `con-files`, `trk-open`, `opt-out`), two that look up DNS and run only with `--live`
@@ -485,7 +486,7 @@ the owner.
     are not licensed? Why you might: CC BY 4.0 states that trademark rights are not licensed, MIT says nothing, so a note
     removes doubt and stops a reuser implying the PrivacyPortfolio, Yo-AI or TrustedSender names mean endorsement. Optional,
     and not legal advice.
-26. **Pin dependency versions** (checked 2026-12-17: not done). `jsdom` is `*` in `code/TransFormeR/package.json`, and no
+26. **Pin dependency versions** (checked 2026-12-17: not done). `jsdom` is pinned, with a lock file; no
     `requirements*.txt` names versions (`boto3`, `moto`, `jsonschema`, `dnspython`, `confluent-kafka`, `PyJWT`,
     `cryptography`).
 27. **Duplicate files still to compare.** The two sets of email templates in `artifacts/templates/` (mixed-case and

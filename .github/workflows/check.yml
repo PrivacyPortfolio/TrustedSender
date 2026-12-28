@@ -17,10 +17,5 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - run: >
-          python -m pip install -r code/TrustedSenderService/requirements-dev.txt
-          -r code/TrustedSenderService/requirements.txt -r code/TransFormeR/requirements.txt
-          -r code/EmailAnalysis/requirements.txt
-      - run: npm install
-        working-directory: code/TransFormeR
+      - run: python check.py --setup
       - run: python check.py

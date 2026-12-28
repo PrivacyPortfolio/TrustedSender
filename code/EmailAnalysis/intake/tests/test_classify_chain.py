@@ -1,6 +1,6 @@
 """The intake that also classifies, end to end: a notification in; EmailReceived and MessageClassified out, through the
 real service; the lists from a real addresses policy; the rules kept in a mocked bucket. Needs boto3, moto, dkimpy and
-the `openssl` command; the tests skip if one is missing."""
+cryptography; the tests skip if one is missing."""
 import hashlib
 import json
 import os
@@ -29,7 +29,7 @@ RULES = "yo-ai-rules-test"
 ALLOWED, UNKNOWN = "a@example.org", "z@unknown.test"
 
 
-@unittest.skipIf(boto3 is None, "boto3, moto, dkimpy or openssl is not available")
+@unittest.skipIf(boto3 is None, "boto3, moto, dkimpy or cryptography is not available")
 class Chain(tcs.StepBase):
     def setUp(self):
         super().setUp()

@@ -1,5 +1,5 @@
 """Tests for sent_archive.py. S3 and DynamoDB are mocked with moto; messages are really DKIM-signed with a throwaway key.
-Needs boto3, moto, dkimpy and the `openssl` command; the tests skip if one is missing."""
+Needs boto3, moto, dkimpy and cryptography; the tests skip if one is missing."""
 import hashlib
 import json
 import os
@@ -20,7 +20,7 @@ try:
     import sent_log
     import test_trust_classifier as ttc
     import trusted_sender_service as tss
-    ttc._key()  # needs the openssl command
+    ttc._key()  # needs cryptography
 except (ImportError, OSError):  # pragma: no cover
     boto3 = None
 
@@ -41,7 +41,7 @@ def notification(key, bucket=BUCKET):
     return json.dumps({"Type": "Notification", "Message": json.dumps(n)})
 
 
-@unittest.skipIf(boto3 is None, "boto3, moto, dkimpy or openssl is not available")
+@unittest.skipIf(boto3 is None, "boto3, moto, dkimpy or cryptography is not available")
 class Archiving(unittest.TestCase):
     def setUp(self):
         self.mock = mock_aws(); self.mock.start()

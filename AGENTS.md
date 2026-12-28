@@ -14,11 +14,10 @@ to test something. One form script, `generic_form_submission_handler.js`, holds 
 
 ## Start here
 
-    pip install -r code/TrustedSenderService/requirements-dev.txt
-    pip install -r code/TransFormeR/requirements.txt
+    python check.py --setup      # once: installs what the checks need
     python check.py
 
-Some tests skip when a dependency is missing, so read the output for skips before reporting a pass.
+A missing dependency or a skipped test is a failure, so "All checks passed" means that everything ran.
 
 The dictionary lint reports 0 errors. Keep it that way, and do not silence the linter to get a pass.
 

@@ -1,6 +1,6 @@
 """The sent-mail archive step as it is deployed: the folder package_lambda.py --sent-archive builds, and
 sent-archive-template.yaml. The template is read as text, like the other templates' tests. The run of the packaged code
-needs boto3, moto, dkimpy and the `openssl` command, and is skipped without them. Nothing here has run against AWS."""
+needs boto3, moto, dkimpy and cryptography, and is skipped without them. Nothing here has run against AWS."""
 import ast
 import importlib.util
 import json
@@ -68,7 +68,7 @@ class Package(unittest.TestCase):
         self.assertEqual(found - ours - set(sys.stdlib_module_names) - {"boto3", "botocore"}, {"dkim"})
         self.assertEqual(set(pl.ARCHIVE_REQUIREMENTS), {"dkimpy", "dnspython"})
 
-    @unittest.skipIf(tsa.boto3 is None, "boto3, moto, dkimpy or openssl is not available")
+    @unittest.skipIf(tsa.boto3 is None, "boto3, moto, dkimpy or cryptography is not available")
     def test_the_packaged_folder_runs_on_its_own(self):
         with tempfile.TemporaryDirectory() as tmp:
             out = os.path.join(tmp, "package")

@@ -1,4 +1,5 @@
 boto3
 dnspython     # tls_audit.py --domain, and live DKIM key lookups in trust_classifier.py
 dkimpy        # trust_classifier.py
-# also needed: the `openssl` command (tls_audit.py, and the classifier tests); testssl.sh is optional
+cryptography  # the classifier tests make their own keys with it
+# also needed: the `openssl` command (tls_audit.py only); testssl.sh is optional
