@@ -52,6 +52,7 @@ class Request:
     principal: tss.Principal
     scopes: set
     request_id: str
+    acted_for: str | None = None   # the Entity the client was onboarded for, from the authorizer
 
 
 @dataclass
@@ -68,6 +69,7 @@ class Deps:
     heads: object               # policy_stores.PolicyHeads
     log: Callable[[dict], None] = lambda line: None
     reclassify: Callable[[str, str], None] | None = None    # (event_id, entity): queue a request; None = not configured
+    desk: object | None = None  # request_desk.RequestDesk; None = not configured
 
 
 @dataclass(frozen=True)
@@ -108,7 +110,8 @@ class Router:
                 raise ApiError(403, "insufficient_scope", "this client was not granted the scope this operation needs",
                                {"WWW-Authenticate": f'Bearer error="insufficient_scope", scope="{op.scope}"'})
             req = Request(method, path, params, self._query(event), self._headers(event),
-                          self._body(event, method), principal, scopes, rid)
+                          self._body(event, method), principal, scopes, rid,
+                          event["requestContext"]["authorizer"]["lambda"].get("acted_for"))
             response = op.handler(req, self._deps)
         except ApiError as err:
             response = self._error(err.status, err.code, err.message, rid, err.headers)

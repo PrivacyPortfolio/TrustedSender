@@ -348,8 +348,13 @@ the owner.
 
 93. **One schema for every request and response** (maintainer). `artifacts/forms/trustedsender-request-response.schema.json`: one of
     the dictionary's 23 actions, that action's parameters, and the answer. No version in the message, and no due date: the system
-    works out `dueAt`. A test keeps the schema and the dictionary equal. To build: the routes (make, list, read, answer), who may ask
-    for which action, how long each action may take before `WorkflowTimedOut`, and a generic response template. The two
+    works out `dueAt`. A test keeps the schema and the dictionary equal. The routes are built and tested,
+    not deployed: `request_routes.py` and `code/TrustedSenderService/request_desk.py`, which has the rules for who may ask and who
+    answers. They record and track; nothing carries an action out yet. To build: that step, one action at a time; `answer_days`
+    from the owner's settings, and a timer that logs `WorkflowTimedOut` and expires what is overdue; the requests table and its
+    three variables in `template.yaml`; `Connected` or `Permissions` wired in `app.from_env` (it uses `Default`); the registry, without
+    which the owner cannot ask a TrustedSender anything; a partner on a grant for actions about an address; an index for `list`,
+    which reads every request of a party; and a generic response template. The two
     `trustedsender-request-response` pages answer only "become a TrustedSender", are the same page but for a `Message-ID` tag, and
     say that new addresses are added automatically and that a tracking pixel is used; both statements are out of date (*maintainer*).
 
@@ -358,18 +363,16 @@ the owner.
     with three possible answers (yes, no, ask the owner) and three things that can answer it: `Default`; `Permissions`, an option for
     implementers with no permission system, with "don't ask again during this workflow"; and `Connected`, which asks the
     implementer's own decision-maker. The maintainer uses `Connected`: Door-Keeper decides, Workflow-Builder makes the workflow ids,
-    Solicitor-General routes. Left: call it from the request routes, the sender and the expected-code check; write the function
+    Solicitor-General routes. The request routes call it. Left: call it from the sender and the expected-code check; write the function
     that reaches Door-Keeper (which interface, how it proves who it is, and the timeout); a table for `Permissions`; and log each
     answer with the request it was about (`decidedBy`).
 
 ## API, authentication and policy
 
-18. **`trusted_sender_action.py` does not run.** It imports `services.trusted_sender_service` (the service is
-    `code/TrustedSenderService/trusted_sender_service.py`) and calls `process_action` (the method is `process_event`).
-    `code/TrustedSenderPreferences/api_router.py` replaces it and already serves the policy routes. Move
-    `/trusted-sender/action` and `/trusted-sender/status/{sender_email}` into the router (`app.OPERATIONS`), then delete the
-    stub. `/unsubscribe` and its form-vendor schema are gone from the contract (maintainer); an unsubscribe is one action among
-    the others. `universal-unsubscribe-page.html` still embeds that vendor's form and names the old alias and address. `test_router_contract.py` lists them as served elsewhere until then.
+18. **`/trusted-sender/status/{sender_email}` is in the contract and not served.** It puts an email address in the URL, where logs keep it;
+    decide whether to drop it in favor of a list of linked addresses. `/unsubscribe` and its form-vendor schema are gone from
+    the contract (maintainer); an unsubscribe is one action among the others. `universal-unsubscribe-page.html` still embeds that
+    vendor's form and names the old alias and address.
 22. **Add one end-to-end example:** request, resulting event, response. The policy route can serve as it is.
 42. **Registration intake: deploy it.** Built in `code/TrustedSenderService/registration_intake.py`, in memory only.
     - Decide: acceptance waits until the contact address is verified, which differs from `form-payload-mapping.md`.

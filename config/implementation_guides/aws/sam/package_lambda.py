@@ -5,8 +5,7 @@
     python package_lambda.py --arch arm64     # then deploy with the Architecture parameter set to arm64
     python package_lambda.py --sent-archive   # build/sent-archive instead, for sent-archive-template.yaml
 
-It copies the modules the handlers import (an allow-list, so race_check.py and the broken trusted_sender_action.py
-stay out) and dictionary.source.json, then installs PyJWT and cryptography as Linux wheels for the Lambda runtime. pip
+It copies the modules the handlers import (an allow-list, so race_check.py stays out) and dictionary.source.json, then installs PyJWT and cryptography as Linux wheels for the Lambda runtime. pip
 reaches PyPI. boto3 comes with the Lambda runtime; confluent-kafka belongs to the forwarder, not these functions.
 """
 import argparse
@@ -21,10 +20,11 @@ SERVICE = os.path.join(REPO, "code", "TrustedSenderService")
 PREFS = os.path.join(REPO, "code", "TrustedSenderPreferences")
 GATE = os.path.join(REPO, "config", "implementation_guides", "aws", "gate")
 DICTIONARY = os.path.join(REPO, "code", "data-dictionary", "dictionary.source.json")
+REQUEST_SCHEMA = os.path.join(REPO, "artifacts", "forms", "trustedsender-request-response.schema.json")   # request_routes reads it
 # What app, authorizer, oauth_tokens and applier_app import, found by importing them.
 MODULES = {SERVICE: ["authorizer", "dynamodb_store", "idmint", "oauth_clients", "oauth_tokens", "onboarding",
-                     "policy_adapter", "policy_stores", "representation_store", "totp", "trusted_sender_service"],
-           PREFS: ["api_router", "app", "classify_routes", "policy_routes"],
+                     "permissions", "policy_adapter", "policy_stores", "registry", "representation_store", "request_desk", "schema_check", "totp", "trusted_sender_service"],
+           PREFS: ["api_router", "app", "classify_routes", "policy_routes", "request_routes"],
            GATE: ["applier_app", "mailmanager_policy_adapter"]}
 # What sent_archive imports. Its two libraries are pure Python, so one folder runs on either architecture; dkimpy is
 # published as source only, so pip builds it here.
@@ -70,6 +70,7 @@ def main(argv=None) -> int:
                         *ARCHIVE_REQUIREMENTS], check=True)
         print(f"{args.out}: {len(os.listdir(args.out))} entries")
         return 0
+    shutil.copy2(REQUEST_SCHEMA, args.out)
     subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--target", args.out,
                     "--platform", PLATFORM[args.arch], "--implementation", "cp", "--python-version", args.python_version,
                     "--only-binary=:all:", "--upgrade", *requirements()], check=True)
