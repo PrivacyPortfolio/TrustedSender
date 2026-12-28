@@ -241,6 +241,11 @@ yours to do or decide. What future work should know, but nobody has to fix, is u
     want me to block other senders in your organization from sending me email?" Choices like that are the contact's to
     answer, not defaults to build in. Open: the questions, who sends them, how an answer is recorded, and what applies until
     they are settled. Related: 42, 75.
+    The workflow also offers a **signature agreement**, so that sign-in codes and CAPTCHAs are not needed between the two sides
+    (maintainer). Its terms: the owner publishes the agent's public key and the agent signs every request; the partner accepts that
+    signature in place of CAPTCHAs and codes, for named actions and limits; either side can cancel at any time, and both keep a
+    log. The onboarding form's `providesFrictionlessControls` question is where it starts. It needs the partner to agree and to
+    configure its side. Web Bot Auth (HTTP Message Signatures, RFC 9421), still a draft, is the likely format for web traffic.
 91. **Delete: placeholder** (maintainer). Not one operation but a workflow that starts with a request, from a Sender, the owner, an
     agent or anyone else, and carries legal obligations. Do not build a delete operation until the workflow is designed. It
     has to be reconciled with Object Lock (47), the append-only log (59) and erasure (64).
@@ -250,7 +255,7 @@ yours to do or decide. What future work should know, but nobody has to fix, is u
 No dictionary change is made here. Each item needs a decision first; then it goes in as a pending patch in
 `code/data-dictionary/patches/` applied with `dictpatch.py` (AGENTS.md). The dictionary's own rule: MINOR = additions,
 MAJOR = removal, rename or meaning change, and released keys are never repurposed. Budgets today: 95 of 96 placeholder
-keys, 32 of 32 event types, 15 of 24 action types. The owner's principles, so changes are judged against them: there is
+keys, 32 of 32 event types, 23 of 24 action types. The owner's principles, so changes are judged against them: there is
 no absolute trust score; "Preferences" in the API's name means each owner configures their own; the owner negotiates
 with and cultivates senders and does not isolate them; the Mom Rule: some senders are never blocked, only restricted to
 the owner.
@@ -329,7 +334,8 @@ the owner.
       address and asks the contact to confirm it (a `confirm-address` request).
     - Withhold a send to a found or unregistered address: `registry.withhold_reason()` gives the reason, from the statuses the
       owner sends to. Left: call it before sending, keep the owner's setting somewhere, and log `SendWithheld`.
-    - Recognize sign-in codes and classify them `restrict`; let in thread answers by the 30-day rule; read `onBehalfOf` (87, 69).
+    - Recognize sign-in codes and classify them `restrict`. Then build expected codes (the SIGN-IN CODES FOR AGENTS rule in the dictionary): an
+      agent records the service, the workflow and a time limit, and gets only the code that matches. Never store the code in an event. Also let in thread answers by the 30-day rule; read `onBehalfOf` (87, 69).
     - Log SES deliveries and delays as `MessageDelivered`, together with a Lambda for bounces and complaints, which `run_queue.py`
       still handles by hand (13).
     - Copy all mail sent from Google to the capture address and fill in `forwards` and `recipientStanding` on `EmailSent`. A second,
@@ -340,13 +346,30 @@ the owner.
     - The registry's roles, and `view-own-mail`, need the API to limit a Recipient to mail addressed to them.
     - Filtered event feeds: today one Kafka topic carries everything (9).
 
+93. **One schema for every request and response** (maintainer). `artifacts/forms/trustedsender-request-response.schema.json`: one of
+    the dictionary's 23 actions, that action's parameters, and the answer. No version in the message, and no due date: the system
+    works out `dueAt`. A test keeps the schema and the dictionary equal. To build: the routes (make, list, read, answer), who may ask
+    for which action, how long each action may take before `WorkflowTimedOut`, and a generic response template. The two
+    `trustedsender-request-response` pages answer only "become a TrustedSender", are the same page but for a `Message-ID` tag, and
+    say that new addresses are added automatically and that a tracking pixel is used; both statements are out of date (*maintainer*).
+
+94. **Who decides whether an agent may go ahead: the implementer** (maintainer). Implementers, Maintainers, Recipients and TrustedSenders
+    each answer for the controls around their own use of TrustedSender. `code/TrustedSenderService/permissions.py` has one question
+    with three possible answers (yes, no, ask the owner) and three things that can answer it: `Default`; `Permissions`, an option for
+    implementers with no permission system, with "don't ask again during this workflow"; and `Connected`, which asks the
+    implementer's own decision-maker. The maintainer uses `Connected`: Door-Keeper decides, Workflow-Builder makes the workflow ids,
+    Solicitor-General routes. Left: call it from the request routes, the sender and the expected-code check; write the function
+    that reaches Door-Keeper (which interface, how it proves who it is, and the timeout); a table for `Permissions`; and log each
+    answer with the request it was about (`decidedBy`).
+
 ## API, authentication and policy
 
 18. **`trusted_sender_action.py` does not run.** It imports `services.trusted_sender_service` (the service is
     `code/TrustedSenderService/trusted_sender_service.py`) and calls `process_action` (the method is `process_event`).
     `code/TrustedSenderPreferences/api_router.py` replaces it and already serves the policy routes. Move
-    `/trusted-sender/action`, `/trusted-sender/status/{sender_email}` and `/unsubscribe` into the router (`app.OPERATIONS`),
-    then delete the stub. `test_router_contract.py` lists them as served elsewhere until then.
+    `/trusted-sender/action` and `/trusted-sender/status/{sender_email}` into the router (`app.OPERATIONS`), then delete the
+    stub. `/unsubscribe` and its form-vendor schema are gone from the contract (maintainer); an unsubscribe is one action among
+    the others. `universal-unsubscribe-page.html` still embeds that vendor's form and names the old alias and address. `test_router_contract.py` lists them as served elsewhere until then.
 22. **Add one end-to-end example:** request, resulting event, response. The policy route can serve as it is.
 42. **Registration intake: deploy it.** Built in `code/TrustedSenderService/registration_intake.py`, in memory only.
     - Decide: acceptance waits until the contact address is verified, which differs from `form-payload-mapping.md`.

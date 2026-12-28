@@ -32,7 +32,13 @@ class Requests(unittest.TestCase):
             self.assertTrue(ends & set(statuses[name]["next"]), name)
 
     def test_delete_is_only_a_placeholder(self):
-        self.assertTrue(D["requests"]["kinds"]["delete"].startswith("PLACEHOLDER"))
+        self.assertTrue(D["actions"]["RequestDeletion"]["description"].startswith("PLACEHOLDER"))
+
+    def test_the_actions_are_the_only_list_of_what_can_be_asked(self):
+        for name, action in D["requests"]["kinds"].items():
+            self.assertIn(action, D["actions"], name)
+        for name, a in D["actions"].items():
+            self.assertEqual((a["api"]["path"], a["api"]["discriminator"]), ("/trusted-sender/action", {"action": name}))
 
 
 class Preferences(unittest.TestCase):
@@ -46,6 +52,15 @@ class Preferences(unittest.TestCase):
     def test_what_exposes_content_is_off_until_chosen(self):
         p = D["registration"]["preferences"]
         self.assertEqual([p[n]["untilSet"] for n in ("agents-read-body", "phi-to-baa-holders", "event-feed")], ["no", "no", "none"])
+
+
+class SignInCodes(unittest.TestCase):
+    def test_the_three_rules_are_there_and_doubt_goes_to_the_owner(self):
+        rules = [p for p in D["principles"] if p.startswith("SIGN-IN CODES FOR AGENTS: this replaces the SIGN-IN CODES rule above")]
+        self.assertEqual(len(rules), 1)
+        for part in ("(1) Expected", "agent's own accounts only", "(2) Unexpected: no agent may read it", "(3) Always the owner's: password resets",
+                     "What cannot be matched with certainty is unexpected"):
+            self.assertIn(part, rules[0])
 
 
 class WhoMayLog(unittest.TestCase):
