@@ -3,9 +3,8 @@ info:
   title: TrustedSender Preferences API
   version: "1.0.0"
   description: >
-    Receives unsubscribe / limit / block requests from a Sender (human, via a form
-    submission) or a Sender's AI agent (via direct API call), scoped to a single
-    address, a whole domain, named Intermediary Parties, and/or non-email transports.
+    Receives requests from people, through forms, and from agents. Every request asks for one of the dictionary's
+    actions. Also reads and decides mail-handling policy.
   contact:
     name: TrustedSender Program, Yo-AI.ai
     email: trustedsender@yo-ai.ai
@@ -175,40 +174,34 @@ paths:
           description: invalid_client
   /trusted-sender/action:
     post:
+      operationId: submitAction
       security:
         - clientAssertionOAuth: ["preferences:write"]
-      summary: Submit a fine-grained TrustedSender action
+      summary: Ask for one action
       description: >
-        Used by human-submitted preference-center forms and directly by Sender-side
-        AI agents. Supports unsubscribe, limit, and block actions, each scopable to
-        the sender's own address, their domain, named third-party Intermediary
-        Parties, and/or specific communication transports (email, voice, SMS, chat,
-        social media).
+        One request for one of the dictionary's actions, from a person's form or from an agent. The action decides which
+        parameters are allowed. Who is asking comes from the access token, never from the body, and the role that party
+        holds decides which actions they may ask for. The answer says where the request stands; a request that somebody
+        has to decide is answered as open, and changes later.
       requestBody:
         required: true
         content:
           application/json:
-            schema:
-              $ref: "#/components/schemas/TrustedSenderAction"
+            schema: {$ref: "../../artifacts/forms/trustedsender-request-response.schema.json#/$defs/request"}
       responses:
         "200":
-          description: Action processed (fully or partially)
+          description: Answered. The status is final.
           content:
             application/json:
-              schema:
-                $ref: "#/components/schemas/TrustedSenderActionResponse"
-        "400":
-          description: Malformed or unresolvable request (e.g. no identifiable sender)
+              schema: {$ref: "../../artifacts/forms/trustedsender-request-response.schema.json#/$defs/response"}
+        "202":
+          description: Recorded, and waiting for somebody or something.
           content:
             application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-        "409":
-          description: Conflicting scope (e.g. domain-wide block requested by a sender who does not control that domain)
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
+              schema: {$ref: "../../artifacts/forms/trustedsender-request-response.schema.json#/$defs/response"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
 
   /trusted-sender/status/{sender_email}:
     get:
@@ -260,146 +253,6 @@ components:
             "policy:write": Decide mail-handling policy. Granted by the operator, never self-service.
             "classify:run": Ask for a received message to be classified again. Granted by the operator, never self-service.
   schemas:
-    TransportType:
-      type: string
-      enum: [email, voice, sms, chat, social_media, push]
-
-    IntermediaryRole:
-      type: string
-      description: Mirrors the Vendor Ecosystem Mapping categories from the TrustedSender Decision-Factors.
-      enum:
-        - esp
-        - crm
-        - marketing_automation
-        - analytics
-        - data_broker
-        - enrichment
-        - file_transfer
-        - other
-
-    ActionType:
-      type: string
-      enum: [unsubscribe, limit, block, resubscribe]
-      description: >
-        unsubscribe = stop marketing/newsletter-class mail only.
-        limit = restrict data sharing with named Intermediary Parties, but keep
-        receiving the sender's own direct mail.
-        block = stop all mail from the specified scope.
-        resubscribe = reverse a prior unsubscribe/limit/block for the given scope.
-
-    Transport:
-      type: object
-      required: [type, action]
-      properties:
-        type:
-          $ref: "#/components/schemas/TransportType"
-        identifier:
-          type: string
-          description: Phone number, handle, or platform-specific address for this transport. Omit for "email" (the sender_email field already identifies it).
-        action:
-          $ref: "#/components/schemas/ActionType"
-
-    IntermediaryParty:
-      type: object
-      required: [name]
-      properties:
-        name:
-          type: string
-        domain:
-          type: string
-        role:
-          $ref: "#/components/schemas/IntermediaryRole"
-        action:
-          $ref: "#/components/schemas/ActionType"
-          description: Defaults to the top-level action if omitted.
-
-    Scope:
-      type: object
-      description: What the action applies to. At least one of sender_email or sender_domain is required.
-      properties:
-        sender_email:
-          type: string
-          format: email
-        sender_domain:
-          type: string
-          description: The sender's own domain (e.g. "sender.example").
-        extend_to_domain:
-          type: boolean
-          default: false
-          description: If true, action applies to every sender at sender_domain, not just sender_email.
-        intermediary_parties:
-          type: array
-          items:
-            $ref: "#/components/schemas/IntermediaryParty"
-        transports:
-          type: array
-          items:
-            $ref: "#/components/schemas/Transport"
-
-    Requester:
-      type: object
-      required: [platform, submitted_by]
-      properties:
-        platform:
-          type: string
-          example: "yo-ai.ai"
-        requester_id:
-          type: string
-          description: Opaque ID for the person/account making the request, for audit correlation.
-        submitted_by:
-          type: string
-          enum: [human, agent]
-        agent_protocol:
-          type: string
-          example: "A2A"
-          description: Present only when submitted_by=agent. Names the agent-to-agent interface standard used, if any.
-        agent_id:
-          type: string
-          description: Present only when submitted_by=agent.
-
-    TrustedSenderAction:
-      type: object
-      required: [action, scope, requester]
-      properties:
-        action:
-          $ref: "#/components/schemas/ActionType"
-        scope:
-          $ref: "#/components/schemas/Scope"
-        unsubscribe_categories:
-          type: array
-          items:
-            type: string
-          description: Optional finer-grained content categories, for unsubscribe actions only (e.g. ["newsletter", "product_updates"]).
-        reason:
-          type: string
-          description: Free text or a short reason code (e.g. "no_longer_relevant", "unaccountable_channel", "data_governance_concern").
-        signature:
-          type: string
-          description: Base64 signature data, carried through unchanged from form submissions for non-repudiation.
-        event_timestamp:
-          type: string
-          format: date-time
-
-    TrustedSenderActionResponse:
-      type: object
-      properties:
-        status:
-          type: string
-          enum: [success, partial, error]
-        message:
-          type: string
-        trust_status:
-          type: string
-          enum: [TrustedSender, UntrustedSender, Blocked, Unsubscribed]
-        effective_scope:
-          $ref: "#/components/schemas/Scope"
-          description: What was actually applied — may be narrower than requested (e.g. a domain-wide block request from a sender who doesn't control that domain gets narrowed to sender_email only; see the 409 case for when it's rejected outright instead).
-        audit_log_id:
-          type: string
-        event_date:
-          type: string
-          format: date-time
-
     TrustedSenderStatus:
       type: object
       properties:
@@ -407,10 +260,6 @@ components:
           type: string
         trust_status:
           type: string
-        active_scopes:
-          type: array
-          items:
-            $ref: "#/components/schemas/Scope"
         last_updated:
           type: string
           format: date-time

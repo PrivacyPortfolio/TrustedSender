@@ -32,7 +32,13 @@ class Requests(unittest.TestCase):
             self.assertTrue(ends & set(statuses[name]["next"]), name)
 
     def test_delete_is_only_a_placeholder(self):
-        self.assertTrue(D["requests"]["kinds"]["delete"].startswith("PLACEHOLDER"))
+        self.assertTrue(D["actions"]["RequestDeletion"]["description"].startswith("PLACEHOLDER"))
+
+    def test_the_actions_are_the_only_list_of_what_can_be_asked(self):
+        for name, action in D["requests"]["kinds"].items():
+            self.assertIn(action, D["actions"], name)
+        for name, a in D["actions"].items():
+            self.assertEqual((a["api"]["path"], a["api"]["discriminator"]), ("/trusted-sender/action", {"action": name}))
 
 
 class Preferences(unittest.TestCase):

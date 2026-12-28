@@ -250,7 +250,7 @@ yours to do or decide. What future work should know, but nobody has to fix, is u
 No dictionary change is made here. Each item needs a decision first; then it goes in as a pending patch in
 `code/data-dictionary/patches/` applied with `dictpatch.py` (AGENTS.md). The dictionary's own rule: MINOR = additions,
 MAJOR = removal, rename or meaning change, and released keys are never repurposed. Budgets today: 95 of 96 placeholder
-keys, 32 of 32 event types, 15 of 24 action types. The owner's principles, so changes are judged against them: there is
+keys, 32 of 32 event types, 23 of 24 action types. The owner's principles, so changes are judged against them: there is
 no absolute trust score; "Preferences" in the API's name means each owner configures their own; the owner negotiates
 with and cultivates senders and does not isolate them; the Mom Rule: some senders are never blocked, only restricted to
 the owner.
@@ -339,6 +339,13 @@ the owner.
     - Match failure notices for mail sent by hand from Gmail (`BounceReceived.matchedBy`). The mailbox report already does it offline.
     - The registry's roles, and `view-own-mail`, need the API to limit a Recipient to mail addressed to them.
     - Filtered event feeds: today one Kafka topic carries everything (9).
+
+93. **One schema for every request and response** (maintainer). `artifacts/forms/trustedsender-request-response.schema.json`: one of
+    the dictionary's 23 actions, that action's parameters, and the answer. No version in the message, and no due date: the system
+    works out `dueAt`. A test keeps the schema and the dictionary equal. To build: the routes (make, list, read, answer), who may ask
+    for which action, how long each action may take before `WorkflowTimedOut`, and a generic response template. The two
+    `trustedsender-request-response` pages answer only "become a TrustedSender", are the same page but for a `Message-ID` tag, and
+    say that new addresses are added automatically and that a tracking pixel is used; both statements are out of date (*maintainer*).
 
 ## API, authentication and policy
 

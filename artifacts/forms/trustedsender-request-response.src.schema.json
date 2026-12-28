@@ -1,0 +1,1195 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.com/schemas/trustedsender-request-response/0.1.0.json",
+  "title": "TrustedSender request and response (draft)",
+  "description": "DRAFT, in no artifact set. One request asks for one of the dictionary's actions; the response says what became of it. Validate a request against $defs/request and a response against $defs/response. Neither carries a version: that is in $id.",
+  "anyOf": [
+    {
+      "$ref": "#/$defs/request"
+    },
+    {
+      "$ref": "#/$defs/response"
+    }
+  ],
+  "$defs": {
+    "action": {
+      "enum": [
+        "ProvisionSender",
+        "Unsubscribe",
+        "LimitProcessing",
+        "SponsorAddress",
+        "AllowAddress",
+        "BlockAddress",
+        "NotifyContact",
+        "SendMessage",
+        "RegisterParty",
+        "SubscribeCampaigns",
+        "ProposeAgreement",
+        "Resubscribe",
+        "AnalyzeMessage",
+        "QuarantineMessage",
+        "RequestAddressChange",
+        "ConfirmAddress",
+        "ConfirmReceipt",
+        "CorrectRecord",
+        "RequestPrecedence",
+        "FileComplaint",
+        "ReleaseMessage",
+        "RequestDeletion",
+        "RequestTask"
+      ],
+      "title": "Action",
+      "description": "One of the dictionary's actions. One per request."
+    },
+    "eventId": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    },
+    "ProvisionSender": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "address": {
+          "$ref": "common.defs.schema.json#/$defs/emailAddress"
+        },
+        "tag": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        }
+      },
+      "required": [
+        "address"
+      ]
+    },
+    "Unsubscribe": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "everything": {
+          "type": "boolean",
+          "description": "Everything, in every channel."
+        },
+        "channels": {
+          "$ref": "common.defs.schema.json#/$defs/channelList",
+          "minItems": 1
+        },
+        "campaigns": {
+          "$ref": "common.defs.schema.json#/$defs/campaignList",
+          "minItems": 1
+        }
+      },
+      "minProperties": 1
+    },
+    "LimitProcessing": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "channels": {
+          "$ref": "common.defs.schema.json#/$defs/channelList",
+          "minItems": 1
+        },
+        "allIntermediaries": {
+          "type": "boolean"
+        },
+        "intermediaries": {
+          "$ref": "common.defs.schema.json#/$defs/organizationNameList",
+          "minItems": 1
+        }
+      },
+      "minProperties": 1
+    },
+    "SponsorAddress": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "address": {
+          "$ref": "common.defs.schema.json#/$defs/emailAddress"
+        },
+        "note": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        }
+      },
+      "required": [
+        "address"
+      ]
+    },
+    "AllowAddress": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "address": {
+          "$ref": "common.defs.schema.json#/$defs/emailAddress"
+        },
+        "permissions": {
+          "type": "array",
+          "maxItems": 50,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        }
+      },
+      "required": [
+        "address"
+      ]
+    },
+    "BlockAddress": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "address": {
+          "$ref": "common.defs.schema.json#/$defs/emailAddress"
+        },
+        "permissions": {
+          "type": "array",
+          "maxItems": 50,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        }
+      },
+      "required": [
+        "address"
+      ]
+    },
+    "NotifyContact": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "change": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "template": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        }
+      },
+      "required": [
+        "change"
+      ]
+    },
+    "SendMessage": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "template": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "channel": {
+          "enum": [
+            "email",
+            "sms",
+            "voice",
+            "video",
+            "chat",
+            "social",
+            "usps",
+            "api"
+          ]
+        }
+      },
+      "required": [
+        "template"
+      ]
+    },
+    "RegisterParty": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "contact": {
+          "$ref": "common.defs.schema.json#/$defs/emailAddress"
+        },
+        "organization": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "domains": {
+          "type": "array",
+          "maxItems": 50,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "common.defs.schema.json#/$defs/hostname"
+          }
+        },
+        "type": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "jurisdiction": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "obo": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "channels": {
+          "$ref": "common.defs.schema.json#/$defs/channelList"
+        },
+        "intermediaries": {
+          "$ref": "common.defs.schema.json#/$defs/organizationNameList"
+        },
+        "preference_notes": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        }
+      },
+      "required": [
+        "contact"
+      ]
+    },
+    "SubscribeCampaigns": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "campaigns": {
+          "$ref": "common.defs.schema.json#/$defs/campaignList",
+          "minItems": 1
+        }
+      },
+      "required": [
+        "campaigns"
+      ]
+    },
+    "ProposeAgreement": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "terms": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000
+        }
+      },
+      "required": [
+        "terms"
+      ]
+    },
+    "Resubscribe": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "scope": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "campaigns": {
+          "$ref": "common.defs.schema.json#/$defs/campaignList",
+          "minItems": 1
+        }
+      },
+      "minProperties": 1
+    },
+    "AnalyzeMessage": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "checks": {
+          "type": "array",
+          "maxItems": 50,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        }
+      }
+    },
+    "QuarantineMessage": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        }
+      },
+      "required": [
+        "reason"
+      ]
+    },
+    "RequestAddressChange": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "from_identifier": {
+          "anyOf": [
+            {
+              "$ref": "common.defs.schema.json#/$defs/emailAddress"
+            },
+            {
+              "type": "string",
+              "pattern": "^idn_[0-9A-HJKMNP-TV-Z]{26}$"
+            }
+          ],
+          "description": "An email address, or the internal id of one."
+        },
+        "to_identifier": {
+          "anyOf": [
+            {
+              "$ref": "common.defs.schema.json#/$defs/emailAddress"
+            },
+            {
+              "type": "string",
+              "pattern": "^idn_[0-9A-HJKMNP-TV-Z]{26}$"
+            }
+          ],
+          "description": "An email address, or the internal id of one."
+        },
+        "channel": {
+          "enum": [
+            "email",
+            "sms",
+            "voice",
+            "video",
+            "chat",
+            "social",
+            "usps",
+            "api"
+          ]
+        },
+        "effective_date": {
+          "type": "string",
+          "format": "date"
+        },
+        "recipients": {
+          "type": "array",
+          "maxItems": 50,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        }
+      },
+      "description": "Ask a Sender to change the address they hold for me, or to start using my new address. Available to any TrustedSender for their own identifiers.",
+      "required": [
+        "from_identifier",
+        "to_identifier"
+      ]
+    },
+    "ConfirmAddress": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "address": {
+          "$ref": "common.defs.schema.json#/$defs/emailAddress"
+        },
+        "is_mine": {
+          "type": "boolean"
+        }
+      },
+      "description": "Say whether an address the system found belongs to you. is_mine false means that it is not suggested again.",
+      "required": [
+        "address",
+        "is_mine"
+      ]
+    },
+    "ConfirmReceipt": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "message_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 998
+        },
+        "received": {
+          "type": "boolean"
+        }
+      },
+      "description": "Say whether a message reached the person it was meant for.",
+      "required": [
+        "message_id",
+        "received"
+      ]
+    },
+    "CorrectRecord": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "record": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "correction": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        }
+      },
+      "description": "Ask for a wrong record to be corrected, such as a membership never taken out.",
+      "required": [
+        "record",
+        "correction"
+      ]
+    },
+    "RequestPrecedence": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "preference": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "address": {
+          "$ref": "common.defs.schema.json#/$defs/emailAddress"
+        }
+      },
+      "description": "A Recipient asks for their own preference to take precedence over the Maintainer's decision, for one address if given.",
+      "required": [
+        "preference"
+      ]
+    },
+    "FileComplaint": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "about": {
+          "enum": [
+            "message",
+            "decision"
+          ]
+        },
+        "event_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+        },
+        "complaint": {
+          "enum": [
+            "spam",
+            "phishing",
+            "inappropriate",
+            "false-positive",
+            "missed-threat",
+            "other"
+          ]
+        }
+      },
+      "description": "about = message | decision. For a message, complaint = spam | phishing | inappropriate | other. For a decision, false-positive | missed-threat | other.",
+      "required": [
+        "about",
+        "event_id",
+        "complaint"
+      ],
+      "oneOf": [
+        {
+          "properties": {
+            "about": {
+              "const": "message"
+            },
+            "complaint": {
+              "enum": [
+                "spam",
+                "phishing",
+                "inappropriate",
+                "other"
+              ]
+            }
+          }
+        },
+        {
+          "properties": {
+            "about": {
+              "const": "decision"
+            },
+            "complaint": {
+              "enum": [
+                "false-positive",
+                "missed-threat",
+                "other"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "ReleaseMessage": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "event_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+        }
+      },
+      "description": "Let a held message through. event_id = its EmailReceived event.",
+      "required": [
+        "event_id"
+      ]
+    },
+    "RequestDeletion": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "concerning": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        }
+      },
+      "description": "PLACEHOLDER. Ask for data to be erased. The workflow and its legal obligations are not designed; the request is recorded and nothing may act on it yet.",
+      "required": [
+        "concerning"
+      ]
+    },
+    "RequestTask": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "task": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        }
+      },
+      "description": "Ask someone to do something no other action covers, such as renew, sign, review or answer a question.",
+      "required": [
+        "task"
+      ]
+    },
+    "request": {
+      "title": "Request",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "action"
+      ],
+      "properties": {
+        "action": {
+          "$ref": "#/$defs/action"
+        },
+        "parameters": {
+          "type": "object",
+          "title": "Parameters",
+          "description": "The action decides which are allowed and which are needed."
+        },
+        "obo": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "title": "Behalf of (OBO)",
+          "description": "The person or organization you represent. It is a claim; who is asking comes from the sign-in."
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "ProvisionSender"
+              }
+            },
+            "required": [
+              "action"
+            ]
+          },
+          "then": {
+            "properties": {
+              "parameters": {
+                "$ref": "#/$defs/ProvisionSender"
+              }
+            },
+            "required": [
+              "parameters"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "Unsubscribe"
+              }
+            },
+            "required": [
+              "action"
+            ]
+          },
+          "then": {
+            "properties": {
+              "parameters": {
+                "$ref": "#/$defs/Unsubscribe"
+              }
+            },
+            "required": [
+              "parameters"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "LimitProcessing"
+              }
+            },
+            "required": [
+              "action"
+            ]
+          },
+          "then": {
+            "properties": {
+              "parameters": {
+                "$ref": "#/$defs/LimitProcessing"
+              }
+            },
+            "required": [
+              "parameters"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "SponsorAddress"
+              }
+            },
+            "required": [
+              "action"
+            ]
+          },
+          "then": {
+            "properties": {
+              "parameters": {
+                "$ref": "#/$defs/SponsorAddress"
+              }
+            },
+            "required": [
+              "parameters"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "AllowAddress"
+              }
+            },
+            "required": [
+              "action"
+            ]
+          },
+          "then": {
+            "properties": {
+              "parameters": {
+                "$ref": "#/$defs/AllowAddress"
+              }
+            },
+            "required": [
+              "parameters"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "BlockAddress"
+              }
+            },
+            "required": [
+              "action"
+            ]
+          },
+          "then": {
+            "properties": {
+              "parameters": {
+                "$ref": "#/$defs/BlockAddress"
+              }
+            },
+            "required": [
+              "parameters"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "NotifyContact"
+              }
+            },
+            "required": [
+              "action"
+            ]
+          },
+          "then": {
+            "properties": {
+              "parameters": {
+                "$ref": "#/$defs/NotifyContact"
+              }
+            },
+            "required": [
+              "parameters"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "SendMessage"
+              }
+            },
+            "required": [
+              "action"
+            ]
+          },
+          "then": {
+            "properties": {
+              "parameters": {
+                "$ref": "#/$defs/SendMessage"
+              }
+            },
+            "required": [
+              "parameters"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "RegisterParty"
+              }
+            },
+            "required": [
+              "action"
+            ]
+          },
+          "then": {
+            "properties": {
+              "parameters": {
+                "$ref": "#/$defs/RegisterParty"
+              }
+            },
+            "required": [
+              "parameters"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "SubscribeCampaigns"
+              }
+            },
+            "required": [
+              "action"
+            ]
+          },
+          "then": {
+            "properties": {
+              "parameters": {
+                "$ref": "#/$defs/SubscribeCampaigns"
+              }
+            },
+            "required": [
+              "parameters"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "ProposeAgreement"
+              }
+            },
+            "required": [
+              "action"
+            ]
+          },
+          "then": {
+            "properties": {
+              "parameters": {
+                "$ref": "#/$defs/ProposeAgreement"
+              }
+            },
+            "required": [
+              "parameters"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "Resubscribe"
+              }
+            },
+            "required": [
+              "action"
+            ]
+          },
+          "then": {
+            "properties": {
+              "parameters": {
+                "$ref": "#/$defs/Resubscribe"
+              }
+            },
+            "required": [
+              "parameters"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "AnalyzeMessage"
+              }
+            },
+            "required": [
+              "action"
+            ]
+          },
+          "then": {
+            "properties": {
+              "parameters": {
+                "$ref": "#/$defs/AnalyzeMessage"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "QuarantineMessage"
+              }
+            },
+            "required": [
+              "action"
+            ]
+          },
+          "then": {
+            "properties": {
+              "parameters": {
+                "$ref": "#/$defs/QuarantineMessage"
+              }
+            },
+            "required": [
+              "parameters"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "RequestAddressChange"
+              }
+            },
+            "required": [
+              "action"
+            ]
+          },
+          "then": {
+            "properties": {
+              "parameters": {
+                "$ref": "#/$defs/RequestAddressChange"
+              }
+            },
+            "required": [
+              "parameters"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "ConfirmAddress"
+              }
+            },
+            "required": [
+              "action"
+            ]
+          },
+          "then": {
+            "properties": {
+              "parameters": {
+                "$ref": "#/$defs/ConfirmAddress"
+              }
+            },
+            "required": [
+              "parameters"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "ConfirmReceipt"
+              }
+            },
+            "required": [
+              "action"
+            ]
+          },
+          "then": {
+            "properties": {
+              "parameters": {
+                "$ref": "#/$defs/ConfirmReceipt"
+              }
+            },
+            "required": [
+              "parameters"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "CorrectRecord"
+              }
+            },
+            "required": [
+              "action"
+            ]
+          },
+          "then": {
+            "properties": {
+              "parameters": {
+                "$ref": "#/$defs/CorrectRecord"
+              }
+            },
+            "required": [
+              "parameters"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "RequestPrecedence"
+              }
+            },
+            "required": [
+              "action"
+            ]
+          },
+          "then": {
+            "properties": {
+              "parameters": {
+                "$ref": "#/$defs/RequestPrecedence"
+              }
+            },
+            "required": [
+              "parameters"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "FileComplaint"
+              }
+            },
+            "required": [
+              "action"
+            ]
+          },
+          "then": {
+            "properties": {
+              "parameters": {
+                "$ref": "#/$defs/FileComplaint"
+              }
+            },
+            "required": [
+              "parameters"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "ReleaseMessage"
+              }
+            },
+            "required": [
+              "action"
+            ]
+          },
+          "then": {
+            "properties": {
+              "parameters": {
+                "$ref": "#/$defs/ReleaseMessage"
+              }
+            },
+            "required": [
+              "parameters"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "RequestDeletion"
+              }
+            },
+            "required": [
+              "action"
+            ]
+          },
+          "then": {
+            "properties": {
+              "parameters": {
+                "$ref": "#/$defs/RequestDeletion"
+              }
+            },
+            "required": [
+              "parameters"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "RequestTask"
+              }
+            },
+            "required": [
+              "action"
+            ]
+          },
+          "then": {
+            "properties": {
+              "parameters": {
+                "$ref": "#/$defs/RequestTask"
+              }
+            },
+            "required": [
+              "parameters"
+            ]
+          }
+        }
+      ]
+    },
+    "response": {
+      "title": "Response",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "requestId",
+        "action",
+        "status"
+      ],
+      "properties": {
+        "requestId": {
+          "$ref": "#/$defs/eventId",
+          "description": "The id of the request's RequestRecorded event."
+        },
+        "action": {
+          "$ref": "#/$defs/action"
+        },
+        "status": {
+          "enum": [
+            "open",
+            "acknowledged",
+            "accepted",
+            "refused",
+            "done",
+            "withdrawn",
+            "expired"
+          ],
+          "title": "Status",
+          "description": "Where the request stands."
+        },
+        "outcome": {
+          "enum": [
+            "applied",
+            "pending",
+            "rejected",
+            "failed",
+            "no_channel",
+            "superseded",
+            "redirected"
+          ],
+          "title": "Outcome",
+          "description": "What became of the action. Absent until something was done."
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000,
+          "title": "Reason",
+          "description": "Always given when the answer is no or the action failed."
+        },
+        "events": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/eventId"
+          },
+          "title": "Events",
+          "description": "The events it led to."
+        }
+      },
+      "if": {
+        "anyOf": [
+          {
+            "properties": {
+              "status": {
+                "const": "refused"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          {
+            "properties": {
+              "outcome": {
+                "enum": [
+                  "rejected",
+                  "failed"
+                ]
+              }
+            },
+            "required": [
+              "outcome"
+            ]
+          }
+        ]
+      },
+      "then": {
+        "required": [
+          "reason"
+        ]
+      }
+    }
+  }
+}

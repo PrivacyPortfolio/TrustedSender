@@ -1,6 +1,6 @@
 {
   "$comment": "Source of truth. Placeholder keys are GENERATED from this file by dictlint.py; never hand-edit a generated list. Semver: MINOR = additions, MAJOR = removal/rename/meaning change, PATCH = wording. Released keys are deprecated, never repurposed.",
-  "dictionaryVersion": "3.7.0",
+  "dictionaryVersion": "3.8.0",
   "budget": {
     "maxPlaceholderKeys": 96,
     "maxEventTypes": 32,
@@ -555,7 +555,7 @@
         "taskId",
         "sourceEventId"
       ],
-      "meaning": "Someone asked someone for something. This event's id identifies the request. kind = a requests.kinds value; no kind outranks another. direction = to-owner | from-owner | between-others. waitingOn = a requests.waitingOn value. dueAt = an ISO 8601 time, if there is one. taskId = the workflow or task it belongs to. sourceEventId = the event it came from, such as an EmailReceived. The system logs it because a requester may be unregistered and hold no role; from-identifier, to-identifier and identifier name the addresses by internal id. The request's text is never recorded."
+      "meaning": "Someone asked someone for something. This event's id identifies the request. kind = the name of the action asked for; no action outranks another. reason = the action's own reason code, if it has one. direction = to-owner | from-owner | between-others. waitingOn = a requests.waitingOn value. dueAt = the time by which it should be answered, worked out by the system and never sent by the requester; WorkflowTimedOut is logged if it passes. taskId = the workflow or task it belongs to. sourceEventId = the event it came from, such as an EmailReceived. The system logs it because a requester may be unregistered and hold no role; from-identifier, to-identifier and identifier name the addresses by internal id. The request's text is never recorded."
     },
     "RequestStatusChanged": {
       "logType": "request.status_changed",
@@ -653,7 +653,12 @@
         "tag"
       ],
       "api": {
-        "operationId": null
+        "operationId": "submitAction",
+        "method": "POST",
+        "path": "/trusted-sender/action",
+        "discriminator": {
+          "action": "ProvisionSender"
+        }
       }
     },
     "Unsubscribe": {
@@ -663,10 +668,11 @@
         "campaigns"
       ],
       "api": {
+        "operationId": "submitAction",
         "method": "POST",
         "path": "/trusted-sender/action",
         "discriminator": {
-          "action": "unsubscribe"
+          "action": "Unsubscribe"
         }
       }
     },
@@ -677,10 +683,11 @@
         "intermediaries"
       ],
       "api": {
+        "operationId": "submitAction",
         "method": "POST",
         "path": "/trusted-sender/action",
         "discriminator": {
-          "action": "limit"
+          "action": "LimitProcessing"
         }
       }
     },
@@ -690,7 +697,12 @@
         "note"
       ],
       "api": {
-        "operationId": null
+        "operationId": "submitAction",
+        "method": "POST",
+        "path": "/trusted-sender/action",
+        "discriminator": {
+          "action": "SponsorAddress"
+        }
       }
     },
     "AllowAddress": {
@@ -699,7 +711,12 @@
         "permissions"
       ],
       "api": {
-        "operationId": null
+        "operationId": "submitAction",
+        "method": "POST",
+        "path": "/trusted-sender/action",
+        "discriminator": {
+          "action": "AllowAddress"
+        }
       }
     },
     "BlockAddress": {
@@ -708,10 +725,11 @@
         "permissions"
       ],
       "api": {
+        "operationId": "submitAction",
         "method": "POST",
         "path": "/trusted-sender/action",
         "discriminator": {
-          "action": "block"
+          "action": "BlockAddress"
         }
       }
     },
@@ -721,7 +739,12 @@
         "template"
       ],
       "api": {
-        "operationId": null
+        "operationId": "submitAction",
+        "method": "POST",
+        "path": "/trusted-sender/action",
+        "discriminator": {
+          "action": "NotifyContact"
+        }
       }
     },
     "SendMessage": {
@@ -730,7 +753,12 @@
         "channel"
       ],
       "api": {
-        "operationId": null
+        "operationId": "submitAction",
+        "method": "POST",
+        "path": "/trusted-sender/action",
+        "discriminator": {
+          "action": "SendMessage"
+        }
       }
     },
     "RegisterParty": {
@@ -746,7 +774,12 @@
         "preference_notes"
       ],
       "api": {
-        "operationId": null
+        "operationId": "submitAction",
+        "method": "POST",
+        "path": "/trusted-sender/action",
+        "discriminator": {
+          "action": "RegisterParty"
+        }
       }
     },
     "SubscribeCampaigns": {
@@ -754,7 +787,12 @@
         "campaigns"
       ],
       "api": {
-        "operationId": null
+        "operationId": "submitAction",
+        "method": "POST",
+        "path": "/trusted-sender/action",
+        "discriminator": {
+          "action": "SubscribeCampaigns"
+        }
       }
     },
     "ProposeAgreement": {
@@ -762,7 +800,12 @@
         "terms"
       ],
       "api": {
-        "operationId": null
+        "operationId": "submitAction",
+        "method": "POST",
+        "path": "/trusted-sender/action",
+        "discriminator": {
+          "action": "ProposeAgreement"
+        }
       }
     },
     "Resubscribe": {
@@ -771,10 +814,11 @@
         "campaigns"
       ],
       "api": {
+        "operationId": "submitAction",
         "method": "POST",
         "path": "/trusted-sender/action",
         "discriminator": {
-          "action": "resubscribe"
+          "action": "Resubscribe"
         }
       }
     },
@@ -783,7 +827,12 @@
         "checks"
       ],
       "api": {
-        "operationId": null
+        "operationId": "submitAction",
+        "method": "POST",
+        "path": "/trusted-sender/action",
+        "discriminator": {
+          "action": "AnalyzeMessage"
+        }
       }
     },
     "QuarantineMessage": {
@@ -791,7 +840,12 @@
         "reason"
       ],
       "api": {
-        "operationId": null
+        "operationId": "submitAction",
+        "method": "POST",
+        "path": "/trusted-sender/action",
+        "discriminator": {
+          "action": "QuarantineMessage"
+        }
       }
     },
     "RequestAddressChange": {
@@ -803,9 +857,132 @@
         "recipients"
       ],
       "api": {
-        "operationId": null
+        "operationId": "submitAction",
+        "method": "POST",
+        "path": "/trusted-sender/action",
+        "discriminator": {
+          "action": "RequestAddressChange"
+        }
       },
       "description": "Ask a Sender to change the address they hold for me, or to start using my new address. Available to any TrustedSender for their own identifiers."
+    },
+    "ConfirmAddress": {
+      "params": [
+        "address",
+        "is_mine"
+      ],
+      "api": {
+        "operationId": "submitAction",
+        "method": "POST",
+        "path": "/trusted-sender/action",
+        "discriminator": {
+          "action": "ConfirmAddress"
+        }
+      },
+      "description": "Say whether an address the system found belongs to you. is_mine false means that it is not suggested again."
+    },
+    "ConfirmReceipt": {
+      "params": [
+        "message_id",
+        "received"
+      ],
+      "api": {
+        "operationId": "submitAction",
+        "method": "POST",
+        "path": "/trusted-sender/action",
+        "discriminator": {
+          "action": "ConfirmReceipt"
+        }
+      },
+      "description": "Say whether a message reached the person it was meant for."
+    },
+    "CorrectRecord": {
+      "params": [
+        "record",
+        "correction"
+      ],
+      "api": {
+        "operationId": "submitAction",
+        "method": "POST",
+        "path": "/trusted-sender/action",
+        "discriminator": {
+          "action": "CorrectRecord"
+        }
+      },
+      "description": "Ask for a wrong record to be corrected, such as a membership never taken out."
+    },
+    "RequestPrecedence": {
+      "params": [
+        "preference",
+        "address"
+      ],
+      "api": {
+        "operationId": "submitAction",
+        "method": "POST",
+        "path": "/trusted-sender/action",
+        "discriminator": {
+          "action": "RequestPrecedence"
+        }
+      },
+      "description": "A Recipient asks for their own preference to take precedence over the Maintainer's decision, for one address if given."
+    },
+    "FileComplaint": {
+      "params": [
+        "about",
+        "event_id",
+        "complaint"
+      ],
+      "api": {
+        "operationId": "submitAction",
+        "method": "POST",
+        "path": "/trusted-sender/action",
+        "discriminator": {
+          "action": "FileComplaint"
+        }
+      },
+      "description": "about = message | decision. For a message, complaint = spam | phishing | inappropriate | other. For a decision, false-positive | missed-threat | other."
+    },
+    "ReleaseMessage": {
+      "params": [
+        "event_id"
+      ],
+      "api": {
+        "operationId": "submitAction",
+        "method": "POST",
+        "path": "/trusted-sender/action",
+        "discriminator": {
+          "action": "ReleaseMessage"
+        }
+      },
+      "description": "Let a held message through. event_id = its EmailReceived event."
+    },
+    "RequestDeletion": {
+      "params": [
+        "concerning"
+      ],
+      "api": {
+        "operationId": "submitAction",
+        "method": "POST",
+        "path": "/trusted-sender/action",
+        "discriminator": {
+          "action": "RequestDeletion"
+        }
+      },
+      "description": "PLACEHOLDER. Ask for data to be erased. The workflow and its legal obligations are not designed; the request is recorded and nothing may act on it yet."
+    },
+    "RequestTask": {
+      "params": [
+        "task"
+      ],
+      "api": {
+        "operationId": "submitAction",
+        "method": "POST",
+        "path": "/trusted-sender/action",
+        "discriminator": {
+          "action": "RequestTask"
+        }
+      },
+      "description": "Ask someone to do something no other action covers, such as renew, sign, review or answer a question."
     }
   },
   "outcomes": [
@@ -1103,6 +1280,38 @@
         "replace representation.readDecisions",
         "add representation.recipient",
         "replace principles"
+      ]
+    },
+    {
+      "version": "3.8.0",
+      "changes": [
+        "Merged actions-are-the-only-list.patch.json: 26 change(s).",
+        "replace actions.ProvisionSender.api",
+        "replace actions.Unsubscribe.api",
+        "replace actions.LimitProcessing.api",
+        "replace actions.SponsorAddress.api",
+        "replace actions.AllowAddress.api",
+        "replace actions.BlockAddress.api",
+        "replace actions.NotifyContact.api",
+        "replace actions.SendMessage.api",
+        "replace actions.RegisterParty.api",
+        "replace actions.SubscribeCampaigns.api",
+        "replace actions.ProposeAgreement.api",
+        "replace actions.Resubscribe.api",
+        "replace actions.AnalyzeMessage.api",
+        "replace actions.QuarantineMessage.api",
+        "replace actions.RequestAddressChange.api",
+        "add actions.ConfirmAddress",
+        "add actions.ConfirmReceipt",
+        "add actions.CorrectRecord",
+        "add actions.RequestPrecedence",
+        "add actions.FileComplaint",
+        "add actions.ReleaseMessage",
+        "add actions.RequestDeletion",
+        "add actions.RequestTask",
+        "replace requests.kinds",
+        "replace requests.$comment",
+        "replace events.RequestRecorded.meaning"
       ]
     }
   ],
@@ -2243,22 +2452,22 @@
     }
   },
   "requests": {
-    "$comment": "Not placeholders. Vocabulary for RequestRecorded and RequestStatusChanged. A request is the same thing whatever it asks for and whoever asks.",
+    "$comment": "Not placeholders. Vocabulary for RequestRecorded and RequestStatusChanged. What is asked for is always one of the actions; that is the only list. kinds is kept only so that a 3.7.0 name still leads to its action: do not use it for anything new. A request is the same thing whatever it asks for and whoever asks.",
     "kinds": {
-      "register": "join the TrustedSender Program",
-      "change-address": "use another address",
-      "confirm-address": "say whether an address found by the system is yours",
-      "confirm-receipt": "say that a message arrived and who has it",
-      "stop": "stop sending, in whole or for a campaign",
-      "delete": "PLACEHOLDER: erase data. The workflow and its legal obligations are not designed; nothing may act on it yet",
-      "correct-record": "fix a record that is wrong, such as a membership never taken out",
-      "agreement": "accept a proposed configuration or a contract, such as a business associate agreement",
-      "precedence": "let a Recipient's preference take precedence over the Maintainer's",
-      "complaint-message": "a complaint about a message. reason = spam | phishing | inappropriate | other",
-      "complaint-decision": "a complaint about how the system judged a message. reason = false-positive | missed-threat | other",
-      "action": "do something by a date, such as renew, sign, pay or review",
-      "question": "answer a question",
-      "other": "none of these"
+      "register": "RegisterParty",
+      "change-address": "RequestAddressChange",
+      "confirm-address": "ConfirmAddress",
+      "confirm-receipt": "ConfirmReceipt",
+      "stop": "Unsubscribe",
+      "delete": "RequestDeletion",
+      "correct-record": "CorrectRecord",
+      "agreement": "ProposeAgreement",
+      "precedence": "RequestPrecedence",
+      "complaint-message": "FileComplaint",
+      "complaint-decision": "FileComplaint",
+      "action": "RequestTask",
+      "question": "RequestTask",
+      "other": "RequestTask"
     },
     "waitingOn": [
       "owner",
