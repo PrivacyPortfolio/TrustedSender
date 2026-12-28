@@ -345,8 +345,9 @@ the owner.
 18. **`trusted_sender_action.py` does not run.** It imports `services.trusted_sender_service` (the service is
     `code/TrustedSenderService/trusted_sender_service.py`) and calls `process_action` (the method is `process_event`).
     `code/TrustedSenderPreferences/api_router.py` replaces it and already serves the policy routes. Move
-    `/trusted-sender/action`, `/trusted-sender/status/{sender_email}` and `/unsubscribe` into the router (`app.OPERATIONS`),
-    then delete the stub. `test_router_contract.py` lists them as served elsewhere until then.
+    `/trusted-sender/action` and `/trusted-sender/status/{sender_email}` into the router (`app.OPERATIONS`), then delete the
+    stub. `/unsubscribe` and its form-vendor schema are gone from the contract (maintainer); an unsubscribe is one action among
+    the others. `universal-unsubscribe-page.html` still embeds that vendor's form and names the old alias and address. `test_router_contract.py` lists them as served elsewhere until then.
 22. **Add one end-to-end example:** request, resulting event, response. The policy route can serve as it is.
 42. **Registration intake: deploy it.** Built in `code/TrustedSenderService/registration_intake.py`, in memory only.
     - Decide: acceptance waits until the contact address is verified, which differs from `form-payload-mapping.md`.

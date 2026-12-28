@@ -6,40 +6,14 @@ info:
     Receives unsubscribe / limit / block requests from a Sender (human, via a form
     submission) or a Sender's AI agent (via direct API call), scoped to a single
     address, a whole domain, named Intermediary Parties, and/or non-email transports.
-    Designed to accept simple one-click Paubox Forms submissions unchanged via the
-    legacy /unsubscribe alias, while exposing the full schema at /trusted-sender/action
-    for agents and fine-grained human submissions.
   contact:
     name: TrustedSender Program, Yo-AI.ai
     email: trustedsender@yo-ai.ai
 
 servers:
-  - url: https://yo-ai.ai/api/v1
+  - url: https://api.yo-ai.ai/v1
 
 paths:
-  /unsubscribe:
-    post:
-      summary: Legacy one-click unsubscribe (Paubox Forms compatible)
-      description: >
-        Backward-compatible alias. Accepts the flat Paubox Forms submission shape
-        and internally maps it to a TrustedSenderAction with action=unsubscribe,
-        scope limited to the submitting sender_email only (no domain or
-        intermediary-party extension). Use /trusted-sender/action directly for
-        anything beyond a single sender's own address.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/LegacyPauboxUnsubscribe"
-      responses:
-        "200":
-          description: Unsubscribe processed
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/TrustedSenderActionResponse"
-
   /trusted-sender/policy/{kind}:
     parameters:
       - name: kind
@@ -331,10 +305,8 @@ components:
       properties:
         name:
           type: string
-          example: "Salesforce Marketing Cloud"
         domain:
           type: string
-          example: "em7952.cyberheistnews.com"
         role:
           $ref: "#/components/schemas/IntermediaryRole"
         action:
@@ -350,7 +322,7 @@ components:
           format: email
         sender_domain:
           type: string
-          description: The sender's own domain (e.g. "cyberheistnews.com").
+          description: The sender's own domain (e.g. "sender.example").
         extend_to_domain:
           type: boolean
           default: false
@@ -408,31 +380,6 @@ components:
           type: string
           format: date-time
 
-    LegacyPauboxUnsubscribe:
-      type: object
-      description: Flat shape as produced by a default Paubox Forms submission. Mapped internally to a TrustedSenderAction with action=unsubscribe and scope.sender_email = the form's CTP_identifier email field.
-      required: [CTP_identifier, unsubscribe_all]
-      properties:
-        CTP_identifier:
-          type: string
-        CTP_type:
-          type: string
-        CTP_trusted_sender_tag:
-          type: string
-        unsubscribe_all:
-          type: boolean
-        unsubscribe_categories:
-          type: array
-          items:
-            type: string
-        unsubscribe_reason:
-          type: string
-        signature:
-          type: string
-        M_event_date:
-          type: string
-          format: date-time
-
     TrustedSenderActionResponse:
       type: object
       properties:
@@ -443,7 +390,7 @@ components:
           type: string
         trust_status:
           type: string
-          enum: [TrustedSender, MarketingSender, DualUseVendor, UntrustedSender, Blocked, Unsubscribed]
+          enum: [TrustedSender, UntrustedSender, Blocked, Unsubscribed]
         effective_scope:
           $ref: "#/components/schemas/Scope"
           description: What was actually applied — may be narrower than requested (e.g. a domain-wide block request from a sender who doesn't control that domain gets narrowed to sender_email only; see the 409 case for when it's rejected outright instead).
