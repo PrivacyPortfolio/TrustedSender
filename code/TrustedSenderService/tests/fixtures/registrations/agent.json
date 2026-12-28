@@ -1,6 +1,6 @@
 {
   "formType": "trusted-sender-registration",
-  "formVersion": "1.0",
+  "artifactId": "01a2c000-0000-7000-8000-000000000001",
   "contactName": "Sam Example",
   "contactEmail": "sam@agency.example",
   "respondentType": "agent",

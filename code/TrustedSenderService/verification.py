@@ -4,22 +4,29 @@ request(tsid)   sends a single-use link that expires. Only a hash of its token i
 confirm(token)  accepts the registration. Call it only when a person or agent presses a button (an HTTP POST):
                 mail scanners open links, and opening one must not confirm anything.
 
-Nothing is sent from here. Pass in send(to, subject, body); stub_send collects messages instead.
+Nothing is sent from here. Pass in send(message): {"to","message_id","subject","html","text","template"}. The words are the
+versioned template registration-confirm-request.html; host is what it says about the Host.
 The token travels after '#', so it is not sent to the web server or written to its access log.
 """
 import hashlib
+import os
 import secrets
+import sys
 from datetime import datetime, timedelta, timezone
 
+import idmint
 import registry as rg
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "..", "TransFormeR"))
+import template_render  # noqa: E402
+
+TEMPLATE = "template-registration-confirm-request@1.0.0.manifest.json"
+MADE_UP_HOST = {"CP_org_name": "Example Host", "CP_domain": "host.example", "CP_contact_email": "trustedsender@host.example"}
 
 LIFETIME = timedelta(hours=48)
 RESEND_AFTER = timedelta(hours=1)  # per address, so the form cannot be used to flood someone
 PLACEHOLDER_URL = "https://example.invalid/verify"  # the page does not exist yet
-
-
-def stub_send(outbox):
-    return lambda to, subject, body: outbox.append({"to": to, "subject": subject, "body": body})
 
 
 def _hash(token):
@@ -31,9 +38,18 @@ def _text(moment):
 
 
 class Verification:
-    def __init__(self, intake, send, url=PLACEHOLDER_URL, clock=lambda: datetime.now(timezone.utc)):
+    def __init__(self, intake, send, url=PLACEHOLDER_URL, clock=lambda: datetime.now(timezone.utc), host=None,
+                 manifests=os.path.join(HERE, "..", "data-dictionary", "manifests")):
         self.intake, self.send, self.url, self.clock = intake, send, url, clock
         self.items = intake.registry.items
+        self.host, self.manifests = host or MADE_UP_HOST, manifests
+
+    def _message(self, token):
+        manifest, template = template_render.load(os.path.join(self.manifests, TEMPLATE))
+        message_id = idmint.mint_event_id()[0]
+        # no submitted text in the message: anyone can type anything into the form, and the template has no place for it
+        return {"message_id": message_id, **template_render.message(manifest, template, host=self.host, system={
+            "R_resource_url": f"{self.url}#token={token}", "M_message_uuid": message_id, "M_message_type": manifest["message_type"]})}
 
     def _address(self, tsid):
         import json
@@ -49,13 +65,10 @@ class Verification:
         if last and _text(now - RESEND_AFTER) < last["at"]:
             return False
         token = secrets.token_urlsafe(32)
+        message = self._message(token)                      # before anything is stored: a template that cannot be filled in changes nothing
         self.items.put((f"VERIFY#{_hash(token)}", "-",
                         {"trusted_sender_id": tsid, "expires_at": _text(now + LIFETIME)}), new=True)
-        # no submitted text in the message: anyone can type anything into the form
-        self.send(rg.normalize_email(address), "Confirm your TrustedSender registration",
-                  "Someone registered this email address with TrustedSender.\n\n"
-                  f"If it was you, open this link within 48 hours and press Confirm:\n{self.url}#token={token}\n\n"
-                  "If it was not you, do nothing. The registration will not be accepted.\n")
+        self.send({"to": rg.normalize_email(address), **message})
         self.items.put((pk, "VSENT", {"at": _text(now)}))
         self.intake._log("VerificationSent", tsid, _hash(token), {})
         return True

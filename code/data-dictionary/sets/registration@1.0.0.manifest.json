@@ -1,0 +1,83 @@
+{
+  "$comment": "Draft. Everything one registration goes through: the page and its form, the script that sends it, the handler that takes it, the email that asks to confirm, the page behind its link and the handler that accepts. Generic: a Host fills in its own values with template_render.py. The handlers are not deployed.",
+  "set": "registration",
+  "version": "1.0.0",
+  "status": "draft",
+  "members": {
+    "page": {
+      "version": "1.0.0",
+      "path": "artifacts/pages/registration.html",
+      "servedAs": "registration.html",
+      "artifact_id": "01a2bef5-bb72-7673-8387-b2eabe5c99c0",
+      "sha256": "a9276dff1701111b57148fa0fbafdb7e68bf7c148d374052da22f63ad70635fb"
+    },
+    "schema": {
+      "version": "1.0.0",
+      "path": "artifacts/forms/trustedsender-registration.schema.json",
+      "artifact_id": "01a2bef5-bb72-7741-bbfb-8793b752753a",
+      "sha256": "6540225f78ee345f897f57b333f5f62acaa2127772032ef04d138c432f6eda59"
+    },
+    "ui": {
+      "version": "1.0.0",
+      "path": "artifacts/forms/trustedsender-registration.ui.json",
+      "artifact_id": "01a2bef5-bb73-7039-8c43-7211c79a30c1",
+      "sha256": "c4d717df2cd8a37c922d7496ea46925e3985aa0a051af00335ccc4b79ef0776e"
+    },
+    "submitScript": {
+      "version": "1.0.0",
+      "path": "code/TransFormeR/generic_form_submission_handler.js",
+      "servedAs": "generic_form_submission_handler.js",
+      "artifact_id": "01a2bef5-bb73-7785-ba7e-198baddf874c",
+      "sha256": "93ff783c4839e74af2c73aca3a644285b4b29f140f0970c3cbb2eac8996d1e2d"
+    },
+    "handler": {
+      "version": "1.0.0",
+      "path": "code/TrustedSenderService/registration_handler.py",
+      "artifact_id": "01a2bef5-bb73-7fb9-babc-c7c4e0318084",
+      "sha256": "adf1d0be92fce65756868a7525b00090f548cecda8cdd2955bc52a46cf2b0d3a"
+    },
+    "intake": {
+      "version": "1.0.0",
+      "path": "code/TrustedSenderService/registration_intake.py",
+      "artifact_id": "01a2bef5-bb73-70b9-bd89-3f6bdbe640cb",
+      "sha256": "844e4b267d562afcb031ae52160df400ee3f45ce7acaf59258f59fd5d63d3191"
+    },
+    "sendTemplate": {
+      "version": "1.0.0",
+      "path": "artifacts/templates/registration-confirm-request.html",
+      "artifact_id": "01a2bef5-bb73-73bf-9eb3-7b888a8d41fc",
+      "sha256": "d8b7c8ac39d0bb3b17b877a560dfbd913ef2ec1dc48e56d0bd236a6516a03025"
+    },
+    "verification": {
+      "version": "1.0.0",
+      "path": "code/TrustedSenderService/verification.py",
+      "artifact_id": "01a2bef5-bb73-71e5-846d-fabc996ec3e3",
+      "sha256": "6d689673251ec0f51ddf7e456c525cc834efc1abbffbb20ed49035ce17803883"
+    },
+    "confirmPage": {
+      "version": "1.0.0",
+      "path": "artifacts/pages/registration-confirm.html",
+      "servedAs": "registration-confirm.html",
+      "artifact_id": "01a2bef5-bb73-7937-aca3-0a77bc5e1afa",
+      "sha256": "2a919e86d61314c6d675dfa8f27aa74b5ff7be00ba08535438427a1e1db07016"
+    },
+    "confirmHandler": {
+      "version": "1.0.0",
+      "path": "code/TrustedSenderService/confirm_handler.py",
+      "artifact_id": "01a2bef5-bb74-7bfb-8701-9adc9433f8b6",
+      "sha256": "fbc7295873f2a1cdeceb126f1705569cd4ca20c6ae9a862d76e737e099bc64ef"
+    },
+    "backupHandler": {
+      "version": "1.0.0",
+      "path": "code/FormIntake/Code.gs",
+      "artifact_id": "01a2bef5-bb74-705a-8a31-5c96b8912975",
+      "sha256": "078aba64f448e49ed457953a66568f2156217b9d1ce3684b73bef9f9b16b2141"
+    },
+    "dictionary": {
+      "version": "3.10.0",
+      "path": "code/data-dictionary/dictionary.source.json",
+      "artifact_id": "01a2bef5-bb74-787e-89d2-74bb40907a9c",
+      "sha256": "b3954f952406b48f9e469b9e40eda543e651e08645e2d6c16401b242a6f7c95d"
+    }
+  }
+}

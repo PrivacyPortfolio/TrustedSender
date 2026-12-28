@@ -2,12 +2,12 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://example.com/schemas/trustedsender-registration/1.0.0.json",
   "title": "TrustedSender Registration Form",
-  "description": "A secure, optional way to explore agent-compatible communication. This form gives you or your organization a simple, secure way to share the information {{CP_OBO}}'s agents need to interact with your automated processes. We verify your contact email before anything takes effect. Do not enter health information in any field.",
+  "description": "A secure, optional way to explore agent-compatible communication. This form gives you or your organization a simple, secure way to share the information our agents need to interact with your automated processes. We verify your contact email before anything takes effect. Do not enter health information in any field.",
   "type": "object",
   "additionalProperties": false,
   "required": [
     "formType",
-    "formVersion",
+    "artifactId",
     "contactName",
     "contactEmail",
     "respondentType",
@@ -18,10 +18,13 @@
       "const": "trusted-sender-registration",
       "readOnly": true
     },
-    "formVersion": {
-      "const": "1.0",
+    "artifactId": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
       "readOnly": true,
-      "title": "Form version"
+      "title": "The form this was filled in on",
+      "description": "The x-artifact tag of the page. It leads to the exact form and wording that was shown."
     },
     "contactName": {
       "type": "string",

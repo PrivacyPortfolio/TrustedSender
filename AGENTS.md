@@ -76,6 +76,8 @@ parties have the same boundary on their side.
   parent folder to `sys.path`. A new test folder also needs a line in `check.py`.
 - Released set manifests (`code/data-dictionary/sets/`) and their `set/...` git tags never change.
   See "Sets" in `code/data-dictionary/README.md`.
+- After changing a file that is in a draft set, run `python setcheck.py hash <set>@<version>` in `code/data-dictionary`: it gives the
+  file a new `artifact_id`. The check fails until you do.
 - The dictionary defines; everything else consumes. See "Rules that hold it together" in `README.md`.
 - Do not hand-edit generated files: `contract/trusted-sender-event.schema.json`,
   `data-dictionary/generated-keys.json`, and the bundled `artifacts/forms/*.schema.json` that have a

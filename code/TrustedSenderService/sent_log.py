@@ -28,18 +28,18 @@ def sent_key(rfc_id: str) -> str:
     return "sent|" + hashlib.sha256(rfc_id.encode("utf-8", "surrogateescape")).hexdigest()
 
 
-def sent_event(rfc_id: str, system_entity: str, message: str | None = None) -> dict:
+def sent_event(rfc_id: str, system_entity: str, message: str | None = None, template: dict | None = None) -> dict:
     event = {"type": "EmailSent", "idempotency_key": sent_key(rfc_id), "actor_type": "system",
-             "actor": system_entity, "acted_for": system_entity, "evidence": {"rfcMessageId": rfc_id}}
+             "actor": system_entity, "acted_for": system_entity, "evidence": {"rfcMessageId": rfc_id, **(template or {})}}
     if message and re.fullmatch(tss.FORMATS["message-id"], message):
         event["message"] = message
     return event
 
 
-def send_and_log(adapter, service, request, *, system_entity: str, region: str):
-    """Returns (the adapter's SendReceipt, the service's event receipt)."""
+def send_and_log(adapter, service, request, *, system_entity: str, region: str, template: dict | None = None):
+    """template: templateId, templateVersion and templateSha256, if it was made from one. Returns (the adapter's SendReceipt, the service's event receipt)."""
     if not adapter.capture_bcc:
         raise ValueError("no capture address is configured; nothing was sent")
     sent = adapter.send(request)
-    event = sent_event(rfc_message_id(sent.external_ref, region), system_entity, sent.message_id)
+    event = sent_event(rfc_message_id(sent.external_ref, region), system_entity, sent.message_id, template)
     return sent, service.process_event(event, principal=tss.Principal(system_entity, "system"))

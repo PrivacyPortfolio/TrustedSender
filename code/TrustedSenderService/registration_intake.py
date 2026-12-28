@@ -11,6 +11,7 @@ Sending domains are kept in the raw record only: a domain never makes an address
 """
 import hashlib
 import json
+import re
 import sys
 from urllib.parse import urlsplit
 
@@ -19,13 +20,18 @@ import registry as rg
 import trusted_sender_service as tss
 
 
+ARTIFACT_ID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}")
+
+
 class Rejected(ValueError):
     pass
 
 
 def validate(payload):
-    if payload.get("formType") != "trusted-sender-registration" or payload.get("formVersion") != "1.0":
-        raise Rejected("not a version 1.0 registration")
+    if payload.get("formType") != "trusted-sender-registration":
+        raise Rejected("not a registration")
+    if not isinstance(payload.get("artifactId"), str) or not ARTIFACT_ID.fullmatch(payload["artifactId"]):
+        raise Rejected("artifactId must say which form this was filled in on")
     if not str(payload.get("contactName", "")).strip() or len(payload["contactName"]) > 200:
         raise Rejected("contactName is required, up to 200 characters")
     try:
@@ -98,7 +104,7 @@ def main(paths):
     service = tss.TrustedSenderService(dictionary, tss.MemoryStore(), tss.ListPublisher())
     intake = Intake(registry, service, idmint.mint_entity_id())
     outbox = []
-    checks = verification.Verification(intake, verification.stub_send(outbox))
+    checks = verification.Verification(intake, outbox.append)
     for path in paths:
         with open(path, encoding="utf-8") as f:
             payload = json.load(f)
@@ -113,7 +119,7 @@ def main(paths):
             continue
         before = registry.lookup(payload["contactEmail"]).sender_class
         if checks.request(tsid):  # nothing is sent: the demo reads the link from the outbox
-            checks.confirm(outbox[-1]["body"].split("#token=")[1].split()[0])
+            checks.confirm(outbox[-1]["text"].split("#token=")[1].split()[0])
         print(f"{name}: {before} -> {registry.lookup(payload['contactEmail']).sender_class}")
     return 0
 

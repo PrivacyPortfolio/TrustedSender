@@ -13,10 +13,11 @@ yours to do or decide. What future work should know, but nobody has to fix, is u
    version and the date, so the id leads to the dictionary version without containing it. This replaces the proposed
    split of template ID from form ID. Done: the `x-artifact` tag is registered (5); `code/TransFormeR/artifact_store.py` issues an id
    for each page, form, script, handler and template it captures, keeps every version, and rebuilds a set as it was at a time.
-   Its store is private and outside the repo. Not done: the repo's own manifests and sets have no ids, and the linter and set
-   checker neither read nor require `artifact_id`.
+   Its store is private and outside the repo. In the repo, `setcheck.py hash` gives each member of a set an id, writes it into the x-artifact tag of
+   a page or template, and reports a tag that differs. Not done: the linter does not require the tag.
 4. **Submissions carry the `artifact_id`; the outcome per channel is recorded.** The `artifact_id` of the page, form or
-   template that produced a submission replaces `formVersion` (the repo has no `templateVersion` or `pageVersion`).
+   template that produced a submission replaces `formVersion`. Done for registration: the page sends the id in its tag as `artifactId`,
+   and an id this Host did not publish is taken and logged, not refused. The rest of this item is about the other forms.
    Today a stored submission has the form fields, `formType` and `formVersion` from the page, and `receivedAt` and
    `status` from `Code.gs`: no artifact id, set version, dictionary version or channel. `registration_intake.py` rejects
    a submission whose `formVersion` is not `1.0`; pages carry it as a hidden field; the form renderer, its JavaScript
@@ -381,14 +382,17 @@ the owner.
     - "TrustedSender" alone where the System, the Program or the Campaign is meant.
     - The out-of-date statements in the request-response pages (93), and the form vendor's embed (18).
     Sets to make, each with a landing page, form, script, handler and send template: registration, universal unsubscribe, general
-    unsubscribe, request and response. Found on 2026-12-28: no set has a send template (the confirmation email is text inside
-    `verification.py`); only universal unsubscribe has a set, without its handler; the dictionary has room for one more placeholder key.
+    unsubscribe, request and response. Registration is made: `sets/registration@1.0.0`, the generic pages
+    in `artifacts/pages`, `registration_handler.py` and `confirm_handler.py`, and the email in `artifacts/templates`. A test takes it from
+    the page to the accepted TrustedSender. Left for it: a route and a Lambda for both handlers, the registry's hash key in a secret, a
+    limit on how many registrations one visitor can send, and a receipt with the registration's id and an unsubscribe link, which the old page
+    promised and nothing sends. Universal unsubscribe has a set without its handler and send template. The dictionary has room for one more placeholder key.
     Decided (maintainer): only generic pages, forms and templates are in the repo, named by pattern (request, response, notice, report) and
     not by subject; a Host's own versions stay in its private folder, and it may publish them itself. `artifact_id` replaces
     `formVersion` in submissions (4). A form's address stays empty until the API has a route for it; `Code.gs` is the backup.
     Responses and reports need more thought before any is built. An agent answers with a versioned template and never with
-    text of its own, so the Host controls which information it can use. Not built: a template's list of the keys an agent may fill in,
-    and a refusal when it uses another. A response links to personal information and does not attach it: an attachment can be
+    text of its own, so the Host controls which information it can use. Built: `template_render.py`, where a manifest says for each key whether
+    the Host, the System or an agent may supply it, and anything else is refused. Not built: a template that an agent answers with. A response links to personal information and does not attach it: an attachment can be
     passed on to someone it was not meant for. A link needs its own check of who opens it, and an end date.
     Older backlog items and docstrings use "maintainer" and "owner" in the old way; change them only when they are edited anyway.
 

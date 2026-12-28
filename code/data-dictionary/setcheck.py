@@ -2,9 +2,12 @@
 """Check, release and restore artifact sets (sets/<set>@<version>.manifest.json).
 
     python setcheck.py                          check every set
-    python setcheck.py hash    <set>@<version>  fill in the SHA-256s of a draft
+    python setcheck.py hash    <set>@<version>  fill in the SHA-256s of a draft; a member that changed gets a new artifact_id
     python setcheck.py release <set>@<version>  mark a draft released, then commit and tag it
     python setcheck.py restore <set>@<version> <empty folder>   write out exactly the released files
+
+The artifact_id of a page or template is also in its x-artifact tag, so `hash` writes it there first. A submission carries that id,
+and so leads back to the exact page it was filled in on. A file in two sets has one id.
 
 A draft is checked against the working tree. A released set is checked against its git tag,
 set/<set>@<version>, so later edits to a file do not break the record of an earlier release.
@@ -13,11 +16,15 @@ import glob
 import hashlib
 import json
 import os
+import re
 import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SUFFIX = ".manifest.json"
+TAG = re.compile(rb'(<meta name="x-artifact" content=")([^"]*)(">)')
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "TrustedSenderService"))
+import idmint  # noqa: E402
 
 
 def manifest_path(root, name):
@@ -72,6 +79,10 @@ def problems(root, name):
             out.append(f"{name} {role}: missing {member['path']}")
         elif sha(data) != member.get("sha256"):
             out.append(f"{name} {role}: {member['path']} does not match its recorded hash")
+        else:
+            tag = TAG.search(data)
+            if tag and tag.group(2).decode() != member.get("artifact_id"):
+                out.append(f"{name} {role}: the x-artifact tag of {member['path']} is not its artifact_id")
     return out
 
 
@@ -86,10 +97,12 @@ def check(root):
         # one file version means one content, across every set
         for member in load(root, name)["members"].values():
             key = (member["path"], member["version"])
-            first = seen.setdefault(key, (member.get("sha256"), name))
+            first = seen.setdefault(key, (member.get("sha256"), name, member.get("artifact_id")))
             if first[0] != member.get("sha256"):
                 out.append(f"{name}: {key[0]} version {key[1]} differs from the one in {first[1]}; "
                            "give the changed file a new version")
+            elif member.get("artifact_id") and first[2] and first[2] != member["artifact_id"]:
+                out.append(f"{name}: {key[0]} has another artifact_id in {first[1]}")
     return out
 
 
@@ -101,6 +114,14 @@ def fill_hashes(root, name):
         data = read(root, name, m, member["path"])
         if data is None:
             raise SystemExit(f"missing {member['path']}")
+        if sha(data) != member.get("sha256") or "artifact_id" not in member:
+            same = [o["artifact_id"] for other in all_names(root) if other != name for o in load(root, other)["members"].values()
+                    if o["path"] == member["path"] and o.get("sha256") == sha(data) and "artifact_id" in o]
+            member["artifact_id"] = same[0] if same else idmint.mint_event_id()[0]
+            if not same and len(TAG.findall(data)) == 1:
+                data = TAG.sub(lambda t: t.group(1) + member["artifact_id"].encode() + t.group(3), data)
+                with open(os.path.join(root, member["path"]), "wb") as f:
+                    f.write(data)
         member["sha256"] = sha(data)
     save(root, name, m)
 
