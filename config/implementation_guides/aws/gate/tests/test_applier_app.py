@@ -185,21 +185,54 @@ class TemplateAgreesWithCodeTests(unittest.TestCase):
         with open(os.path.join(SAM, "template.yaml"), encoding="utf-8") as f:
             cls.text = f.read()
 
-    def test_the_standalone_events_table_is_the_same_table(self):
-        """events-table-template.yaml exists so logging can start early; it must not drift from template.yaml."""
-        def table(text):
-            start = text.index("  EventsTable:")
-            end = text.index("\n\n", start) if "\n\n" in text[start:] else len(text)
-            block = [ln.split("#")[0].rstrip() for ln in text[start:end].splitlines()]
-            return [ln for ln in block if ln.strip()]
+    def _function(self, name):
+        start = self.text.index(f"  {name}:\n    Type: AWS::Serverless::Function")
+        return self.text[start:self.text.index("\n\n", start)]
+
+    def test_there_is_only_one_event_table(self):
+        """events-table-template.yaml makes it. A second one here would split the log in two."""
         with open(os.path.join(SAM, "events-table-template.yaml"), encoding="utf-8") as f:
             alone = f.read()
-        self.assertEqual(table(alone), table(self.text))
+        self.assertNotIn("  EventsTable:\n", self.text)
+        self.assertIn('  EventsTableName:\n    Type: String\n    AllowedPattern', self.text)      # no default: it must be given
+        self.assertEqual(self.text.count("EVENTS_TABLE: !Ref EventsTableName\n"), 2)
+        for output, use in (("EventsTableName", "EventsTableName"), ("EventsStreamArn", "EventsTableStreamArn")):
+            self.assertIn(f"  {output}: ", alone)
+            self.assertIn(f"  {use}:\n    Type: String", self.text)
         for fact in ("PAY_PER_REQUEST", "DeletionProtectionEnabled: true", "PointInTimeRecoveryEnabled: true", "unpublished-index",
                      "NEW_IMAGE", "AttributeName: expires_at"):
             self.assertIn(fact, alone)
         self.assertNotIn("\nTransform:", alone)
         self.assertNotIn("AWS::IAM", alone)
+
+    def test_the_package_command_can_find_every_functions_code(self):
+        """`aws cloudformation package` uploads the CodeUri of a function, and leaves one in Globals alone."""
+        self.assertNotIn("CodeUri", self.text[self.text.index("\nGlobals:"):self.text.index("\nConditions:")])
+        for name in ("ApiFunction", "TokenFunction", "AuthorizerFunction", "ApplierFunction"):
+            self.assertIn("\n      CodeUri: build/lambda ", self._function(name), name)
+
+    def test_the_api_function_answers_every_route(self):
+        """With a Path, even '/$default', SAM makes a route that matches only that text and everything else is a 404."""
+        events = self._function("ApiFunction").split("      Events:\n")[1].split("      Policies:")[0]
+        self.assertIn("Type: HttpApi", events)
+        self.assertNotIn("Path:", events)
+        self.assertNotIn("Method:", events)
+        self.assertNotIn("Authorizer: NONE", events)
+        self.assertEqual(self.text.count("Authorizer: NONE"), 1)                    # the token endpoint, and nothing else
+
+    def test_the_api_function_can_keep_requests_and_cannot_change_or_delete_them(self):
+        api = self._function("ApiFunction")
+        for line in ("REQUESTS_TABLE: !Ref RequestsTable", "OWNER_ENTITY_ID: !Ref OwnerEntityId", "SYSTEM_ENTITY_ID: !Ref SystemEntityId"):
+            self.assertIn(f"          {line}\n", api)
+        statement = api[api.index("Sid: RequestsAddAndRead"):].split("- Sid:")[0]
+        self.assertIn("Action: [dynamodb:PutItem, dynamodb:GetItem, dynamodb:Query]", statement)
+        self.assertIn("Resource: !GetAtt RequestsTable.Arn", statement)
+        for word in ("UpdateItem", "DeleteItem", "dynamodb:*", "Scan"):
+            self.assertNotIn(word, api)
+        table = self.text[self.text.index("  RequestsTable:"):].split("\n\n")[0]
+        for fact in ("DeletionPolicy: Retain", "DeletionProtectionEnabled: true", "PointInTimeRecoveryEnabled: true",
+                     "{AttributeName: pk, KeyType: HASH}", "{AttributeName: sk, KeyType: RANGE}"):
+            self.assertIn(fact, table)
 
     def test_the_capture_rule_can_join_the_rule_set_that_is_already_active(self):
         """Only one SES rule set is active per region. With ExistingRuleSetName the stack adds its rule to that set, and the

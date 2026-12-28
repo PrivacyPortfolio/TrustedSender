@@ -1,9 +1,8 @@
 AWSTemplateFormatVersion: "2010-09-09"
 Description: >-
   TrustedSender event log: the DynamoDB table every event is written to, on its own, so logging can start before the
-  rest of the stack is deployed. The table is the same as EventsTable in template.yaml; a test keeps the two identical.
+  rest of the stack is deployed. template.yaml takes this table as a parameter; there is only ever one event log.
   No Lambda, no IAM role. Deploy with `aws cloudformation deploy` (no Transform), in the region the other pieces use.
-  When the main stack is deployed it must use this table and not create a second one (BACKLOG 85).
 
 Resources:
   EventsTable:
