@@ -8,7 +8,7 @@ yours to do or decide. What future work should know, but nobody has to fix, is u
 
 3. **Identify every artifact by an opaque `artifact_id`.** Each manifest, and each member of a set manifest, carries an
    `artifact_id`: a UUIDv7, kept apart from the `message_type` name so a lookup never has to parse a name.
-   `message_type` stays the readable name and version (`template:ccpa-limit-request@1`). Whenever an artifact changes it
+   `message_type` stays the readable name and version (`form:trustedsender-registration@1.0.0`). Whenever an artifact changes it
    gets a new `artifact_id`. The Maintainer's private manifest maps each id to the files and their hashes, the dictionary
    version and the date, so the id leads to the dictionary version without containing it. This replaces the proposed
    split of template ID from form ID. Done: the `x-artifact` tag is registered (5); `code/TransFormeR/artifact_store.py` issues an id
@@ -70,10 +70,8 @@ yours to do or decide. What future work should know, but nobody has to fix, is u
     `AlertTopicArn` as `AlarmTopicArn` to the capture stack so the dead-letter alarm reaches a person. The subscription needs one confirmation click.
     `code/EmailAnalysis/intake/dead_letters.py` shows what is in the dead-letter queue (SQS id, receive count, SES message id; no address or body) and, with
     `--purge --yes`, empties it; it refuses a queue not named DeadLetter. The SES setup notice ends up there once.
-29. **The Decision-Factors template links to a page that is gone.** `trustedsender-decision-factors.html`,
-    `TrustedSender_Decision-Factors_Template.html`, the landing page `unsubscribe.html` and `TrustedSender.md` link to
-    `trustedsender-unsubscribe-form.html`. The page is now `trustedsender-universal-unsubscribe.html`. Fix the links, and
-    decide whether the template joins the universal-unsubscribe set (it is not a member).
+29. **Two files link to a page that is gone.** The landing page `unsubscribe.html` and `TrustedSender.md` link to
+    `trustedsender-unsubscribe-form.html`. The page is now `trustedsender-universal-unsubscribe.html`. Fix the links.
 38. **`Code.gs` and the unsubscribe payloads.** `code/FormIntake/Code.gs` hashes token fields but would store a
     `registrationId` as sent; the dictionary marks `registration-id` as public. The new universal-unsubscribe pages send
     `contactEmail` and `token`. Check what `Code.gs` does with them.
@@ -304,8 +302,7 @@ the owner.
     the codes become dictionary vocabulary, and whether an unreadable message needs its own event.
 81. **Decision-factor ids have no home in the dictionary.** The current list is the v2 Decision-Factors worksheet: 23
     factors in four groups, ids like `auth-spf` and `inf-tls`, labels Validated, Observed, Inferred and Unknown. The v2
-    file is `artifacts/templates/TrustedSender_Decision-Factors_Template_v2.html`, and a test keeps its ids equal to `factors.py`; the
-    older page with about 100 numbered factors is still there too. The dictionary has
+    file is `artifacts/templates/TrustedSender_Decision-Factors_Template_v2.html`, and a test keeps its ids equal to `factors.py`. The dictionary has
     three `decision_factor_*` keys (reciprocity, friction, dpa), which are tri-state registration answers and a
     different thing. `code/EmailAnalysis/verify` holds the ids in `factors.py`, five checks that need only the message
     (`id-reply`, `con-links`, `con-files`, `trk-open`, `opt-out`), two that look up DNS and run only with `--live`
@@ -364,8 +361,8 @@ the owner.
     from the owner's settings, and a timer that logs `WorkflowTimedOut` and expires what is overdue; `Connected` or `Permissions` wired in `app.from_env` (it uses `Default`); the registry, without
     which the owner cannot ask a TrustedSender anything; a partner on a grant for actions about an address; an index for `list`,
     which reads every request of a party; and a generic response template. The two
-    `trustedsender-request-response` pages answer only "become a TrustedSender", are the same page but for a `Message-ID` tag, and
-    say that new addresses are added automatically and that a tracking pixel is used; both statements are out of date (*maintainer*).
+    `trustedsender-request-response` template answers only "become a TrustedSender", and it
+    says that new addresses are added automatically and that a tracking pixel is used; both statements are out of date (*maintainer*).
 
 94. **Who decides whether an agent may go ahead: the implementer** (maintainer). Implementers, Maintainers, Recipients and TrustedSenders
     each answer for the controls around their own use of TrustedSender. `code/TrustedSenderService/permissions.py` has one question
@@ -385,9 +382,14 @@ the owner.
     - The out-of-date statements in the request-response pages (93), and the form vendor's embed (18).
     Sets to make, each with a landing page, form, script, handler and send template: registration, universal unsubscribe, general
     unsubscribe, request and response. Found on 2026-12-28: no set has a send template (the confirmation email is text inside
-    `verification.py`); only universal unsubscribe has a set, without its handler; five email templates are kept
-    twice, the same but for a `Message-ID` tag (27); `ChangeOfAddress_template.html` uses two keys that are not in the dictionary, which has
-    room for one more placeholder key.
+    `verification.py`); only universal unsubscribe has a set, without its handler; the dictionary has room for one more placeholder key.
+    Decided (maintainer): only generic pages, forms and templates are in the repo, named by pattern (request, response, notice, report) and
+    not by subject; a Host's own versions stay in its private folder, and it may publish them itself. `artifact_id` replaces
+    `formVersion` in submissions (4). A form's address stays empty until the API has a route for it; `Code.gs` is the backup.
+    Responses and reports need more thought before any is built. An agent answers with a versioned template and never with
+    text of its own, so the Host controls which information it can use. Not built: a template's list of the keys an agent may fill in,
+    and a refusal when it uses another. A response links to personal information and does not attach it: an attachment can be
+    passed on to someone it was not meant for. A link needs its own check of who opens it, and an end date.
     Older backlog items and docstrings use "maintainer" and "owner" in the old way; change them only when they are edited anyway.
 
 ## API, authentication and policy
@@ -498,8 +500,7 @@ the owner.
 26. **Pin dependency versions** (checked 2026-12-17: not done). `jsdom` is pinned, with a lock file; no
     `requirements*.txt` names versions (`boto3`, `moto`, `jsonschema`, `dnspython`, `confluent-kafka`, `PyJWT`,
     `cryptography`).
-27. **Duplicate files still to compare.** The two sets of email templates in `artifacts/templates/` (mixed-case and
-    lowercase names; manifests use lowercase). `code/TrustedSenderPreferences/my-trustedsender-preferences-api.yaml` and
+27. **Duplicate files still to compare.** `code/TrustedSenderPreferences/my-trustedsender-preferences-api.yaml` and
     `artifacts/forms/v1-my_trustedsender-universal-unsubscribe.ui.json`. The copies of `dynamodb_store.py` and
     `test_sns_intake.py` under `config/implementation_guides/aws/`, which differ from `code/TrustedSenderService/` and
     `code/EmailAnalysis/intake/tests/` (checked 2026-12-17).
