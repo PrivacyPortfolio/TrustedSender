@@ -22,6 +22,8 @@ import idmint
 # registration statuses and the moves between them, as in the dictionary
 NEXT = {"pending": ("accepted", "revoked"), "accepted": ("suspended", "revoked"),
         "suspended": ("accepted", "revoked"), "revoked": ()}
+# how sure the link between an address and a TrustedSender is (identifier.linkStatuses in the dictionary), weakest first
+LINK_STATUSES = ("found", "declared", "confirmed")
 _ADDR = re.compile(r"^[^@\s<>,;\"()\[\]\\:]+@[^@\s<>,;\"()\[\]\\:]+$")
 
 
@@ -114,6 +116,11 @@ class Match:
     visible_to: str | None = None     # the one trusted-sender-id that may see verdicts for this address
 
 
+def _link_status(binding) -> str:
+    """A binding written before link statuses existed says only whether it was confirmed."""
+    return binding.get("link_status") or ("confirmed" if binding.get("confirmed") else "declared")
+
+
 class Registry:
     def __init__(self, items, key: bytes, key_id: str = "k1"):
         self.items, self.key, self.key_id = items, key, key_id  # the key belongs in KMS or Secrets Manager
@@ -192,12 +199,26 @@ class Registry:
         self.items.put((pk, sk, dict(row, status=status)))
 
     # -- bindings: history is kept; a binding is closed, never removed
-    def bind(self, address, tsid, added_by, confirmed=False, use="sent-from", at=None):
+    def bind(self, address, tsid, added_by, confirmed=False, use="sent-from", at=None, link_status=None):
+        """link_status is declared unless given; confirmed=True is the same as link_status="confirmed"."""
+        link_status = link_status or ("confirmed" if confirmed else "declared")
+        if link_status not in LINK_STATUSES:
+            raise ValueError("unknown link status")
         identifier_id = self.resolve_or_create(address)
         entity_id, at = self._root(tsid)["entity_id"], at or now()
-        self.items.put((f"IDN#{identifier_id}", f"BIND#{entity_id}#{use}#{at}",
+        self.items.put((f"IDN#{identifier_id}", f"BIND#{entity_id}#{use}#{at}#{secrets.token_hex(4)}",  # two links can share a time
                         {"entity_id": entity_id, "use": use, "valid_from": at, "added_by": added_by,
-                         "confirmed": confirmed}), new=True)
+                         "link_status": link_status}), new=True)
+
+    def add_found(self, address, tsid):
+        """Link an address the system found. It carries no trust until the contact confirms it. Returns False, and changes
+        nothing, if the address is already linked to this TrustedSender or its contact has said it is not theirs."""
+        identifier_id, entity_id = self.resolve_or_create(address), self._root(tsid)["entity_id"]
+        rows = [b for b in self.items.query(f"IDN#{identifier_id}", "BIND#") if b["entity_id"] == entity_id]
+        if any(b.get("rejected") for b in rows) or self.bound(identifier_id, entity_id):
+            return False
+        self.bind(address, tsid, added_by="system", link_status="found")
+        return True
 
     def _current(self, identifier_id, at):
         return [b for b in self.items.query(f"IDN#{identifier_id}", "BIND#")
@@ -214,7 +235,11 @@ class Registry:
 
     def confirm(self, address, tsid):
         """The contact confirmed the address is theirs, so they may see verdicts for it."""
-        self._change_bindings(address, tsid, confirmed=True)
+        self._change_bindings(address, tsid, link_status="confirmed")
+
+    def reject(self, address, tsid):
+        """The contact said the address is not theirs. The link is closed, and add_found will not make it again."""
+        self._change_bindings(address, tsid, valid_to=now(), rejected=True)
 
     def unbind(self, address, tsid):
         self._change_bindings(address, tsid, valid_to=now())
@@ -231,14 +256,37 @@ class Registry:
             return Match("UnTrustedSender", identifier_id)
         accepted = {}  # trusted-sender-id -> has this contact confirmed the address
         for b in self._current(identifier_id, at or now()):
-            if b["use"] != "sent-from":
+            if b["use"] != "sent-from" or _link_status(b) == "found":     # a found address is a guess, not a link to trust
                 continue
-            link = self.items.get(f"ENT#{b['entity_id']}", "-")
-            tsid = link["trusted_sender_id"]
-            if self.items.get(f"TS#{tsid}", f"REG#{link['registration_id']}")["status"] == "accepted":
-                accepted[tsid] = accepted.get(tsid, False) or b["confirmed"]
+            tsid = self._accepted(b)
+            if tsid:
+                accepted[tsid] = accepted.get(tsid, False) or _link_status(b) == "confirmed"
         if not accepted:
             return Match("VisitingSender", identifier_id)
         # a shared address (an ESP, say) is trusted, but its verdicts are shown to nobody
         visible = next(iter(accepted)) if len(accepted) == 1 and all(accepted.values()) else None
         return Match("TrustedSender", identifier_id, visible)
+
+    def _accepted(self, binding):
+        """The trusted-sender-id behind a binding if its registration is accepted, else None."""
+        link = self.items.get(f"ENT#{binding['entity_id']}", "-")
+        tsid = link["trusted_sender_id"]
+        return tsid if self.items.get(f"TS#{tsid}", f"REG#{link['registration_id']}")["status"] == "accepted" else None
+
+    # -- the question outbound mail asks
+    def recipient_status(self, address):
+        """confirmed | declared | found: the strongest link the address has to an accepted registration, whatever its use.
+        unregistered: it has none."""
+        try:
+            identifier_id = self.find(address)
+        except ValueError:
+            return "unregistered"
+        held = {_link_status(b) for b in self._current(identifier_id, now()) if self._accepted(b)} if identifier_id else set()
+        return next((status for status in reversed(LINK_STATUSES) if status in held), "unregistered")
+
+    def withhold_reason(self, address, send_to=("declared", "confirmed")):
+        """None if the owner sends to addresses of this status, else the SendWithheld reason. send_to is the owner's setting."""
+        status = self.recipient_status(address)
+        if status in send_to:
+            return None
+        return "unregistered-address" if status == "unregistered" else "unconfirmed-address"

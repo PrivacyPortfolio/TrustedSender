@@ -1,0 +1,89 @@
+"""What the linter does not check in the request, preference and address vocabulary, and who may log what."""
+import json
+import os
+import sys
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "..", "..", "TrustedSenderService"))
+import idmint  # noqa: E402
+import trusted_sender_service as tss  # noqa: E402
+
+with open(os.path.join(HERE, "..", "dictionary.source.json"), encoding="utf-8") as f:
+    D = json.load(f)
+
+
+class Requests(unittest.TestCase):
+    def test_every_status_leads_only_to_known_ones_and_is_reachable(self):
+        statuses = D["requests"]["statuses"]
+        reached, todo = set(), ["open"]
+        while todo:
+            name = todo.pop()
+            if name not in reached:
+                reached.add(name)
+                todo += statuses[name]["next"]                     # a KeyError here is an unknown status
+        self.assertEqual(reached, set(statuses))
+
+    def test_every_request_can_end(self):
+        statuses = D["requests"]["statuses"]
+        ends = {n for n, s in statuses.items() if not s["next"]}
+        self.assertEqual(ends, {"refused", "done", "withdrawn", "expired"})
+        for name in set(statuses) - ends:
+            self.assertTrue(ends & set(statuses[name]["next"]), name)
+
+    def test_delete_is_only_a_placeholder(self):
+        self.assertTrue(D["requests"]["kinds"]["delete"].startswith("PLACEHOLDER"))
+
+
+class Preferences(unittest.TestCase):
+    def test_each_has_a_meaning_values_and_a_state_before_it_is_set(self):
+        for name, p in D["registration"]["preferences"].items():
+            if not name.startswith("$"):
+                self.assertEqual(set(p), {"meaning", "values", "untilSet"}, name)
+                if isinstance(p["values"], list):
+                    self.assertIn(p["untilSet"], [*p["values"], "not set"], name)
+
+    def test_what_exposes_content_is_off_until_chosen(self):
+        p = D["registration"]["preferences"]
+        self.assertEqual([p[n]["untilSet"] for n in ("agents-read-body", "phi-to-baa-holders", "event-feed")], ["no", "no", "none"])
+
+
+class WhoMayLog(unittest.TestCase):
+    def setUp(self):
+        self.reps = tss.MemoryRepresentations()
+        self.svc = tss.TrustedSenderService(D, tss.MemoryStore(), None, self.reps)
+        self.owner, self.who, self.system = (idmint.mint_entity_id() for _ in range(3))
+
+    def log(self, name, actor, kind):
+        return self.svc.process_event({"type": name, "idempotency_key": name + kind, "actor_type": kind, "actor": actor,
+                                       "acted_for": self.owner, "evidence": {}}, principal=tss.Principal(actor, kind))["status"]
+
+    def test_only_the_owner_of_the_mail_releases_it(self):
+        self.assertEqual(self.log("MessageReleased", self.owner, "human"), "logged")
+        for role in ("recipient", "viewer", "manager"):
+            self.reps.add(self.who, self.owner, role, 0)
+        with self.assertRaises(tss.NotAuthorized):
+            self.log("MessageReleased", self.who, "human")
+        with self.assertRaises(tss.NotAuthorized):
+            self.log("MessageReleased", self.system, "system")
+
+    def test_a_recipient_sees_their_own_mail_and_not_the_maintainers_activity(self):
+        self.reps.add(self.who, self.owner, "recipient", 0)
+        self.assertEqual(self.svc.held_decisions(tss.Principal(self.who, "human"), self.owner), {"view-own-mail"})
+
+    def test_the_platform_alone_logs_the_other_new_events(self):
+        for name in ("RequestRecorded", "RequestStatusChanged", "MessageDelivered", "MessageUndecided", "RecordAccessed",
+                     "SuppressionChanged", "ClientChanged", "SendWithheld"):
+            self.assertEqual(self.log(name, self.system, "system"), "logged")
+            with self.assertRaises(tss.NotAuthorized):
+                self.log(name, self.owner, "human")
+
+    def test_none_of_the_new_evidence_leaves_the_system(self):
+        for name, spec in D["events"].items():
+            if name in ("RequestRecorded", "RequestStatusChanged", "MessageReleased", "MessageDelivered", "MessageUndecided",
+                        "RecordAccessed", "SuppressionChanged", "ClientChanged", "SendWithheld"):
+                self.assertNotIn("publicEvidence", spec, name)
+
+
+if __name__ == "__main__":
+    unittest.main()
