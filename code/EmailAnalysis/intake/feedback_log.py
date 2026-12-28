@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """
-feedback_log.py -- turns SES bounce and complaint notices into BounceReceived and ComplaintReceived events.
+feedback_log.py -- turns SES bounce, complaint, delivery and delay notices into BounceReceived, ComplaintReceived and
+MessageDelivered events.
 
     (Lambda)  handler  <- an SQS event source on the queue of feedback-template.yaml
 
@@ -10,21 +11,25 @@ For each notice:
   2. the bounced (or complaining) recipients are compared with the capture address, which shares the SES id of every
      send. A notice about the capture copy alone is refused, so it is never logged as the recipient's;
   3. one event is logged with the Message-ID the EmailSent carries. SES's feedback id is the retry key, so a notice
-     delivered twice is one event.
+     delivered twice is one event. A delivery or delay has no such id: its key is a hash of what the notice says.
+
+A delivery or delay of the capture copy happens with every send and says nothing about the recipient: it is accepted and
+not logged. "Delivered" means that the recipient's mail server took the message, not that it reached the inbox or was read.
 
 A complaint SES makes itself because an address is already on a suppression list is refused too: no recipient complained
 about that message.
 
 QUEUE HANDLING. Anything refused stays in the queue and, after the queue's maximum receives, moves to the dead-letter
-queue. Notices of other kinds (a delivery, say) and SES's own setup notice are accepted and not logged.
+queue. Notices of other kinds (an open, say) and SES's own setup notice are accepted and not logged.
 
-Events and log lines hold no address, subject or bounce text. The notices themselves do hold addresses.
+Events and log lines hold no address, subject, bounce text or server reply, only its status code. The notices themselves do hold addresses.
 
 Environment: TABLE_NAME (the events table), SEND_STORE_TABLE, SYSTEM_ENTITY_ID, CAPTURE_BCC (the capture address, as
 the sender has it), AWS_DEFAULT_REGION (the region SES sends from), DICTIONARY_PATH (optional).
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -41,6 +46,8 @@ import trusted_sender_service as tss  # noqa: E402
 SETUP_NOTICE = "Successfully validated SNS topic for Amazon SES"   # plain text, not JSON
 KINDS = {"Bounce": ("bounce", "bouncedRecipients", "BounceReceived"),
          "Complaint": ("complaint", "complainedRecipients", "ComplaintReceived")}
+OUTCOMES = {"Delivery": ("delivery", "accepted"), "DeliveryDelay": ("deliveryDelay", "delayed")}
+ENHANCED = r"[245]\.\d{1,3}\.\d{1,3}"                              # RFC 3463
 
 
 class Refused(Exception):
@@ -55,6 +62,12 @@ def is_setup_notice(body) -> bool:
 
 def _address(value) -> str:
     return parseaddr(str(value or ""))[1].strip().lower()
+
+
+def reply_code(text) -> str | None:
+    """The status code at the start of a server's reply ('250 2.6.0'), and none of its text."""
+    found = re.match(rf"(?:smtp;\s*)?([245]\d\d)(?:[ -]({ENHANCED}))?(?![\w.])", str(text or "").strip())
+    return " ".join(g for g in found.groups() if g) if found else None
 
 
 class Feedback:
@@ -72,8 +85,10 @@ class Feedback:
             return None
         n = si.unwrap(body)
         kind = (n.get("eventType") or n.get("notificationType")) if isinstance(n, dict) else None
+        if kind in OUTCOMES:
+            return self._outcome(n, *OUTCOMES[kind])
         if kind not in KINDS:
-            self._log({"level": "info", "msg": "ignored_not_a_bounce_or_complaint"})
+            self._log({"level": "info", "msg": "ignored_kind_of_notice"})
             return None
         section_name, recipients_name, event_type = KINDS[kind]
         section, ses_id = n.get(section_name) or {}, (n.get("mail") or {}).get("messageId")
@@ -99,7 +114,37 @@ class Feedback:
         elif section.get("complaintSubType"):
             raise Refused("complaint_from_a_suppression_list")
 
-        event = {"type": event_type, "idempotency_key": f"feedback|{feedback_id}", "actor_type": "system",
+        receipt = self._record(event_type, f"feedback|{feedback_id}", evidence, section, send)
+        if self._capture in addresses:
+            self._log({"level": "warning", "msg": "capture_copy_in_the_same_notice", "eventId": receipt["event_id"]})
+        return receipt
+
+    def _outcome(self, n: dict, section_name: str, outcome: str) -> dict | None:
+        section, ses_id = n.get(section_name) or {}, (n.get("mail") or {}).get("messageId")
+        if not ses_id or not section.get("timestamp"):
+            raise Refused("no_ses_id_or_time")
+        delayed = section.get("delayedRecipients") or []
+        addresses = {_address(a) for a in section.get("recipients") or [r.get("emailAddress") for r in delayed]} - {""}
+        if not addresses:
+            raise Refused("no_recipient_named")
+        if addresses == {self._capture}:
+            return None
+        send = self._sends.task_for_external_ref(ses_id)
+        if send is None:
+            raise Refused("unknown_send")
+        theirs = next((r for r in delayed if _address(r.get("emailAddress")) != self._capture), {})
+        reply = section.get("smtpResponse") or theirs.get("diagnosticCode")
+        code = reply_code(reply)
+        if code is None and re.fullmatch(ENHANCED, str(theirs.get("status") or "")):
+            code = theirs["status"]
+        evidence = {"direction": "outbound", "outcome": outcome, "rfcMessageId": sent_log.rfc_message_id(ses_id, self._region)}
+        if code:
+            evidence["replyCode"] = code
+        told = json.dumps([ses_id, outcome, section["timestamp"], section.get("reportingMTA"), reply])         # no address, not even hashed
+        return self._record("MessageDelivered", "outcome|" + hashlib.sha256(told.encode()).hexdigest(), evidence, section, send)
+
+    def _record(self, event_type: str, key: str, evidence: dict, section: dict, send) -> dict:
+        event = {"type": event_type, "idempotency_key": key, "actor_type": "system",
                  "actor": self._entity, "acted_for": self._entity, "evidence": evidence}
         if section.get("timestamp"):
             event["occurred_at"] = section["timestamp"]
@@ -108,8 +153,6 @@ class Feedback:
         receipt = self._svc.process_event(event, principal=self._principal)
         self._log({"level": "info", "msg": "feedback_logged", "type": event_type, "eventId": receipt["event_id"],
                    "status": receipt["status"]})
-        if self._capture in addresses:
-            self._log({"level": "warning", "msg": "capture_copy_in_the_same_notice", "eventId": receipt["event_id"]})
         return receipt
 
     def handler(self, sqs_event: dict) -> dict:

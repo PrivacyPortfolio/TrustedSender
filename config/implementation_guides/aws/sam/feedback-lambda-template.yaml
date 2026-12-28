@@ -1,0 +1,99 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  TrustedSender feedback step: the Lambda that runs feedback_log.py on the queue feedback-template.yaml creates, and logs
+  bounces, complaints, deliveries and delays in the table events-table-template.yaml creates. Own stack; it changes neither.
+  What it refuses goes back to the queue and then to the feedback stack's dead-letter queue, whose alarm covers it.
+  Build with `package_lambda.py --feedback`, fill in the parameters with feedback_parameters.py, then `aws cloudformation
+  package` and `aws cloudformation deploy` with CAPABILITY_IAM, in the region SES sends from.
+
+Parameters:
+  FeedbackQueueArn:
+    Type: String
+    AllowedPattern: '^arn:\S+$'
+    Description: FeedbackQueueArn, an output of the feedback stack
+  SendStoreTableName:
+    Type: String
+    Description: SendStoreTableName, an output of the send-store stack
+  CaptureAddress:
+    Type: String
+    AllowedPattern: '^[^@\s]+@[^@\s]+$'
+    Description: The capture stack's CaptureAddress. Notices about that copy are not the recipient's.
+  EventsTableName:
+    Type: String
+    Description: EventsTableName, an output of the events-table stack
+  SystemEntityId:
+    Type: String
+    AllowedPattern: '^\S+$'
+    Description: The actor on every event this step logs. The same id everywhere, not a new one.
+  LogRetentionDays:
+    Type: Number
+    Default: 90
+
+Resources:
+  FeedbackLogs:
+    Type: AWS::Logs::LogGroup
+    Properties: {RetentionInDays: !Ref LogRetentionDays}
+
+  FeedbackRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: {Service: lambda.amazonaws.com}
+            Action: "sts:AssumeRole"
+      Policies:
+        - PolicyName: log-feedback
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: ReadTheFeedbackQueue
+                Effect: Allow
+                Action: [sqs:ReceiveMessage, sqs:DeleteMessage, sqs:GetQueueAttributes]
+                Resource: !Ref FeedbackQueueArn
+              - Sid: FindTheSend
+                Effect: Allow
+                Action: dynamodb:GetItem
+                Resource: !Sub "arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${SendStoreTableName}"
+              # Append-only log: this role can add events and read one back, nothing else (BACKLOG 59).
+              - Sid: EventLogAddAndReadBack
+                Effect: Allow
+                Action: [dynamodb:PutItem, dynamodb:GetItem]
+                Resource: !Sub "arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${EventsTableName}"
+              - Sid: WriteItsOwnLog
+                Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt FeedbackLogs.Arn
+
+  FeedbackFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      Description: TrustedSender feedback step (SES notices to event log)
+      Runtime: python3.13
+      Handler: feedback_log.handler
+      Code: build/feedback             # made by package_lambda.py --feedback; `cloudformation package` uploads it
+      Role: !GetAtt FeedbackRole.Arn
+      MemorySize: 256
+      Timeout: 50                      # must not exceed the feedback queue's visibility timeout (60)
+      LoggingConfig: {LogGroup: !Ref FeedbackLogs}
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref EventsTableName
+          SEND_STORE_TABLE: !Ref SendStoreTableName
+          SYSTEM_ENTITY_ID: !Ref SystemEntityId
+          CAPTURE_BCC: !Ref CaptureAddress
+          DICTIONARY_PATH: /var/task/dictionary.source.json
+
+  FeedbackQueueMapping:
+    Type: AWS::Lambda::EventSourceMapping
+    Properties:
+      FunctionName: !Ref FeedbackFunction
+      EventSourceArn: !Ref FeedbackQueueArn
+      BatchSize: 10
+      ScalingConfig: {MaximumConcurrency: 2}
+      FunctionResponseTypes: [ReportBatchItemFailures]
+
+Outputs:
+  FeedbackFunctionName: {Value: !Ref FeedbackFunction}
+  FeedbackLogGroup: {Value: !Ref FeedbackLogs}

@@ -1,8 +1,8 @@
 AWSTemplateFormatVersion: "2010-09-09"
 Description: >-
-  TrustedSender bounce and complaint notices: an event destination on an SES configuration set that already exists, the
+  TrustedSender bounce, complaint, delivery and delay notices: an event destination on an SES configuration set that already exists, the
   topic it publishes to, and the queue, dead-letter queue and alarm feedback_log.py reads. Own stack, no Lambda, no IAM
-  role. Deploy with `aws cloudformation deploy` (no Transform), in the region SES sends from. Deleting the stack removes
+  role: feedback-lambda-template.yaml has those. Deploy with `aws cloudformation deploy` (no Transform), in the region SES sends from. Deleting the stack removes
   the event destination and leaves the configuration set. The notices hold recipient addresses until they are processed.
 
 Parameters:
@@ -96,13 +96,13 @@ Resources:
       EventDestination:
         Name: !Ref EventDestinationName
         Enabled: true
-        MatchingEventTypes: [bounce, complaint]
+        MatchingEventTypes: [bounce, complaint, delivery, deliveryDelay]
         SnsDestination: {TopicARN: !Ref FeedbackTopic}
 
   DeadLetterAlarm:
     Type: AWS::CloudWatch::Alarm
     Properties:
-      AlarmDescription: A bounce or complaint notice was not logged and is waiting in the dead-letter queue.
+      AlarmDescription: A bounce, complaint, delivery or delay notice was not logged and is waiting in the dead-letter queue.
       Namespace: AWS/SQS
       MetricName: ApproximateNumberOfMessagesVisible
       Dimensions: [{Name: QueueName, Value: !GetAtt FeedbackDeadLetterQueue.QueueName}]
@@ -116,4 +116,5 @@ Resources:
 
 Outputs:
   FeedbackQueueUrl: {Value: !Ref FeedbackQueue, Description: "--queue-url of run_queue.py --handler feedback_log"}
+  FeedbackQueueArn: {Value: !GetAtt FeedbackQueue.Arn, Description: "For feedback-lambda-template.yaml"}
   DeadLetterQueueUrl: {Value: !Ref FeedbackDeadLetterQueue, Description: "--queue-url of dead_letters.py"}

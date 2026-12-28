@@ -285,7 +285,7 @@ class TemplateAgreesWithCodeTests(unittest.TestCase):
         with open(os.path.join(SAM, "feedback-template.yaml"), encoding="utf-8") as f:
             fb = f.read()
         self.assertNotIn("Type: AWS::SES::ConfigurationSet\n", fb)                    # it must not create or replace the set
-        self.assertIn("MatchingEventTypes: [bounce, complaint]", fb)
+        self.assertIn("MatchingEventTypes: [bounce, complaint, delivery, deliveryDelay]", fb)
         self.assertIn('"AWS:SourceAccount": !Ref AWS::AccountId', fb)
         self.assertIn(":configuration-set/${ConfigurationSetName}\"", fb)
         self.assertIn('Condition: {ArnEquals: {"aws:SourceArn": !Ref FeedbackTopic}}', fb)
