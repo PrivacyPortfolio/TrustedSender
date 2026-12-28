@@ -34,8 +34,8 @@
       "version": "1.0.0",
       "path": "code/TransFormeR/generic_form_submission_handler.js",
       "servedAs": "generic_form_submission_handler.js",
-      "sha256": "93ff783c4839e74af2c73aca3a644285b4b29f140f0970c3cbb2eac8996d1e2d",
-      "artifact_id": "01a2bef5-bb73-7785-ba7e-198baddf874c"
+      "sha256": "39d3ec83eb1ecc584251d4b2abab1e892179efa5aa90984e9ed518fdd616295e",
+      "artifact_id": "01a2beff-dff6-7fb0-a331-8e79cde6f20b"
     },
     "dictionary": {
       "version": "3.10.0",

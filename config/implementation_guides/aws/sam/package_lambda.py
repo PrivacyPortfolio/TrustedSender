@@ -5,6 +5,7 @@
     python package_lambda.py --arch arm64     # then deploy with the Architecture parameter set to arm64
     python package_lambda.py --sent-archive   # build/sent-archive instead, for sent-archive-template.yaml
     python package_lambda.py --feedback       # build/feedback instead, for feedback-lambda-template.yaml
+    python package_lambda.py --registration   # build/registration instead, for registration-template.yaml
 
 It copies the modules the handlers import (an allow-list, so race_check.py stays out) and dictionary.source.json, then installs PyJWT and cryptography as Linux wheels for the Lambda runtime. pip
 reaches PyPI. boto3 comes with the Lambda runtime; confluent-kafka belongs to the forwarder and segno to sign_ins.py, not these functions.
@@ -36,6 +37,12 @@ ARCHIVE_REQUIREMENTS = ["dkimpy", "dnspython"]
 # What feedback_log imports. No library beyond what the Lambda runtime has.
 FEEDBACK_MODULES = {INTAKE: ["feedback_log", "sns_intake"],
                     SERVICE: ["dynamodb_send_store", "dynamodb_store", "idmint", "sent_log", "transport_adapter", "trusted_sender_service"]}
+# What registration_handler and confirm_handler import. The email template and its manifest keep their places relative to each other.
+REGISTRATION_MODULES = {SERVICE: ["confirm_handler", "dynamodb_send_store", "dynamodb_store", "idmint", "registration_handler", "registration_intake",
+                                  "registry", "sent_log", "transport_adapter", "trusted_sender_service", "verification"],
+                        os.path.join(REPO, "code", "TransFormeR"): ["form_render", "page_parts", "template_render"]}
+REGISTRATION_FILES = ["code/data-dictionary/manifests/template-registration-confirm-request@1.0.0.manifest.json",
+                      "artifacts/templates/registration-confirm-request.html"]
 PLATFORM = {"x86_64": "manylinux2014_x86_64", "arm64": "manylinux2014_aarch64"}
 SKIP_REQUIREMENTS = {"boto3", "confluent-kafka", "segno"}
 
@@ -66,9 +73,18 @@ def main(argv=None) -> int:
     ap.add_argument("--python-version", default="3.13", help="the Lambda runtime's version (template.yaml says python3.13)")
     ap.add_argument("--sent-archive", action="store_true", help="build the Lambda that logs archived sent mail")
     ap.add_argument("--feedback", action="store_true", help="build the Lambda that logs bounces, complaints and deliveries")
+    ap.add_argument("--registration", action="store_true", help="build the Lambdas behind the registration pages")
     ap.add_argument("--out", help="default: a folder in build/, next to this file")
     args = ap.parse_args(argv)
-    args.out = args.out or os.path.join(HERE, "build", "feedback" if args.feedback else "sent-archive" if args.sent_archive else "lambda")
+    args.out = args.out or os.path.join(HERE, "build", "registration" if args.registration else "feedback" if args.feedback else "sent-archive" if args.sent_archive else "lambda")
+    if args.registration:
+        copy_modules(REGISTRATION_MODULES, args.out)
+        for name in REGISTRATION_FILES:
+            target = os.path.join(args.out, *name.split("/"))
+            os.makedirs(os.path.dirname(target), exist_ok=True)
+            shutil.copy2(os.path.join(REPO, *name.split("/")), target)
+        print(f"{args.out}: {len(os.listdir(args.out))} entries")
+        return 0
     if args.feedback:
         copy_modules(FEEDBACK_MODULES, args.out)
         print(f"{args.out}: {len(os.listdir(args.out))} entries")

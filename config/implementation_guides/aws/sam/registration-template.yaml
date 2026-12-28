@@ -1,0 +1,328 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  TrustedSender registration: the public address the registration pages send to, and the two Lambdas behind it. One stores a
+  registration as pending and emails a link; the other accepts it when the link's button is pressed. Own stack and own API,
+  apart from the API that needs a sign-in. It uses the registry, event log and send store of the other stacks.
+  Build with `package_lambda.py --registration`, fill in the parameters with registration_setup.py, then `aws cloudformation
+  package` and `aws cloudformation deploy` with CAPABILITY_IAM.
+
+Parameters:
+  SiteOrigin:
+    Type: String
+    AllowedPattern: '^https://[a-z0-9.-]+$'
+    Description: The site the pages are on, without a path. Browsers let only pages from there read an answer.
+  ConfirmUrl:
+    Type: String
+    AllowedPattern: '^https://[^\s"<>]+$'
+    Description: The address of the confirm page
+  HostValues:
+    Type: String
+    Description: JSON with the Host's name, domain and contact address, for the email
+  Sender:
+    Type: String
+    AllowedPattern: '^[^@\s]+@[^@\s]+$'
+    Description: The From address. SES must be allowed to send from its domain.
+  CaptureAddress:
+    Type: String
+    AllowedPattern: '^[^@\s]+@[^@\s]+$'
+    Description: The capture stack's CaptureAddress
+  ConfigurationSetName:
+    Type: String
+    AllowedPattern: '^[A-Za-z0-9_-]{1,64}$'
+    Description: The SES configuration set that requires TLS
+  RegistryTableName: {Type: String, Description: "RegistryTableName, an output of the API stack"}
+  EventsTableName: {Type: String, Description: "EventsTableName, an output of the events-table stack"}
+  SendStoreTableName: {Type: String, Description: "SendStoreTableName, an output of the send-store stack"}
+  SystemEntityId:
+    Type: String
+    AllowedPattern: '^\S+$'
+    Description: The actor on every event these steps log. The same id everywhere, not a new one.
+  KnownArtifacts:
+    Type: String
+    Default: ""
+    Description: The x-artifact ids of the pages this Host publishes, comma-separated. A registration from another page is taken and noted.
+  AlarmTopicArn:
+    Type: String
+    Default: ""
+    AllowedPattern: '^(arn:\S+)?$'
+  VisitorHourly: {Type: Number, Default: 5, MinValue: 1, Description: Registrations one visitor can send in an hour}
+  TotalDaily: {Type: Number, Default: 100, MinValue: 1, Description: Confirmation emails in a day for everyone together}
+  LogRetentionDays: {Type: Number, Default: 90}
+
+Conditions:
+  HasTopic: !Not [!Equals [!Ref AlarmTopicArn, ""]]
+
+Resources:
+  AddressHashKey:                          # made by AWS and never shown. Without it no address in the registry can be found again.
+    Type: AWS::SecretsManager::Secret
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      Description: The key TrustedSender hashes addresses with in its registry. Do not change or delete it.
+      GenerateSecretString: {PasswordLength: 64, ExcludePunctuation: true}
+
+  LimitsTable:                             # counters only; every item expires by itself
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions: [{AttributeName: pk, AttributeType: S}]
+      KeySchema: [{AttributeName: pk, KeyType: HASH}]
+      TimeToLiveSpecification: {AttributeName: expires_at, Enabled: true}
+
+  RegisterLogs:
+    Type: AWS::Logs::LogGroup
+    Properties: {RetentionInDays: !Ref LogRetentionDays}
+
+  ConfirmLogs:
+    Type: AWS::Logs::LogGroup
+    Properties: {RetentionInDays: !Ref LogRetentionDays}
+
+  RegisterRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: {Service: lambda.amazonaws.com}
+            Action: "sts:AssumeRole"
+      Policies:
+        - PolicyName: register
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: Registry
+                Effect: Allow
+                Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:Query]
+                Resource: !Sub "arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${RegistryTableName}"
+              - Sid: EventLogAddAndReadBack
+                Effect: Allow
+                Action: [dynamodb:PutItem, dynamodb:GetItem]
+                Resource: !Sub "arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${EventsTableName}"
+              - Sid: SendStore
+                Effect: Allow
+                Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:UpdateItem, dynamodb:DeleteItem]
+                Resource: !Sub "arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${SendStoreTableName}"
+              - Sid: Count
+                Effect: Allow
+                Action: dynamodb:UpdateItem
+                Resource: !GetAtt LimitsTable.Arn
+              - Sid: HashKey
+                Effect: Allow
+                Action: secretsmanager:GetSecretValue
+                Resource: !Ref AddressHashKey
+              - Sid: SendAsTheHostOnly           # SES also checks the recipient's identity if it is one of ours, so not only the sender's
+                Effect: Allow
+                Action: ses:SendEmail
+                Resource:
+                  - !Sub "arn:${AWS::Partition}:ses:${AWS::Region}:${AWS::AccountId}:identity/*"
+                  - !Sub "arn:${AWS::Partition}:ses:${AWS::Region}:${AWS::AccountId}:configuration-set/${ConfigurationSetName}"
+                Condition: {StringEquals: {"ses:FromAddress": !Ref Sender}}
+              - Sid: WriteItsOwnLog
+                Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt RegisterLogs.Arn
+
+  ConfirmRole:                             # it cannot send
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: {Service: lambda.amazonaws.com}
+            Action: "sts:AssumeRole"
+      Policies:
+        - PolicyName: confirm
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: Registry
+                Effect: Allow
+                Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:Query]
+                Resource: !Sub "arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${RegistryTableName}"
+              - Sid: EventLogAddAndReadBack
+                Effect: Allow
+                Action: [dynamodb:PutItem, dynamodb:GetItem]
+                Resource: !Sub "arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${EventsTableName}"
+              - Sid: HashKey
+                Effect: Allow
+                Action: secretsmanager:GetSecretValue
+                Resource: !Ref AddressHashKey
+              - Sid: WriteItsOwnLog
+                Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt ConfirmLogs.Arn
+
+  RegisterFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      Description: TrustedSender registration (page to pending registration and email)
+      Runtime: python3.13
+      Handler: registration_handler.lambda_handler
+      Code: build/registration             # made by package_lambda.py --registration; `cloudformation package` uploads it
+      Role: !GetAtt RegisterRole.Arn
+      MemorySize: 512
+      Timeout: 25
+      LoggingConfig: {LogGroup: !Ref RegisterLogs}
+      Environment:
+        Variables:
+          DICTIONARY_PATH: /var/task/dictionary.source.json
+          MANIFESTS_PATH: /var/task/code/data-dictionary/manifests
+          REGISTRY_TABLE: !Ref RegistryTableName
+          EVENTS_TABLE: !Ref EventsTableName
+          SEND_STORE_TABLE: !Ref SendStoreTableName
+          LIMITS_TABLE: !Ref LimitsTable
+          SYSTEM_ENTITY_ID: !Ref SystemEntityId
+          HASH_KEY_SECRET: !Ref AddressHashKey
+          ALLOWED_ORIGIN: !Ref SiteOrigin
+          CONFIRM_URL: !Ref ConfirmUrl
+          HOST_VALUES: !Ref HostValues
+          KNOWN_ARTIFACTS: !Ref KnownArtifacts
+          SENDER: !Ref Sender
+          CAPTURE_BCC: !Ref CaptureAddress
+          CONFIG_SET: !Ref ConfigurationSetName
+          VISITOR_HOURLY: !Ref VisitorHourly
+          TOTAL_DAILY: !Ref TotalDaily
+
+  ConfirmFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      Description: TrustedSender registration (the button behind the emailed link)
+      Runtime: python3.13
+      Handler: confirm_handler.lambda_handler
+      Code: build/registration
+      Role: !GetAtt ConfirmRole.Arn
+      MemorySize: 512
+      Timeout: 15
+      LoggingConfig: {LogGroup: !Ref ConfirmLogs}
+      Environment:
+        Variables:
+          DICTIONARY_PATH: /var/task/dictionary.source.json
+          REGISTRY_TABLE: !Ref RegistryTableName
+          EVENTS_TABLE: !Ref EventsTableName
+          SYSTEM_ENTITY_ID: !Ref SystemEntityId
+          HASH_KEY_SECRET: !Ref AddressHashKey
+          ALLOWED_ORIGIN: !Ref SiteOrigin
+
+  PublicApi:
+    Type: AWS::ApiGatewayV2::Api
+    Properties:
+      Name: !Ref AWS::StackName
+      ProtocolType: HTTP
+      CorsConfiguration:                   # API Gateway answers the browser's question itself
+        AllowOrigins: [!Ref SiteOrigin]
+        AllowMethods: [POST]
+        AllowHeaders: [content-type]
+        MaxAge: 3600
+
+  RegisterIntegration:
+    Type: AWS::ApiGatewayV2::Integration
+    Properties:
+      ApiId: !Ref PublicApi
+      IntegrationType: AWS_PROXY
+      IntegrationUri: !GetAtt RegisterFunction.Arn
+      PayloadFormatVersion: "2.0"
+
+  ConfirmIntegration:
+    Type: AWS::ApiGatewayV2::Integration
+    Properties:
+      ApiId: !Ref PublicApi
+      IntegrationType: AWS_PROXY
+      IntegrationUri: !GetAtt ConfirmFunction.Arn
+      PayloadFormatVersion: "2.0"
+
+  RegisterRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref PublicApi
+      RouteKey: POST /registrations
+      AuthorizationType: NONE              # anyone may register
+      Target: !Sub "integrations/${RegisterIntegration}"
+
+  ConfirmRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref PublicApi
+      RouteKey: POST /registrations/confirm
+      AuthorizationType: NONE              # the token from the email is what counts
+      Target: !Sub "integrations/${ConfirmIntegration}"
+
+  PublicStage:
+    Type: AWS::ApiGatewayV2::Stage
+    Properties:
+      ApiId: !Ref PublicApi
+      StageName: $default
+      AutoDeploy: true
+      DefaultRouteSettings: {ThrottlingRateLimit: 5, ThrottlingBurstLimit: 10}
+
+  RegisterPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref RegisterFunction
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub "arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${PublicApi}/*/POST/registrations"
+
+  ConfirmPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref ConfirmFunction
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub "arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${PublicApi}/*/POST/registrations/confirm"
+
+  LimitReached:
+    Type: AWS::Logs::MetricFilter
+    Properties:
+      LogGroupName: !Ref RegisterLogs
+      FilterPattern: '{ $.msg = "registration_limit_for_everyone" }'
+      MetricTransformations:
+        - {MetricNamespace: TrustedSender, MetricName: !Sub "${AWS::StackName}-LimitReached", MetricValue: "1"}
+
+  LimitAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: The day's limit of confirmation emails is reached. Someone may be misusing the registration form.
+      Namespace: TrustedSender
+      MetricName: !Sub "${AWS::StackName}-LimitReached"
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 0
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: !If [HasTopic, [!Ref AlarmTopicArn], !Ref "AWS::NoValue"]
+
+  ErrorAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: A registration or confirmation failed inside the System. The visitor was told to try again.
+      Metrics:
+        - Id: total
+          Expression: FILL(register, 0) + FILL(confirm, 0)   # one that was not called has no value at all
+          ReturnData: true
+        - Id: register
+          ReturnData: false
+          MetricStat:
+            Metric: {Namespace: AWS/Lambda, MetricName: Errors, Dimensions: [{Name: FunctionName, Value: !Ref RegisterFunction}]}
+            Period: 300
+            Stat: Sum
+        - Id: confirm
+          ReturnData: false
+          MetricStat:
+            Metric: {Namespace: AWS/Lambda, MetricName: Errors, Dimensions: [{Name: FunctionName, Value: !Ref ConfirmFunction}]}
+            Period: 300
+            Stat: Sum
+      EvaluationPeriods: 1
+      Threshold: 0
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: !If [HasTopic, [!Ref AlarmTopicArn], !Ref "AWS::NoValue"]
+
+Outputs:
+  RegistrationEndpoint: {Value: !Sub "${PublicApi.ApiEndpoint}/registrations", Description: For the registration page}
+  ConfirmEndpoint: {Value: !Sub "${PublicApi.ApiEndpoint}/registrations/confirm", Description: For the confirm page}
+  AddressHashKeyArn: {Value: !Ref AddressHashKey, Description: Every part that reads the registry needs this same key}

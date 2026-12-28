@@ -115,7 +115,7 @@ yours to do or decide. What future work should know, but nobody has to fix, is u
     `entries` (a subdomain flag, an expiry, a reason, who added it); a policy without them keeps its digest. Entries are
     judged here and are not carried to a gateway. Left: the classifier has no way to hold a sender that an allow entry
     covers, so `hold` entries are skipped and counted in the log; nothing produces `restrict`; the Lambda is not
-    deployed and needs the gate's notification (45); `HASH_KEY` should come from Secrets Manager or KMS; one owner's
+    deployed and needs the gate's notification (45); `HASH_KEY` comes from Secrets Manager in the registration stack; one owner's
     policy decides (`OWNER_ENTITY_ID`). `POST /trusted-sender/classify/{event_id}` queues a request to classify a
     message again (scope `classify:run`, decision `change-mail-policy`); the step reads it from its own queue, so the
     API never touches mail. Deploying it needs `CLASSIFY_QUEUE_URL`, send permission on that queue for the API Lambda
@@ -340,8 +340,8 @@ the owner.
     - Recognize sign-in codes and classify them `restrict`. Then build expected codes (the SIGN-IN CODES FOR AGENTS rule in the dictionary): an
       agent records the service, the workflow and a time limit, and gets only the code that matches. Never store the code in an event. Also let in thread answers by the 30-day rule; read `onBehalfOf` (87, 69).
     - SES deliveries and delays are logged as `MessageDelivered`, together with bounces and complaints, by a Lambda: `feedback_log.py`,
-      `feedback-lambda-template.yaml`, `package_lambda.py --feedback`, `feedback_parameters.py`. Not deployed yet; until then
-      `run_queue.py --handler feedback_log` does the same by hand. A bounce is logged as `BounceReceived` only, not also as a refused
+      `feedback-lambda-template.yaml`, `package_lambda.py --feedback`, `feedback_parameters.py`. Deployed on 2026-12-28 as stack
+      `ts-feedback-log` and proven there with one delivery and one simulated bounce. A bounce is logged as `BounceReceived` only, not also as a refused
       `MessageDelivered`. Inbound deliveries are not logged.
     - Copy all mail sent from Google to the capture address and fill in `forwards` and `recipientStanding` on `EmailSent`. A second,
       optional Google rule marks or quarantines a forward; it is off by default and never rejects, because a rejected message
@@ -384,8 +384,10 @@ the owner.
     Sets to make, each with a landing page, form, script, handler and send template: registration, universal unsubscribe, general
     unsubscribe, request and response. Registration is made: `sets/registration@1.0.0`, the generic pages
     in `artifacts/pages`, `registration_handler.py` and `confirm_handler.py`, and the email in `artifacts/templates`. A test takes it from
-    the page to the accepted TrustedSender. Left for it: a route and a Lambda for both handlers, the registry's hash key in a secret, a
-    limit on how many registrations one visitor can send, and a receipt with the registration's id and an unsubscribe link, which the old page
+    the page to the accepted TrustedSender. It has its own stack, `registration-template.yaml`, with
+    `registration_setup.py` for the parameters and the Host's own pages: a public API with two routes, two Lambdas, the registry's hash
+    key in Secrets Manager, and two limits (posts an hour for a visitor, emails a day in all). Not deployed yet. The main API does not
+    use the registry yet; when it does it needs this same key (output `AddressHashKeyArn`). Left: a receipt with the registration's id and an unsubscribe link, which the old page
     promised and nothing sends. Universal unsubscribe has a set without its handler and send template. The dictionary has room for one more placeholder key.
     Decided (maintainer): only generic pages, forms and templates are in the repo, named by pattern (request, response, notice, report) and
     not by subject; a Host's own versions stay in its private folder, and it may publish them itself. `artifact_id` replaces

@@ -27,14 +27,14 @@
       "version": "1.0.0",
       "path": "code/TransFormeR/generic_form_submission_handler.js",
       "servedAs": "generic_form_submission_handler.js",
-      "artifact_id": "01a2bef5-bb73-7785-ba7e-198baddf874c",
-      "sha256": "93ff783c4839e74af2c73aca3a644285b4b29f140f0970c3cbb2eac8996d1e2d"
+      "artifact_id": "01a2beff-dff6-7fb0-a331-8e79cde6f20b",
+      "sha256": "39d3ec83eb1ecc584251d4b2abab1e892179efa5aa90984e9ed518fdd616295e"
     },
     "handler": {
       "version": "1.0.0",
       "path": "code/TrustedSenderService/registration_handler.py",
-      "artifact_id": "01a2bef5-bb73-7fb9-babc-c7c4e0318084",
-      "sha256": "adf1d0be92fce65756868a7525b00090f548cecda8cdd2955bc52a46cf2b0d3a"
+      "artifact_id": "01a2beff-dff6-7fe9-a699-564d1d7339ee",
+      "sha256": "223683080aef874cda936280ecf8c6f303da4f4977ed9f6b9eec64fce16ad75b"
     },
     "intake": {
       "version": "1.0.0",
@@ -64,8 +64,8 @@
     "confirmHandler": {
       "version": "1.0.0",
       "path": "code/TrustedSenderService/confirm_handler.py",
-      "artifact_id": "01a2bef5-bb74-7bfb-8701-9adc9433f8b6",
-      "sha256": "fbc7295873f2a1cdeceb126f1705569cd4ca20c6ae9a862d76e737e099bc64ef"
+      "artifact_id": "01a2beff-dff6-7e82-a4dd-d76551d15e33",
+      "sha256": "da4f0b222c3fffb8c10e5232e8bb6b8011dfc2806b97bc4f6e37ed8f7ecf0f31"
     },
     "backupHandler": {
       "version": "1.0.0",

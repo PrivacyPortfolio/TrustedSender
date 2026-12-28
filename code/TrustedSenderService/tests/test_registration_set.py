@@ -135,6 +135,58 @@ class Registration(unittest.TestCase):
         self.assertEqual(self.handle(post(json.dumps(bot))), self.handle(post(json.dumps(good))))
         self.assertEqual([m["to"] for m in self.outbox], ["lee@shop.example"])
 
+    def limits(self, **kw):
+        test, self.now = self, 1_900_000_000
+
+        class Table:
+            rows = {}
+
+            def update_item(self, Key, ExpressionAttributeValues, **_):
+                pk = Key["pk"]["S"]
+                self.rows[pk] = self.rows.get(pk, 0) + 1
+                test.assertGreaterEqual(int(ExpressionAttributeValues[":end"]["N"]), test.now + 3600)
+                return {"Attributes": {"n": {"N": str(self.rows[pk])}}}
+        self.table = Table()
+        return rh.Limits(self.table, "limits", b"key", **{"visitor_hourly": 3, "total_daily": 100, **kw}, clock=lambda: self.now)
+
+    def send(self, limits, ip, number, **changes):
+        event = post(json.dumps({**base.payload("legal"), "artifactId": self.artifact, "contactEmail": f"c{number}@shop.example", **changes}))
+        event["requestContext"]["http"]["sourceIp"] = ip
+        return rh.handle(event, self.intake, self.checks, SITE, {self.artifact}, self.lines.append, limits)["statusCode"]
+
+    def test_one_visitor_is_stopped_and_others_are_not(self):
+        limits = self.limits()
+        self.assertEqual([self.send(limits, "192.0.2.1", n) for n in range(4)], [200, 200, 200, 429])
+        self.assertEqual(self.send(limits, "192.0.2.2", 5), 200)
+        self.assertEqual(len(self.outbox), 4)
+        self.now += 3600
+        self.assertEqual(self.send(limits, "192.0.2.1", 6), 200)
+        same_home = [self.send(limits, f"2001:db8:1:2::{n}", 10 + n) for n in range(4)]
+        self.assertEqual(same_home, [200, 200, 200, 429])                                  # another address of the same network is the same visitor
+        self.assertEqual(self.send(limits, "2001:db8:1:3::1", 20), 200)
+        self.assertFalse(any("192.0.2" in k or "2001" in k for k in self.table.rows))
+
+    def test_the_days_total_stops_everyone_and_counts_only_what_would_be_mailed(self):
+        limits = self.limits(visitor_hourly=99, total_daily=2)
+        self.assertEqual([self.send(limits, "192.0.2.1", 1, contactName=""), self.send(limits, "192.0.2.1", 1, website="x")], [400, 200])
+        self.assertEqual([self.send(limits, f"192.0.2.{n}", n) for n in range(3)], [200, 200, 429])
+        self.assertEqual((len(self.outbox), self.lines[-1]["msg"]), (2, "registration_limit_for_everyone"))
+        self.assertIsNone(self.registry.find("c2@shop.example"))                           # nothing is stored that will not be asked about
+
+    def test_the_page_says_that_it_is_a_limit(self):
+        seen = self.fill_in(PERSON, {"status": 429, "body": '{"ok": false}'})
+        self.assertIn("Too many tries. Please try again later.", seen["shown"])
+
+    def test_a_short_or_missing_hash_key_stops_the_handler(self):
+        class Secrets:
+            def get_secret_value(self, SecretId):
+                return {"SecretString": {"good": "k" * 64, "short": "k"}[SecretId]}
+        self.assertEqual(confirm_handler.hash_key({"HASH_KEY_SECRET": "good"}, Secrets()), b"k" * 64)
+        with self.assertRaises(ValueError):
+            confirm_handler.hash_key({"HASH_KEY_SECRET": "short"}, Secrets())
+        with self.assertRaises(KeyError):
+            confirm_handler.hash_key({}, Secrets())
+
     def test_a_page_we_did_not_publish_is_taken_and_noted(self):
         good = {**base.payload("legal"), "artifactId": "01a2c000-0000-7000-8000-00000000000f"}
         self.assertEqual(self.handle(post(json.dumps(good)))["statusCode"], 200)
@@ -166,7 +218,7 @@ class Registration(unittest.TestCase):
         import registry
         from moto import mock_aws
         env = {"AWS_ACCESS_KEY_ID": "x", "AWS_SECRET_ACCESS_KEY": "x", "AWS_DEFAULT_REGION": "us-east-1", "REGISTRY_TABLE": "registry", "EVENTS_TABLE": "events",
-               "SEND_STORE_TABLE": "sends", "SYSTEM_ENTITY_ID": self.intake.entity, "ALLOWED_ORIGIN": SITE, "HASH_KEY": "k", "CONFIG_SET": "tls", "MANIFESTS_PATH": MANIFESTS,
+               "SEND_STORE_TABLE": "sends", "SYSTEM_ENTITY_ID": self.intake.entity, "ALLOWED_ORIGIN": SITE, "HASH_KEY_SECRET": "address-key", "LIMITS_TABLE": "limits", "VISITOR_HOURLY": "2", "TOTAL_DAILY": "9", "CONFIG_SET": "tls", "MANIFESTS_PATH": MANIFESTS,
                "DICTIONARY_PATH": os.path.join(ROOT, "code", "data-dictionary", "dictionary.source.json"), "CONFIRM_URL": SITE + "/registration-confirm.html",
                "KNOWN_ARTIFACTS": self.artifact, "HOST_VALUES": json.dumps(vf.MADE_UP_HOST), "SENDER": "trustedsender@host.example", "CAPTURE_BCC": "capture@host.example"}
         with mock_aws(), mock.patch.dict(os.environ, env), mock.patch.object(rh, "_parts", None), mock.patch.object(boto3, "DEFAULT_SESSION", None):
@@ -175,9 +227,17 @@ class Registration(unittest.TestCase):
             registry.DynamoItems.create_table(db, "registry")
             db.create_table(TableName="sends", BillingMode="PAY_PER_REQUEST", AttributeDefinitions=[{"AttributeName": "pk", "AttributeType": "S"}],
                             KeySchema=[{"AttributeName": "pk", "KeyType": "HASH"}])
+            db.create_table(TableName="limits", BillingMode="PAY_PER_REQUEST", AttributeDefinitions=[{"AttributeName": "pk", "AttributeType": "S"}],
+                            KeySchema=[{"AttributeName": "pk", "KeyType": "HASH"}])
+            boto3.client("secretsmanager").create_secret(Name="address-key", SecretString="k" * 64)
             ses.create_email_identity(EmailIdentity="host.example")
             ses.create_configuration_set(ConfigurationSetName="tls")
-            self.assertEqual(rh.lambda_handler(post(json.dumps({**base.payload("legal"), "artifactId": self.artifact})), None)["statusCode"], 200)
+            event = post(json.dumps({**base.payload("legal"), "artifactId": self.artifact}))
+            event["requestContext"]["http"]["sourceIp"] = "192.0.2.7"
+            self.assertEqual([rh.lambda_handler(event, None)["statusCode"] for _ in range(3)], [200, 200, 429])
+            counted = db.scan(TableName="limits")["Items"]
+            self.assertNotIn("192.0.2.7", json.dumps(counted))
+            self.assertTrue(all("expires_at" in i for i in counted))
             kinds = sorted(i["type"]["S"] for i in db.scan(TableName="events")["Items"] if "type" in i)
             self.assertEqual(db.scan(TableName="sends")["Count"], 2)              # by its key, and by the id SES gave it
         self.assertEqual(kinds, ["EmailSent", "FormSubmitted", "RegistrationStatusChanged", "VerificationSent"])
