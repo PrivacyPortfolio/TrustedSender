@@ -11,8 +11,10 @@ yours to do or decide. What future work should know, but nobody has to fix, is u
    `message_type` stays the readable name and version (`template:ccpa-limit-request@1`). Whenever an artifact changes it
    gets a new `artifact_id`. The Maintainer's private manifest maps each id to the files and their hashes, the dictionary
    version and the date, so the id leads to the dictionary version without containing it. This replaces the proposed
-   split of template ID from form ID. Done: the `x-artifact` tag is registered (5). Not done: nothing issues ids (84), and the
-   linter and set checker neither read nor require `artifact_id`.
+   split of template ID from form ID. Done: the `x-artifact` tag is registered (5); `code/TransFormeR/artifact_store.py` issues an id
+   for each page, form, script, handler and template it captures, keeps every version, and rebuilds a set as it was at a time.
+   Its store is private and outside the repo. Not done: the repo's own manifests and sets have no ids, and the linter and set
+   checker neither read nor require `artifact_id`.
 4. **Submissions carry the `artifact_id`; the outcome per channel is recorded.** The `artifact_id` of the page, form or
    template that produced a submission replaces `formVersion` (the repo has no `templateVersion` or `pageVersion`).
    Today a stored submission has the form fields, `formType` and `formVersion` from the page, and `receivedAt` and
@@ -41,8 +43,10 @@ yours to do or decide. What future work should know, but nobody has to fix, is u
    Preferences API has no settings for events, and events leave through one Kafka topic that a consumer reads whole. A
    Maintainer who wants some events can filter in their own consumer today; per-event settings would be new design.
    An earlier option was events out and nothing in.
-10. **Form importer** (HTML, Google and Microsoft Forms, question lists) producing pages, forms and email templates.
-    The maintainer is exploring this separately with Gemini.
+10. **Importer** producing pages, forms and email templates. `code/TransFormeR/importer.py` does HTML: it drafts the TrustedSender
+    version of a captured set from a mapping the Maintainer fills in, and lists what needs a decision. Left: Google and
+    Microsoft Forms and question lists; form fields are not mapped to dictionary terms; `form_render.py` has no widget for one choice
+    out of several or for long text, so those are drawn as checkboxes and a line of text.
 11. **Trust analysis of forms and web pages.** `trust_classifier.py` covered email only (see 19). Whether this is one
     script or one per artifact type is open.
 13. **Archive event for what was sent.** Add `SentEmailArchived` to the dictionary's events, kept alongside `EmailSent`
@@ -379,6 +383,11 @@ the owner.
       `agent.json` become the `x-agent-card` tag.
     - "TrustedSender" alone where the System, the Program or the Campaign is meant.
     - The out-of-date statements in the request-response pages (93), and the form vendor's embed (18).
+    Sets to make, each with a landing page, form, script, handler and send template: registration, universal unsubscribe, general
+    unsubscribe, request and response. Found on 2026-12-28: no set has a send template (the confirmation email is text inside
+    `verification.py`); only universal unsubscribe has a set, without its handler; five email templates are kept
+    twice, the same but for a `Message-ID` tag (27); `ChangeOfAddress_template.html` uses two keys that are not in the dictionary, which has
+    room for one more placeholder key.
     Older backlog items and docstrings use "maintainer" and "owner" in the old way; change them only when they are edited anyway.
 
 ## API, authentication and policy
