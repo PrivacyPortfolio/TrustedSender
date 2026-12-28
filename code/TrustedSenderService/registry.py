@@ -206,7 +206,7 @@ class Registry:
             raise ValueError("unknown link status")
         identifier_id = self.resolve_or_create(address)
         entity_id, at = self._root(tsid)["entity_id"], at or now()
-        self.items.put((f"IDN#{identifier_id}", f"BIND#{entity_id}#{use}#{at}",
+        self.items.put((f"IDN#{identifier_id}", f"BIND#{entity_id}#{use}#{at}#{secrets.token_hex(4)}",  # two links can share a time
                         {"entity_id": entity_id, "use": use, "valid_from": at, "added_by": added_by,
                          "link_status": link_status}), new=True)
 

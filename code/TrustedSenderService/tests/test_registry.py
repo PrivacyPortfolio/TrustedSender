@@ -3,6 +3,7 @@ import json
 import os
 import sys
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # the code under test
 import registry as rg
@@ -152,12 +153,22 @@ class InMemory(Contract, unittest.TestCase):
 @unittest.skipIf(boto3 is None, "needs boto3 and moto")
 class OnDynamoDB(Contract, unittest.TestCase):
     def make_items(self):
-        mock = mock_aws()
-        mock.start()
-        self.addCleanup(mock.stop)
+        aws = mock_aws()
+        aws.start()
+        self.addCleanup(aws.stop)
         client = boto3.client("dynamodb", region_name="us-east-1")
         rg.DynamoItems.create_table(client, "registry")
         return rg.DynamoItems(client, "registry")
+
+
+class OnAStoppedClock(InMemory):
+    """Windows' clock can give two calls in a row the same time. Everything must still work."""
+    def setUp(self):
+        stopped = rg.now()
+        patch = mock.patch.object(rg, "now", lambda: stopped)
+        patch.start()
+        self.addCleanup(patch.stop)
+        super().setUp()
 
 
 if __name__ == "__main__":
