@@ -353,11 +353,14 @@ the owner.
     `trustedsender-request-response` pages answer only "become a TrustedSender", are the same page but for a `Message-ID` tag, and
     say that new addresses are added automatically and that a tracking pixel is used; both statements are out of date (*maintainer*).
 
-94. **"Don't ask again during this workflow"** (maintainer). Standing permission for an agent lasts for one workflow. It is not part of
-    the request routes. Proposed, not decided: a permission component beside `authorizer.py`, not inside it, because the gateway's
-    authorizer runs before the route, is not given the message, and its answer can be cached and reused for other requests. It
-    answers yes, no or ask the owner, for an agent, an action, a partner and a workflow, and is called by the API, the sender and
-    the expected-code check alike. The system issues the workflow id; an agent cannot claim, extend or reuse one.
+94. **Who decides whether an agent may go ahead: the implementer** (maintainer). Implementers, Maintainers, Recipients and TrustedSenders
+    each answer for the controls around their own use of TrustedSender. `code/TrustedSenderService/permissions.py` has one question
+    with three possible answers (yes, no, ask the owner) and three things that can answer it: `Default`; `Permissions`, an option for
+    implementers with no permission system, with "don't ask again during this workflow"; and `Connected`, which asks the
+    implementer's own decision-maker. The maintainer uses `Connected`: Door-Keeper decides, Workflow-Builder makes the workflow ids,
+    Solicitor-General routes. Left: call it from the request routes, the sender and the expected-code check; write the function
+    that reaches Door-Keeper (which interface, how it proves who it is, and the timeout); a table for `Permissions`; and log each
+    answer with the request it was about (`decidedBy`).
 
 ## API, authentication and policy
 
