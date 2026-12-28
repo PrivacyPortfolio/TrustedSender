@@ -51,6 +51,18 @@ def complaint(*to, ses_id=SES_ID, feedback="fc-1", sub=None):
         "complaintSubType": sub, "complaintFeedbackType": "abuse"}})
 
 
+def delivery(*to, ses_id=SES_ID, reply="250 2.6.0 Message received for person@elsewhere.test", when=WHEN):
+    return wrap({"eventType": "Delivery", "mail": mail(ses_id), "delivery": {
+        "timestamp": when, "processingTimeMillis": 1189, "recipients": list(to or (PERSON,)), "smtpResponse": reply,
+        "remoteMtaIp": "192.0.2.1", "reportingMTA": "mta.example.test"}})
+
+
+def delay(*to, status="4.4.1", diagnostic="smtp; 421 4.4.1 Unable to connect to person@elsewhere.test"):
+    return wrap({"eventType": "DeliveryDelay", "mail": mail(SES_ID), "deliveryDelay": {
+        "timestamp": WHEN, "delayType": "TransientCommunicationFailure", "expirationTime": WHEN, "delayedRecipients": [
+            {"emailAddress": a, "status": status, "diagnosticCode": diagnostic} for a in to or (PERSON,)]}})
+
+
 @unittest.skipIf(boto3 is None, "boto3 or moto is not available")
 class FeedbackLog(unittest.TestCase):
     def setUp(self):
@@ -96,11 +108,12 @@ class FeedbackLog(unittest.TestCase):
 
     def test_nothing_personal_reaches_an_event_or_a_log_line(self):
         records = [{"messageId": str(n), "body": b} for n, b in enumerate(
-            [bounce(), complaint(), bounce(PERSON, CAPTURE, feedback="fb-2"), bounce(CAPTURE), bounce(ses_id="other")])]
+            [bounce(), complaint(), bounce(PERSON, CAPTURE, feedback="fb-2"), bounce(CAPTURE), bounce(ses_id="other"),
+             delivery(), delivery(CAPTURE), delay(), delivery(ses_id="other")])]
         self.feedback.handler({"Records": records})
-        self.assertEqual(len(self.events()), 3)
+        self.assertEqual(len(self.events()), 5)
         seen = json.dumps([self.events(), self.lines], default=str)
-        for secret in ("person@", "capture@", "me@own", "Private subject", "private text"):
+        for secret in ("person@", "capture@", "me@own", "Private subject", "private text", "Message received", "Unable to", "192.0.2.1"):
             self.assertNotIn(secret, seen)
 
     def test_the_same_notice_twice_is_one_event(self):
@@ -137,8 +150,49 @@ class FeedbackLog(unittest.TestCase):
         for kind, sub in ((None, "General"), ("Permanent", "550 user person@elsewhere.test unknown"), ("", "")):
             self.refused(bounce(kind=kind, sub=sub), "no_bounce_type")
 
+    def test_a_delivery_says_that_the_server_took_it(self):
+        self.feedback.process_body(delivery())
+        (event,) = self.events()
+        self.assertEqual((event["type"], event["message"], event["occurred_at"], event["evidence"]), ("MessageDelivered", MESSAGE, WHEN, {
+            "direction": "outbound", "outcome": "accepted", "rfcMessageId": RFC_ID, "replyCode": "250 2.6.0"}))
+
+    def test_a_delay_is_logged_as_a_delay(self):
+        self.feedback.process_body(delay())
+        self.feedback.process_body(delay(diagnostic=None, status="4.4.7"))
+        found = {(e["type"], e["evidence"]["outcome"], e["evidence"]["replyCode"]) for e in self.events()}
+        self.assertEqual(found, {("MessageDelivered", "delayed", "421 4.4.1"), ("MessageDelivered", "delayed", "4.4.7")})
+
+    def test_the_capture_copys_delivery_is_accepted_and_not_logged(self):
+        """It happens with every send. Refusing it would fill the dead-letter queue and set off the alarm."""
+        out = self.feedback.handler({"Records": [{"messageId": str(n), "body": b} for n, b in enumerate(
+            [delivery(CAPTURE), delivery(f"Capture <{CAPTURE.upper()}>"), delay(CAPTURE)])]})
+        self.assertEqual((out, self.events()), ({"batchItemFailures": []}, []))
+
+    def test_the_reply_code_of_a_shared_delay_is_the_recipients(self):
+        body = json.loads(json.loads(delay(CAPTURE, PERSON))["Message"])
+        body["deliveryDelay"]["delayedRecipients"][0].update(diagnosticCode="smtp; 450 4.2.2 full")
+        self.feedback.process_body(wrap(body))
+        self.assertEqual(self.events()[0]["evidence"]["replyCode"], "421 4.4.1")
+
+    def test_a_delivery_told_twice_is_one_event_and_two_deliveries_are_two(self):
+        for body in (delivery(), delivery(), delivery(reply="250 other server")):
+            self.feedback.process_body(body)
+        self.assertEqual(sorted(e["evidence"]["replyCode"] for e in self.events()), ["250", "250 2.6.0"])
+
+    def test_a_delivery_that_cannot_be_tied_to_a_send_is_refused(self):
+        self.refused(delivery(ses_id="not-ours"), "unknown_send")
+        self.refused(delivery(when=None), "no_ses_id_or_time")
+        self.refused(delivery(""), "no_recipient_named")
+
+    def test_only_a_status_code_is_taken_from_a_reply(self):
+        for text, code in (("250 2.6.0 ok", "250 2.6.0"), ("250-2.0.0 ok", "250 2.0.0"), ("250 ok person@elsewhere.test", "250"), ("250", "250"),
+                           ("smtp; 421 4.4.1 x", "421 4.4.1"), ("2505551234", None), ("250person@elsewhere.test", None), ("ok 250", None), (None, None)):
+            self.assertEqual(fl.reply_code(text), code, text)
+        self.feedback.process_body(delivery(reply="Thanks, person@elsewhere.test"))
+        self.assertNotIn("replyCode", self.events()[0]["evidence"])
+
     def test_other_notices_and_the_setup_notice_are_accepted_and_not_logged(self):
-        for body in (wrap({"eventType": "Delivery", "mail": mail(SES_ID)}), wrap(fl.SETUP_NOTICE + " event publishing."),
+        for body in (wrap({"eventType": "Open", "mail": mail(SES_ID)}), wrap(fl.SETUP_NOTICE + " event publishing."),
                      json.dumps({"Type": "SubscriptionConfirmation", "Message": "x"})):
             self.assertIsNone(self.feedback.process_body(body))
         self.assertEqual(self.events(), [])

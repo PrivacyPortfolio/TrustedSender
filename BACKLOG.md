@@ -336,8 +336,10 @@ the owner.
       owner sends to. Left: call it before sending, keep the owner's setting somewhere, and log `SendWithheld`.
     - Recognize sign-in codes and classify them `restrict`. Then build expected codes (the SIGN-IN CODES FOR AGENTS rule in the dictionary): an
       agent records the service, the workflow and a time limit, and gets only the code that matches. Never store the code in an event. Also let in thread answers by the 30-day rule; read `onBehalfOf` (87, 69).
-    - Log SES deliveries and delays as `MessageDelivered`, together with a Lambda for bounces and complaints, which `run_queue.py`
-      still handles by hand (13).
+    - SES deliveries and delays are logged as `MessageDelivered`, together with bounces and complaints, by a Lambda: `feedback_log.py`,
+      `feedback-lambda-template.yaml`, `package_lambda.py --feedback`, `feedback_parameters.py`. Not deployed yet; until then
+      `run_queue.py --handler feedback_log` does the same by hand. A bounce is logged as `BounceReceived` only, not also as a refused
+      `MessageDelivered`. Inbound deliveries are not logged.
     - Copy all mail sent from Google to the capture address and fill in `forwards` and `recipientStanding` on `EmailSent`. A second,
       optional Google rule marks or quarantines a forward; it is off by default and never rejects, because a rejected message
       gets no other rule and so would leave no record. To test: what Gmail writes in a forward, whether automatic forwards are
@@ -352,7 +354,8 @@ the owner.
     not deployed: `request_routes.py` and `code/TrustedSenderService/request_desk.py`, which has the rules for who may ask and who
     answers. To deploy them: `template.yaml` with `api_parameters.py` (two deploys: the second needs the first one's address and key),
     then `sign_ins.py` for the Host's own sign-in, then `first_request.py`, which sends one request and one response through the API
-    and looks for them in the event log. All three were rehearsed against a mock, not run on AWS. They record and track; nothing carries an action out yet. To build: that step, one action at a time; `answer_days`
+    and looks for them in the event log. The API was deployed on 2026-12-28 as stack `ts-api`; the sign-in and the first request have
+    not succeeded there yet. They record and track; nothing carries an action out yet. To build: that step, one action at a time; `answer_days`
     from the owner's settings, and a timer that logs `WorkflowTimedOut` and expires what is overdue; `Connected` or `Permissions` wired in `app.from_env` (it uses `Default`); the registry, without
     which the owner cannot ask a TrustedSender anything; a partner on a grant for actions about an address; an index for `list`,
     which reads every request of a party; and a generic response template. The two
@@ -466,8 +469,7 @@ the owner.
     `OWN_DOMAINS`. It needs an SES configuration set whose TlsPolicy is REQUIRE; `ses_identity.py` names `yo-ai-tls-required`, which did not
     exist in the account until it was created by hand on 2026-12-26. With `SEND_STORE_TABLE` set it keeps each send in the DynamoDB send store
     (`send-store-template.yaml`, `dynamodb_send_store.py`): a repeat is recognised after a restart, and `normalize_event` maps a bounce's SES id
-    back to its task and message. Items expire after `RetentionDays` (default 90); a bounce later than that is not mapped. Open: deploy the table
-    and send once with it; the store is not yet used by bounce and complaint logging, which is still to be built; decide whether `send_one.py`
+    back to its task and message. Items expire after `RetentionDays` (default 90); a bounce later than that is not mapped. Open: decide whether `send_one.py`
     stays once a Lambda sends; give the sender a writer role limited to this table.
 
 ## Repository, documentation and hosting

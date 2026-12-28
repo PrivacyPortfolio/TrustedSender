@@ -4,9 +4,10 @@
     python package_lambda.py                  # x86_64, Python 3.13
     python package_lambda.py --arch arm64     # then deploy with the Architecture parameter set to arm64
     python package_lambda.py --sent-archive   # build/sent-archive instead, for sent-archive-template.yaml
+    python package_lambda.py --feedback       # build/feedback instead, for feedback-lambda-template.yaml
 
 It copies the modules the handlers import (an allow-list, so race_check.py stays out) and dictionary.source.json, then installs PyJWT and cryptography as Linux wheels for the Lambda runtime. pip
-reaches PyPI. boto3 comes with the Lambda runtime; confluent-kafka belongs to the forwarder, not these functions.
+reaches PyPI. boto3 comes with the Lambda runtime; confluent-kafka belongs to the forwarder and segno to sign_ins.py, not these functions.
 """
 import argparse
 import os
@@ -32,8 +33,11 @@ INTAKE = os.path.join(REPO, "code", "EmailAnalysis", "intake")
 ARCHIVE_MODULES = {INTAKE: ["sent_archive", "sns_intake"], os.path.dirname(INTAKE): ["trust_classifier"],
                    SERVICE: ["dynamodb_store", "idmint", "sent_log", "trusted_sender_service"]}
 ARCHIVE_REQUIREMENTS = ["dkimpy", "dnspython"]
+# What feedback_log imports. No library beyond what the Lambda runtime has.
+FEEDBACK_MODULES = {INTAKE: ["feedback_log", "sns_intake"],
+                    SERVICE: ["dynamodb_send_store", "dynamodb_store", "idmint", "sent_log", "transport_adapter", "trusted_sender_service"]}
 PLATFORM = {"x86_64": "manylinux2014_x86_64", "arm64": "manylinux2014_aarch64"}
-SKIP_REQUIREMENTS = {"boto3", "confluent-kafka"}
+SKIP_REQUIREMENTS = {"boto3", "confluent-kafka", "segno"}
 
 
 def requirements() -> list[str]:
@@ -61,9 +65,14 @@ def main(argv=None) -> int:
     ap.add_argument("--arch", choices=sorted(PLATFORM), default="x86_64")
     ap.add_argument("--python-version", default="3.13", help="the Lambda runtime's version (template.yaml says python3.13)")
     ap.add_argument("--sent-archive", action="store_true", help="build the Lambda that logs archived sent mail")
-    ap.add_argument("--out", help="default: build/lambda, or build/sent-archive, next to this file")
+    ap.add_argument("--feedback", action="store_true", help="build the Lambda that logs bounces, complaints and deliveries")
+    ap.add_argument("--out", help="default: a folder in build/, next to this file")
     args = ap.parse_args(argv)
-    args.out = args.out or os.path.join(HERE, "build", "sent-archive" if args.sent_archive else "lambda")
+    args.out = args.out or os.path.join(HERE, "build", "feedback" if args.feedback else "sent-archive" if args.sent_archive else "lambda")
+    if args.feedback:
+        copy_modules(FEEDBACK_MODULES, args.out)
+        print(f"{args.out}: {len(os.listdir(args.out))} entries")
+        return 0
     copy_modules(ARCHIVE_MODULES if args.sent_archive else MODULES, args.out)
     if args.sent_archive:
         subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--target", args.out, "--no-deps", "--no-compile",
