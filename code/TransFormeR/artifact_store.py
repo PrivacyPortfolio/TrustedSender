@@ -13,8 +13,12 @@ script that receives the form, the email template that is sent. An artifact that
 version; one that did not keeps both. A set gets a new version when any member changes, so a set version says exactly what was
 rendered, what was collected and what processed it. `restore` writes back the bytes, not a copy made from a description.
 
+A cookie export (cookies.txt or JSON) given with the page is turned into a list of what each cookie is and does. Its values are
+credentials, so they are never kept: see cookie_report.py. Everything else is kept as it is, so a page that was saved while signed
+in still holds what it showed.
+
 What it cannot rebuild it says: a file that was not given, or one that the page loads from another site, is listed in the set
-as missing or external. The values filled into one person's page or email are not kept here.
+as missing or external. The values filled into one person's email are not kept here.
 
 Each set version holds the hash of the one before, and `verify` checks the chain and every file. Someone who can write to the
 store could still rebuild the whole chain, so note the newest hash that
@@ -33,6 +37,7 @@ from urllib.parse import unquote, urlsplit
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.realpath(os.path.join(HERE, "..", ".."))
 sys.path.insert(0, os.path.join(HERE, "..", "TrustedSenderService"))
+import cookie_report  # noqa: E402
 import idmint  # noqa: E402
 import page_parts  # noqa: E402
 
@@ -82,6 +87,14 @@ class Store:
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "xb") as f:
             f.write(data)
+
+    def cookie_key(self) -> bytes:
+        """A secret of this store, so that the marks of cookie values mean nothing anywhere else."""
+        path = self._path("cookie.key")
+        if not os.path.exists(path):
+            self._write_new(path, os.urandom(32))
+        with open(path, "rb") as f:
+            return f.read()
 
     def _json(self, *parts):
         with open(self._path(*parts), encoding="utf-8") as f:
@@ -269,6 +282,14 @@ def capture(store: Store, set_name: str, files: list, *, source="", at=None) -> 
         taken.add(name)
         with open(path, "rb") as f:
             data = f.read()
+        cookies = cookie_report.read(data)
+        if cookies is not None:
+            stem = os.path.splitext(name)[0]
+            site = urlsplit(source).hostname or ""
+            found = cookie_report.describe(cookies, store.cookie_key(), site, datetime.fromisoformat(when(at).replace("Z", "+00:00")).timestamp())
+            members.append({"role": f"cookies:{stem}", "kind": "cookies", "file": f"parts/{stem}.cookies.json", "data": dump(found),
+                            "details": cookie_report.summary(found)})
+            return
         if not is_html(name):
             members.append({"role": f"{kind or KINDS.get(os.path.splitext(name)[1].lower(), 'file')}:{name}", "file": name, "data": data,
                             "kind": kind or KINDS.get(os.path.splitext(name)[1].lower(), "file")})

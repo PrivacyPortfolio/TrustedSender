@@ -216,6 +216,58 @@ class Storing(Base):
             self.assertEqual(st.main([*args, "find", "../../x"]), 1)
 
 
+class Cookies(Base):
+    SESSION, SHARED = "s3ss10n-secret-value", "id-4f9a8b7c6d5e"
+
+    def lines(self, shared=None):
+        rows = [(".shop.example", "/", "TRUE", "1830000000", "uid", shared or self.SHARED), ("#HttpOnly_www.shop.example", "/", "TRUE", "0", "session", self.SESSION),
+                (".ads.example", "/", "FALSE", "1900000000", "aid", shared or self.SHARED), (".ads.example", "/", "TRUE", "1900000000", "who", "me%40home.example"),
+                ("shop.example", "/", "FALSE", "1830000000", "theme", "dark")]
+        return "".join("\t".join((d, "TRUE", p, s, e, n, v)) + "\n" for d, p, s, e, n, v in rows)
+
+    def capture_cookies(self, text, at=T1, name="export.txt"):
+        self.write("site/" + name, text)
+        return st.capture(self.store, "shop", [self.path("site/" + name)], source="https://www.shop.example/a", at=at)[0]
+
+    def test_values_are_described_and_never_kept(self):
+        m = self.capture_cookies("# Netscape HTTP Cookie File\n" + self.lines())
+        rows = {r["name"]: r for r in json.loads(self.store.bytes_of(m["members"]["cookies:export"]["sha256"]))}
+        self.assertEqual({n: r["value_looks_like"] for n, r in rows.items()},
+                         {"uid": "identifier", "session": "identifier", "aid": "identifier", "who": "holds an email address", "theme": "short"})
+        self.assertEqual({n: r["third_party"] for n, r in rows.items()}, {"uid": False, "session": False, "aid": True, "who": True, "theme": False})
+        self.assertEqual((rows["session"]["http_only"], rows["session"]["lasts_days"], rows["uid"]["until"]), (True, None, "2027-12-28"))
+        details = self.store.artifact(m["members"]["cookies:export"]["artifact_id"])["details"]
+        self.assertEqual((details["same_value_on"], details["third_party"], details["hold_an_email_address"]), ([["ads.example", "shop.example"]], 2, ["who"]))
+        self.assertNotIn("value_mark", rows["theme"])                      # a short value could be guessed from its mark
+        for folder, _, names in os.walk(self.store.folder):
+            for name in names:
+                with open(os.path.join(folder, name), "rb") as f:
+                    data = f.read()
+                for value in (self.SESSION, self.SHARED, "me%40home", "me@home", "dark"):
+                    self.assertNotIn(value.encode(), data, name)
+
+    def test_the_json_that_extensions_export_is_read_the_same_way(self):
+        rows = [{"name": "uid", "value": self.SHARED, "domain": ".shop.example", "path": "/", "secure": True, "httpOnly": False, "sameSite": "lax", "expirationDate": 1830000000.5}]
+        for doc in (rows, {"cookies": rows}):
+            found = importer.st.cookie_report.read(json.dumps(doc).encode())
+            self.assertEqual((found[0]["name"], found[0]["same_site"], found[0]["expires"]), ("uid", "lax", 1830000000.5))
+        for other in (b"[]", b"{}", b'[{"name": "a"}]', b"plain text", b"a\tb\n", b"<html>"):
+            self.assertIsNone(importer.st.cookie_report.read(other), other)
+
+    def test_an_export_without_its_header_is_not_kept_raw(self):
+        m = self.capture_cookies("copied from my browser\n" + self.lines())
+        self.assertEqual(list(m["members"]), ["cookies:export"])
+
+    def test_an_identifier_that_lasts_has_the_same_mark_and_another_store_another_mark(self):
+        mark = lambda store, m: [r["value_mark"] for r in json.loads(store.bytes_of(m["members"]["cookies:export"]["sha256"])) if r["name"] == "uid"][0]
+        one, two = self.capture_cookies(self.lines()), self.capture_cookies(self.lines(), at=T2)
+        self.assertEqual(mark(self.store, one), mark(self.store, two))
+        self.assertNotEqual(mark(self.store, one), mark(self.store, self.capture_cookies(self.lines("id-other9a8b7c"), at=T3)))
+        other = st.Store(self.path("other"))
+        self.write("site/export.txt", self.lines())
+        self.assertNotEqual(mark(self.store, one), mark(other, st.capture(other, "shop", [self.path("site/export.txt")])[0]))
+
+
 class Importing(Base):
     MAPPING = {"placeholders": {"FNAME": "CTP_contact_name", "company": "CP_org_name", "ref": "", "mystery": ""}, "text": {"Example Inc": "CP_org_name"}}
 

@@ -21,6 +21,7 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 PY = sys.executable
 DISCOVER = [PY, "-m", "unittest", "discover", "-s", "tests"]  # each component keeps its tests in its own tests/ folder
 CHECKS = [
+    ("Private content check tests", ".", DISCOVER),
     ("dictionary lint", "code/data-dictionary", [PY, "dictlint.py"]),
     ("artifact sets", "code/data-dictionary", [PY, "setcheck.py"]),
     ("set checker tests", "code/data-dictionary", DISCOVER),
@@ -113,6 +114,9 @@ def main(argv=None) -> int:
         SKIPPED.append("TransFormeR browser test")
     for line in SKIPPED:
         print("skip " + line)
+    import check_private
+    for where, what in check_private.in_repository():       # advice, not a failure: the pre-push hook is what stops it
+        print(f"look {where}: {what}")
     if failed:
         print(f"\n{failed} check(s) failed.")
     elif SKIPPED:
