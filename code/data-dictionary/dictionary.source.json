@@ -1,6 +1,6 @@
 {
   "$comment": "Source of truth. Placeholder keys are GENERATED from this file by dictlint.py; never hand-edit a generated list. Semver: MINOR = additions, MAJOR = removal/rename/meaning change, PATCH = wording. Released keys are deprecated, never repurposed.",
-  "dictionaryVersion": "3.8.0",
+  "dictionaryVersion": "3.9.0",
   "budget": {
     "maxPlaceholderKeys": 96,
     "maxEventTypes": 32,
@@ -1034,7 +1034,8 @@
     "IDS: a primary ID locates one object and is minted only by the module named in idKinds, from a random source, never derived from PII. A composite ID resolves to a tuple of primary IDs and is never a key; it is at least as restricted as its most restricted component. Visibility is public, private or secret.",
     "FOUND ADDRESSES: an address the system finds is added to a Registration as found and its contact is asked to confirm it (a confirm-address request). It carries no trust until confirmed; a SenderDeclared by a representative records the confirmation.",
     "THREADS: being copied on a message registers nobody. An unregistered address that answers in a thread is let in only if it was a recipient of the earlier message and that message is recent: 30 days, unless the deployment sets another limit.",
-    "SIGN-IN CODES: a sign-in code that authenticates is never held, because it expires. It is classified restrict: the owner sees it and no agent may read it. The owner is told of every code, because one they did not ask for may mean that someone else is signing in."
+    "SIGN-IN CODES: a sign-in code that authenticates is never held, because it expires. It is classified restrict: the owner sees it and no agent may read it. The owner is told of every code, because one they did not ask for may mean that someone else is signing in.",
+    "SIGN-IN CODES FOR AGENTS: this replaces the SIGN-IN CODES rule above where they differ. A code that authenticates is still never held, and is classified restrict. (1) Expected: before signing in, an agent records the service, the workflow and a time limit of 10 minutes, unless the deployment sets another. A code from that service, authenticated and in time, goes to that agent at once, for the agent's own accounts only, and RecordAccessed is logged. (2) Unexpected: no agent may read it and the owner is alerted, because someone else may be signing in. (3) Always the owner's: password resets, changes to recovery details or security settings, and payments, expected or not. What cannot be matched with certainty is unexpected."
   ],
   "changelog": [
     {
@@ -1312,6 +1313,13 @@
         "replace requests.kinds",
         "replace requests.$comment",
         "replace events.RequestRecorded.meaning"
+      ]
+    },
+    {
+      "version": "3.9.0",
+      "changes": [
+        "Merged sign-in-codes.patch.json: 1 change(s).",
+        "replace principles"
       ]
     }
   ],

@@ -241,6 +241,11 @@ yours to do or decide. What future work should know, but nobody has to fix, is u
     want me to block other senders in your organization from sending me email?" Choices like that are the contact's to
     answer, not defaults to build in. Open: the questions, who sends them, how an answer is recorded, and what applies until
     they are settled. Related: 42, 75.
+    The workflow also offers a **signature agreement**, so that sign-in codes and CAPTCHAs are not needed between the two sides
+    (maintainer). Its terms: the owner publishes the agent's public key and the agent signs every request; the partner accepts that
+    signature in place of CAPTCHAs and codes, for named actions and limits; either side can cancel at any time, and both keep a
+    log. The onboarding form's `providesFrictionlessControls` question is where it starts. It needs the partner to agree and to
+    configure its side. Web Bot Auth (HTTP Message Signatures, RFC 9421), still a draft, is the likely format for web traffic.
 91. **Delete: placeholder** (maintainer). Not one operation but a workflow that starts with a request, from a Sender, the owner, an
     agent or anyone else, and carries legal obligations. Do not build a delete operation until the workflow is designed. It
     has to be reconciled with Object Lock (47), the append-only log (59) and erasure (64).
@@ -329,7 +334,8 @@ the owner.
       address and asks the contact to confirm it (a `confirm-address` request).
     - Withhold a send to a found or unregistered address: `registry.withhold_reason()` gives the reason, from the statuses the
       owner sends to. Left: call it before sending, keep the owner's setting somewhere, and log `SendWithheld`.
-    - Recognize sign-in codes and classify them `restrict`; let in thread answers by the 30-day rule; read `onBehalfOf` (87, 69).
+    - Recognize sign-in codes and classify them `restrict`. Then build expected codes (the SIGN-IN CODES FOR AGENTS rule in the dictionary): an
+      agent records the service, the workflow and a time limit, and gets only the code that matches. Never store the code in an event. Also let in thread answers by the 30-day rule; read `onBehalfOf` (87, 69).
     - Log SES deliveries and delays as `MessageDelivered`, together with a Lambda for bounces and complaints, which `run_queue.py`
       still handles by hand (13).
     - Copy all mail sent from Google to the capture address and fill in `forwards` and `recipientStanding` on `EmailSent`. A second,
@@ -346,6 +352,12 @@ the owner.
     for which action, how long each action may take before `WorkflowTimedOut`, and a generic response template. The two
     `trustedsender-request-response` pages answer only "become a TrustedSender", are the same page but for a `Message-ID` tag, and
     say that new addresses are added automatically and that a tracking pixel is used; both statements are out of date (*maintainer*).
+
+94. **"Don't ask again during this workflow"** (maintainer). Standing permission for an agent lasts for one workflow. It is not part of
+    the request routes. Proposed, not decided: a permission component beside `authorizer.py`, not inside it, because the gateway's
+    authorizer runs before the route, is not given the message, and its answer can be cached and reused for other requests. It
+    answers yes, no or ask the owner, for an agent, an action, a partner and a workflow, and is called by the API, the sender and
+    the expected-code check alike. The system issues the workflow id; an agent cannot claim, extend or reuse one.
 
 ## API, authentication and policy
 
