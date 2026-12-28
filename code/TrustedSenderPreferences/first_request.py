@@ -1,6 +1,6 @@
 """The first end-to-end test: one request and one response, through the deployed API and into the real event log.
 
-    python first_request.py --stack ts-api --seal-key <the KMS key sign_ins.py used> --key-file <the Host's key file>
+    python first_request.py --stack ts-api --key-stack ts-capture
 
 A made-up TrustedSender asks the Host to correct a record; it waits on the Host; the Host accepts it and finishes it; the
 TrustedSender reads the answer. Then every step is looked for in the event log. The TrustedSender is created for this and
@@ -99,14 +99,16 @@ def run(inst, host) -> None:
 def main(argv=None) -> int:  # pragma: no cover - needs AWS
     import boto3
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--stack", required=True)
-    ap.add_argument("--seal-key", required=True)
-    ap.add_argument("--key-file", required=True)
-    ap.add_argument("--region", default="us-east-1")
+    sign_ins.add_arguments(ap)
     args = ap.parse_args(argv)
-    host = api_client.ApiClient.from_file(args.key_file, getpass.getpass("Your passphrase: "))
+    if not os.path.exists(args.key_file):
+        raise SystemExit(f"There is no sign-in at {args.key_file}: run sign_ins.py first, until it says Done.")
     try:
-        run(sign_ins.Installation(boto3.Session(region_name=args.region), args.stack, args.seal_key), host)
+        host = api_client.ApiClient.from_file(args.key_file, getpass.getpass("Your passphrase: "))
+    except ValueError:
+        raise SystemExit("That passphrase does not open the file.")
+    try:
+        run(sign_ins.Installation(boto3.Session(region_name=args.region), args.stack, args.key_stack), host)
     except (Failed, PermissionError) as e:
         print(f"\nStopped: {e}")
         return 1

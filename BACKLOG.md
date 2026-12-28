@@ -354,7 +354,8 @@ the owner.
     not deployed: `request_routes.py` and `code/TrustedSenderService/request_desk.py`, which has the rules for who may ask and who
     answers. To deploy them: `template.yaml` with `api_parameters.py` (two deploys: the second needs the first one's address and key),
     then `sign_ins.py` for the Host's own sign-in, then `first_request.py`, which sends one request and one response through the API
-    and looks for them in the event log. All three were rehearsed against a mock, not run on AWS. They record and track; nothing carries an action out yet. To build: that step, one action at a time; `answer_days`
+    and looks for them in the event log. The API was deployed on 2026-12-28 as stack `ts-api`; the sign-in and the first request have
+    not succeeded there yet. They record and track; nothing carries an action out yet. To build: that step, one action at a time; `answer_days`
     from the owner's settings, and a timer that logs `WorkflowTimedOut` and expires what is overdue; `Connected` or `Permissions` wired in `app.from_env` (it uses `Default`); the registry, without
     which the owner cannot ask a TrustedSender anything; a partner on a grant for actions about an address; an index for `list`,
     which reads every request of a party; and a generic response template. The two

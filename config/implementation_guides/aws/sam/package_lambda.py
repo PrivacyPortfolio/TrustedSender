@@ -7,7 +7,7 @@
     python package_lambda.py --feedback       # build/feedback instead, for feedback-lambda-template.yaml
 
 It copies the modules the handlers import (an allow-list, so race_check.py stays out) and dictionary.source.json, then installs PyJWT and cryptography as Linux wheels for the Lambda runtime. pip
-reaches PyPI. boto3 comes with the Lambda runtime; confluent-kafka belongs to the forwarder, not these functions.
+reaches PyPI. boto3 comes with the Lambda runtime; confluent-kafka belongs to the forwarder and segno to sign_ins.py, not these functions.
 """
 import argparse
 import os
@@ -37,7 +37,7 @@ ARCHIVE_REQUIREMENTS = ["dkimpy", "dnspython"]
 FEEDBACK_MODULES = {INTAKE: ["feedback_log", "sns_intake"],
                     SERVICE: ["dynamodb_send_store", "dynamodb_store", "idmint", "sent_log", "transport_adapter", "trusted_sender_service"]}
 PLATFORM = {"x86_64": "manylinux2014_x86_64", "arm64": "manylinux2014_aarch64"}
-SKIP_REQUIREMENTS = {"boto3", "confluent-kafka"}
+SKIP_REQUIREMENTS = {"boto3", "confluent-kafka", "segno"}
 
 
 def requirements() -> list[str]:

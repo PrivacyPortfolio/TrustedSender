@@ -11,6 +11,7 @@ import tempfile
 import threading
 import time
 import unittest
+from email.utils import formatdate
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from unittest import mock
 
@@ -37,6 +38,11 @@ if boto3:
     sys.path.insert(0, os.path.join(sign_ins.REPO, "config", "implementation_guides", "aws", "sam"))
     import api_parameters
 
+try:
+    import segno
+except ImportError:  # pragma: no cover
+    segno = None
+
 PASSPHRASE = "a long made-up passphrase"
 
 
@@ -46,13 +52,14 @@ class FakeCloudFormation:
             pass
 
     def __init__(self):
-        self.stacks = {}
+        self.stacks, self.ahead = {}, 0
 
     def describe_stacks(self, StackName):
         if StackName not in self.stacks:
             raise self.exceptions.ClientError(f"Stack with id {StackName} does not exist")
         params, outputs = self.stacks[StackName]
-        return {"Stacks": [{"StackStatus": "CREATE_COMPLETE", "Parameters": [{"ParameterKey": k, "ParameterValue": v} for k, v in params.items()],
+        date = formatdate(time.time() - self.ahead, usegmt=True)
+        return {"ResponseMetadata": {"HTTPHeaders": {"date": date}}, "Stacks": [{"StackStatus": "CREATE_COMPLETE", "Parameters": [{"ParameterKey": k, "ParameterValue": v} for k, v in params.items()],
                             "Outputs": [{"OutputKey": k, "OutputValue": v} for k, v in outputs.items()]}]}
 
 
@@ -112,6 +119,7 @@ class Stack:
         self.system = idmint.mint_entity_id()
         cfn = session.cfn.stacks
         cfn["ev"] = ({}, {"EventsTableName": "events"})
+        cfn["cap"] = ({}, {"CaptureKeyArn": self.seal})
         cfn["arch"] = ({"SystemEntityId": self.system}, {})
 
     def deploy(self, params):
@@ -129,16 +137,15 @@ class Phone:
     """An authenticator app: reads the key off the screen, and gives a new code each time it is asked."""
 
     def __init__(self, screen, now_s):
-        self.screen, self.start, self.n, self.wrong = screen, now_s, 0, 0
+        self.screen, self.start, self.n, self.wrong = screen, now_s, 0, []
 
     def now_ms(self):
         return (self.start + 30 * self.n) * 1000
 
     def __call__(self, prompt):
         if self.wrong:
-            self.wrong -= 1
-            return "abc"
-        key = re.search(r"key:\s+([A-Z2-7]+)", self.screen.getvalue()).group(1)
+            return self.wrong.pop(0)
+        key = re.search(r"phone key:\s+([A-Z2-7 ]+)\n", self.screen.getvalue()).group(1).replace(" ", "")
         self.n += 1
         return totp.hotp(base64.b32decode(key + "=" * (-len(key) % 8)), (self.start + 30 * self.n) // 30)
 
@@ -170,14 +177,14 @@ class World(unittest.TestCase):
     def deploy_twice(self):
         self.stack.deploy(self.parameters())
         self.stack.deploy(self.parameters())
-        self.inst = sign_ins.Installation(self.session, "api", self.stack.seal, s.DICTIONARY)
+        self.inst = sign_ins.Installation(self.session, "api", "cap", s.DICTIONARY)
 
-    def host_file(self, name="host.json", phrases=(PASSPHRASE, PASSPHRASE), wrong=0):
+    def host_file(self, name="host.json", phrases=(PASSPHRASE, PASSPHRASE), wrong=(), show=lambda uri: None):
         path, phrases = os.path.join(self.dir.name, name), iter(phrases)
         self.phone = Phone(self.screen, int(time.time()) - 600)
-        self.phone.wrong = wrong
+        self.phone.wrong = list(wrong)
         with contextlib.redirect_stdout(self.screen):
-            sign_ins.create_host_sign_in(self.inst, path, ask=self.phone, ask_secret=lambda _: next(phrases), now_ms=self.phone.now_ms)
+            sign_ins.create_host_sign_in(self.inst, path, ask=self.phone, ask_secret=lambda _: next(phrases), now_ms=self.phone.now_ms, show=show)
         return path
 
     def host(self):
@@ -234,7 +241,7 @@ class HostSignIn(World):
         self.deploy_twice()
 
     def test_it_is_a_person_with_the_owner_role_and_both_steps_are_logged(self):
-        path = self.host_file(wrong=2)
+        path = self.host_file()
         with open(path, encoding="utf-8") as f:
             doc = json.load(f)
         client = self.inst.clients.get(doc["client_id"])
@@ -272,16 +279,89 @@ class HostSignIn(World):
         with self.assertRaisesRegex(SystemExit, "second deploy"):
             self.host_file("other.json")
 
-    def test_wrong_codes_stop_it_before_it_has_any_power(self):
-        with self.assertRaisesRegex(SystemExit, "Too many"):
-            self.host_file(wrong=4)
-        [doc] = self.clients().values()
-        self.assertEqual(doc["status"], "pending_mfa")
+    def test_wrong_codes_cost_no_tries_and_say_what_to_do(self):
+        with mock.patch.object(oauth_clients.DynamoClientStore, "save", autospec=True, side_effect=oauth_clients.DynamoClientStore.save) as save:
+            self.host_file(wrong=["abc", "12345", *["000000"] * 6])
+        self.assertEqual(save.call_count, 3)                                   # both codes and the scopes: no failure was counted
+        self.assertEqual(self.screen.getvalue().count("Type the 6 digits"), 2)
+        self.assertEqual(self.screen.getvalue().count("delete any older TrustedSender entry"), 6)
+
+    def test_what_is_wrong_with_a_code_is_told_apart(self):
+        secret, now = b"0123456789abcdefghij", 1_900_000_000
+        step = totp.step_at(now)
+        for code, used, words in ((totp.hotp(secret, step), step, "already used"), (totp.hotp(secret, step - 4), -1, "120 seconds"),
+                                  (totp.hotp(secret, step + 3), step, "90 seconds"), (totp.hotp(b"another entry", step), -1, "not from this entry")):
+            self.assertIn(words, sign_ins._why_not(secret, code, now, used))
+
+    def test_the_same_code_twice_is_not_accepted(self):
+        phone_calls, real = [], Phone.__call__
+
+        def repeat(phone, prompt):
+            phone_calls.append(phone_calls[0] if len(phone_calls) == 1 else real(phone, prompt))
+            return phone_calls[-1]
+        with mock.patch.object(Phone, "__call__", repeat):
+            self.host_file()
+        self.assertIn("already used", self.screen.getvalue())
+
+    def test_a_code_that_runs_out_is_asked_for_again_but_not_for_ever(self):
+        with mock.patch.object(sign_ins.Onboarding, "confirm_mfa", side_effect=sign_ins.OnboardingError("mfa_failed")) as tries, \
+                self.assertRaisesRegex(SystemExit, "Start again"):
+            self.host_file()
+        self.assertLess(tries.call_count, 5)                                   # five would lock it
         self.assertEqual(self.events("RepresentativeChanged") + self.events("ClientChanged"), [])
+
+    def test_a_clock_that_is_off_stops_it_before_anything_is_made(self):
+        for ahead, word in ((45, "ahead"), (-45, "behind")):
+            self.session.cfn.ahead = ahead
+            self.inst = sign_ins.Installation(self.session, "api", "cap", s.DICTIONARY)
+            with self.assertRaisesRegex(SystemExit, f"4[4-6] seconds {word}"):
+                self.host_file()
+        self.assertEqual(self.clients(), {})
+
+    def test_the_picture_is_deleted_when_it_worked_and_when_it_did_not(self):
+        shown, deleted = [], []
+
+        def show(uri):
+            shown.append(uri)
+            return lambda: deleted.append(uri)
+        self.host_file(show=show)
+        with mock.patch.object(Phone, "__call__", side_effect=KeyboardInterrupt), self.assertRaises(KeyboardInterrupt):
+            self.host_file("other.json", show=show)
+        self.assertEqual((len(shown), deleted), (2, shown))
+        self.assertTrue(shown[0].startswith("otpauth://totp/"))
+
+    @unittest.skipIf(segno is None, "needs segno")
+    def test_the_picture_is_a_real_file_only_until_it_is_deleted(self):
+        opened = []
+
+        def look(path):
+            with open(path, "rb") as f:
+                opened.append((path, f.read(8)))
+            return True
+        with mock.patch.object(sign_ins.sys, "platform", "linux"), \
+                mock.patch.object(sign_ins.webbrowser, "open", side_effect=lambda url: look(url.removeprefix("file://"))):
+            delete = sign_ins._show_picture("otpauth://totp/x?secret=ABCDEFGH")
+            [(path, start)] = opened
+            self.assertEqual(start, b"\x89PNG\r\n\x1a\n")
+            self.assertTrue(os.path.exists(path))
+            delete()
+            self.assertFalse(os.path.exists(path))
+        with mock.patch.object(sign_ins.sys, "platform", "linux"), \
+                mock.patch.object(sign_ins.webbrowser, "open", side_effect=lambda url: opened.append((url.removeprefix("file://"), b""))):
+            self.assertIsNone(sign_ins._show_picture("otpauth://totp/x?secret=ABCDEFGH"))      # nothing could open it
+        self.assertFalse(os.path.exists(opened[-1][0]))
+
+    def test_a_stack_without_the_key_is_named(self):
+        with self.assertRaisesRegex(SystemExit, "stack ev has no CaptureKeyArn"):
+            sign_ins.Installation(self.session, "api", "ev", s.DICTIONARY)
+
+    def test_the_picture_library_stays_out_of_the_lambda(self):
+        import package_lambda
+        self.assertFalse([r for r in package_lambda.requirements() if r.startswith("segno")])
 
     def test_it_is_not_ready_after_one_deploy(self):
         self.session.cfn.stacks["api"][0]["TokenPublicJwks"] = "[]"
-        self.assertFalse(sign_ins.Installation(self.session, "api", self.stack.seal, s.DICTIONARY).ready)
+        self.assertFalse(sign_ins.Installation(self.session, "api", "cap", s.DICTIONARY).ready)
 
 
 class FirstRequest(World):
