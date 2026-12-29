@@ -56,30 +56,28 @@ yours to do or decide. What future work should know, but nobody has to fix, is u
     copy. The bytes stay outside the repo, because they can hold personal data.
     Built, tested against mocks only: `sent_log.py` (send with a blind copy, log `EmailSent`) and `sent_archive.py`
     (log `SentEmailArchived`; log hand-sent copies as sent). The AWS side is `config/implementation_guides/aws/sam/
-    capture-template.yaml` (deployed 2026-12-25 as stack `ts-capture`, with `ExistingRuleSetName=INBOUND_MAIL` because WorkMail's rule
+    capture-template.yaml` (deployed 2026-12-25 as stack `ts-capture`, with `ExistingRuleSetName=INBOUND_MAIL` because another mail service's rule
     set is the one active in us-east-1): its own bucket and key, receipt rule, queue, dead-letter queue and alarm. Setting its rule set active and adding the MX record stay by hand. Only one rule set can be active per region; where one is
-    already active (WorkMail's `INBOUND_MAIL`), `ExistingRuleSetName` adds the rule to it instead of creating a set. Saving the same rule in the console failed
-    with "Could not write to bucket" against `yo-ai-mail`; the cause is unknown; the stack wrote to its own bucket at once. Verified with real mail: a
+    already active (`INBOUND_MAIL`), `ExistingRuleSetName` adds the rule to it instead of creating a set. Saving the same rule in the console failed
+    with "Could not write to bucket" against an older bucket; the cause is unknown; the stack wrote to its own bucket at once. Verified with real mail: a
     message to the capture address is stored and announced on the queue, and a message sent through SES with a blind copy to it arrives with
     `Message-ID` `<id@email.amazonses.com>` in both copies. The SES setup notice (`AMAZON_SES_SETUP_NOTIFICATION`) is also announced on the queue
     whenever the rule is created or changed; `sent_archive.py` refuses it, so it ends in the dead-letter queue: purge it by hand, or accept it quietly if
     that ever becomes noise. The step
     runs as a Lambda, `sent-archive-template.yaml` (package it with `package_lambda.py --sent-archive`), deployed as stack `ts-sent-archive`
     and proven on real AWS on 2026-12-27; `run_queue.py --handler sent_archive` is no longer needed. Left: a check that hand-sent mail is
-    DKIM-signed for an own domain. The capture rule lives in WorkMail's rule set, which must outlive WorkMail (March 31, 2027) or be replaced.
+    DKIM-signed for an own domain. The capture rule lives in the rule set of a mail service that ends on March 31, 2027: it must outlive that or be replaced.
     Alerts: `alarm-topic-template.yaml` creates an SNS topic with an email subscription (the address is a deploy parameter, never stored); pass its
     `AlertTopicArn` as `AlarmTopicArn` to the capture stack so the dead-letter alarm reaches a person. The subscription needs one confirmation click.
     `code/EmailAnalysis/intake/dead_letters.py` shows what is in the dead-letter queue (SQS id, receive count, SES message id; no address or body) and, with
     `--purge --yes`, empties it; it refuses a queue not named DeadLetter. The SES setup notice ends up there once.
-29. **Two files link to a page that is gone.** The landing page `unsubscribe.html` and `TrustedSender.md` link to
-    `trustedsender-unsubscribe-form.html`. The page is now `trustedsender-universal-unsubscribe.html`. Fix the links.
 38. **`Code.gs` and the unsubscribe payloads.** `code/FormIntake/Code.gs` hashes token fields but would store a
     `registrationId` as sent; the dictionary marks `registration-id` as public. The new universal-unsubscribe pages send
     `contactEmail` and `token`. Check what `Code.gs` does with them.
 43. **`TransFormeR` does not write `x-endpoint`, `x-schema-ref` or `x-agent-card`** (checked 2026-12-17: `form_render.py`
     has none of them). Let the caller pass them, and leave them out when not given.
 48. **The UI files still call the receipt settings `receiptPdf`**, though the receipt is an HTML page. Found in
-    `form_render.py`, `general-unsubscribe.ui.json`, `v1-my_trustedsender-universal-unsubscribe.ui.json` and the sample
+    `form_render.py`, `general-unsubscribe.ui.json` and the sample
     traces. Rename it (for example `receipt`) together with the generator, tests and samples.
 52. **The general unsubscribe page can report success when nothing was saved** (confirmed 2026-12-17). The script that
     `form_render.py` writes into the page tests the HTTP status (`r.ok`), and Apps Script answers 200 even with
@@ -150,8 +148,9 @@ yours to do or decide. What future work should know, but nobody has to fix, is u
     outside mailbox and check for `dkim=pass` with our domain, then watch DMARC reports. `gate/ses_identity.py` sets up
     Easy DKIM, MAIL FROM and required TLS; its `test-send` defaults to an address on our own domain, so set `RELEASE_TO` to
     an outside mailbox. It has not been run.
-37. **Rewards-Seeker example** (`code/examples/rewards_seeker/`). In memory, sends nothing. It becomes the working
-    end-to-end example when the AWS resources are up (maintainer: within days). Stand-ins to replace: registry, S3, access
+37. **Examples** (`code/examples/`): where an implementer sets up a scenario and tests it. Each folder is one scenario, and `check.py` runs
+    the tests of every folder there. The first is `inbound_message/`: in memory, sends nothing. It becomes the working end-to-end
+    example when the AWS resources are up. Stand-ins to replace: registry, S3, access
     broker, classifier, reply template. Not modeled: Kafka, preferences.
 40. **Registry: create its table, and finish it.** Built in `code/TrustedSenderService/registry.py`, tested in memory and
     against moto; its table is defined in `config/implementation_guides/aws/sam/template.yaml` (`RegistryTable`), not deployed,
@@ -249,6 +248,7 @@ yours to do or decide. What future work should know, but nobody has to fix, is u
     signature in place of CAPTCHAs and codes, for named actions and limits; either side can cancel at any time, and both keep a
     log. The onboarding form's `providesFrictionlessControls` question is where it starts. It needs the partner to agree and to
     configure its side. Web Bot Auth (HTTP Message Signatures, RFC 9421), still a draft, is the likely format for web traffic.
+    A Host's campaign is an artifact set in its private store; the System has no campaign concept (maintainer).
 91. **Delete: placeholder** (maintainer). Not one operation but a workflow that starts with a request, from a Sender, the owner, an
     agent or anyone else, and carries legal obligations. Do not build a delete operation until the workflow is designed. It
     has to be reconciled with Object Lock (47), the append-only log (59) and erasure (64).
@@ -257,15 +257,15 @@ yours to do or decide. What future work should know, but nobody has to fix, is u
 
 No dictionary change is made here. Each item needs a decision first; then it goes in as a pending patch in
 `code/data-dictionary/patches/` applied with `dictpatch.py` (AGENTS.md). The dictionary's own rule: MINOR = additions,
-MAJOR = removal, rename or meaning change, and released keys are never repurposed. Budgets today: 95 of 96 placeholder
-keys, 32 of 32 event types, 23 of 24 action types. The owner's principles, so changes are judged against them: there is
+MAJOR = removal, rename or meaning change, and released keys are never repurposed. Budgets today: 91 of 96 placeholder
+keys, 32 of 32 event types, 22 of 24 action types. The owner's principles, so changes are judged against them: there is
 no absolute trust score; "Preferences" in the API's name means each owner configures their own; the owner negotiates
 with and cultivates senders and does not isolate them; the Mom Rule: some senders are never blocked, only restricted to
 the owner.
 
 74. **Fourth outcome: delivered, restricted to the owner (the Mom Rule).** Decided: `MessageClassified.action` gains the value
     `restrict`. A pending proposal, `message-classified-restrict.patch.json`, adds the value (MINOR: the three existing
-    values keep their meanings; a MAJOR bump would break nine released manifests that require `^3.0.0`). A reader that
+    values keep their meanings; a MAJOR bump would break every released manifest, because each requires `^4.0.0`). A reader that
     does not know an action value must treat the message as not for agents. The trust levels that incremented and
     decremented are dropped: there is no absolute trust score, and a move between sender classes (75) is the logged
     event instead. Open: nothing produces `restrict` (the classifier returns allow, hold and block), and nothing
@@ -357,8 +357,8 @@ the owner.
     not deployed: `request_routes.py` and `code/TrustedSenderService/request_desk.py`, which has the rules for who may ask and who
     answers. To deploy them: `template.yaml` with `api_parameters.py` (two deploys: the second needs the first one's address and key),
     then `sign_ins.py` for the Host's own sign-in, then `first_request.py`, which sends one request and one response through the API
-    and looks for them in the event log. The API was deployed on 2026-12-28 as stack `ts-api`; the sign-in and the first request have
-    not succeeded there yet. They record and track; nothing carries an action out yet. To build: that step, one action at a time; `answer_days`
+    and looks for them in the event log. The API was deployed on 2026-12-28 as stack `ts-api`; the Host's sign-in and the first request
+    passed there on 2026-12-29. They record and track; nothing carries an action out yet. To build: that step, one action at a time; `answer_days`
     from the owner's settings, and a timer that logs `WorkflowTimedOut` and expires what is overdue; `Connected` or `Permissions` wired in `app.from_env` (it uses `Default`); the registry, without
     which the owner cannot ask a TrustedSender anything; a partner on a grant for actions about an address; an index for `list`,
     which reads every request of a party; and a generic response template. The two
@@ -375,11 +375,10 @@ the owner.
 
 95. **Artifacts: one pass over the forms, pages and templates, with TransFormeR** (maintainer: set aside until just before the first end-to-end
     test, which may be only a request and a response). To bring in line with the dictionary's `glossary`:
-    - The contact address: `{{CP_contact_email}}` in templates, never a fixed one. By convention `trustedsender@` the Host's own domain;
-      this Host's landing pages show `trustedsender@yo-ai.ai`, once it is receiving mail.
-    - Names of the Host's own agents, still in three landing pages, three templates and `TrustedSender.md`. The links to an
+    - The contact address: `{{CP_contact_email}}` in templates, never a fixed one. By convention `trustedsender@` the Host's own domain.
+    - Names of the Host's own agents, out of the pages and templates. The links to an
       `agent.json` become the `x-agent-card` tag.
-    - "TrustedSender" alone where the System, the Program or the Campaign is meant.
+    - "TrustedSender" alone where the System or the Program is meant.
     - The out-of-date statements in the request-response pages (93), and the form vendor's embed (18).
     Sets to make, each with a landing page, form, script, handler and send template: registration, universal unsubscribe, general
     unsubscribe, request and response. Registration is made: `sets/registration@1.0.0`, the generic pages
@@ -402,8 +401,7 @@ the owner.
 
 18. **`/trusted-sender/status/{sender_email}` is in the contract and not served.** It puts an email address in the URL, where logs keep it;
     decide whether to drop it in favor of a list of linked addresses. `/unsubscribe` and its form-vendor schema are gone from
-    the contract (maintainer); an unsubscribe is one action among the others. `universal-unsubscribe-page.html` still embeds that
-    vendor's form and names the old alias and address.
+    the contract (maintainer); an unsubscribe is one action among the others.
 22. **Add one end-to-end example:** request, resulting event, response. The policy route can serve as it is.
 42. **Registration intake: deploy it.** Built in `code/TrustedSenderService/registration_intake.py`, in memory only.
     - Decide: acceptance waits until the contact address is verified, which differs from `form-payload-mapping.md`.
@@ -416,7 +414,7 @@ the owner.
     Manager adapter, the router and `GET`/`PUT /trusted-sender/policy/{kind}`, and the DynamoDB and S3 stores. Nothing has
     run against AWS. To decide:
     - `domainEvents.trusted_sender.policy_changed` is unmapped. If it means a change to a gateway policy, map it to
-      `event:MailPolicyChanged`; its source file (`config/conversion_guides/paubox/map-TS-to-Paubox.txt`) is not in the repo.
+      `event:MailPolicyChanged`; its source file is not in the repo.
     - Whether `toSha256` and `appliedSha256` should be public evidence, so a counterparty can check which rules were in force.
     - A separate read decision for policy; today reading needs `change-mail-policy` because `readDecisions` holds only
       `view-activity`.
@@ -484,7 +482,7 @@ the owner.
 
 86. **A real send goes through our own code, and sends are remembered.**
     `code/TrustedSenderService/send_one.py` sends one message through `sent_log.send_and_log` and refuses any recipient or sender outside
-    `OWN_DOMAINS`. It needs an SES configuration set whose TlsPolicy is REQUIRE; `ses_identity.py` names `yo-ai-tls-required`, which did not
+    `OWN_DOMAINS`. It needs an SES configuration set whose TlsPolicy is REQUIRE; `ses_identity.py` names one (`CONFIG_SET`), which did not
     exist in the account until it was created by hand on 2026-12-26. With `SEND_STORE_TABLE` set it keeps each send in the DynamoDB send store
     (`send-store-template.yaml`, `dynamodb_send_store.py`): a repeat is recognised after a restart, and `normalize_event` maps a bounce's SES id
     back to its task and message. Items expire after `RetentionDays` (default 90); a bounce later than that is not mapped. Open: decide whether `send_one.py`
@@ -492,26 +490,24 @@ the owner.
 
 ## Repository, documentation and hosting
 
-12. **Rewrite `config/implementation_guides/aws/hosting-and-dns.md` for implementers and agents.** Remove the history and
-    notes to self. It should read as a guide: one AWS account holds the yo-ai.ai domain (moving from Network Solutions)
-    and TrustedSender, which has no domain of its own, so the three systems (PrivacyPortfolio.com, yo-ai.ai and
-    TrustedSender) stay independent but interoperable. Input needed (*maintainer*): the deployment plan. Record progress in
-    the guide as each step is built.
-24. **Add `SECURITY.md` and `CONTRIBUTING.md`.**
+12. **Write a hosting and DNS guide for implementers and agents.** The old one was one Host's notes and is out of the repo. It should
+    read as a guide: a site, a public API under its own name, SES records, and moving a domain, with `host.example` throughout. Input
+    needed (*maintainer*): the deployment plan. Record progress in the guide as each step is built.
+24. **Add `CONTRIBUTING.md`.** No `SECURITY.md` (maintainer): vulnerability reports are accepted only from TrustedSenders, who know how to
+    reach the Maintainer.
 25. **License.** `LICENSE` is MIT and the copyright holder is not filled in (the maintainer's edit was overwritten).
     Decide whether forms, templates and docs should instead be CC BY 4.0. Question: should the license say names and logos
     are not licensed? Why you might: CC BY 4.0 states that trademark rights are not licensed, MIT says nothing, so a note
-    removes doubt and stops a reuser implying the PrivacyPortfolio, Yo-AI or TrustedSender names mean endorsement. Optional,
+    removes doubt and stops a reuser implying that the name of TrustedSender or of its author means endorsement. Optional,
     and not legal advice.
 26. **Pin dependency versions** (checked 2026-12-17: not done). `jsdom` is pinned, with a lock file; no
     `requirements*.txt` names versions (`boto3`, `moto`, `jsonschema`, `dnspython`, `confluent-kafka`, `PyJWT`,
     `cryptography`).
-27. **Duplicate files still to compare.** `code/TrustedSenderPreferences/my-trustedsender-preferences-api.yaml` and
-    `artifacts/forms/v1-my_trustedsender-universal-unsubscribe.ui.json`. The copies of `dynamodb_store.py` and
+27. **Duplicate files still to compare.** The copies of `dynamodb_store.py` and
     `test_sns_intake.py` under `config/implementation_guides/aws/`, which differ from `code/TrustedSenderService/` and
     `code/EmailAnalysis/intake/tests/` (checked 2026-12-17).
-44. **Hard-coded domains.** Pages, schemas and scripts name `yo-ai.ai` and `privacyportfolio.com`. To run standalone, or as
-    an Intermediary Party, move them into configuration. Idea (maintainer): start with the landing-page folders, renamed
+44. **Hard-coded domains.** Gone from code, tests, guides and pages: they say `host.example`, and a real value comes from the environment, a
+    deploy parameter or the private folder. Left: the two comments in the dictionary (a patch, to be approved). Idea (maintainer): start with the landing-page folders, renamed
     `business_domain` and `platform_domain`; another implementer might use one, or a `branded_domain`. It matters: it
     probably changes the party prefixes (`CP_`, `IP_`, possibly `SP_`). Also in the gate config
     (`gate_mailmanager.py`): a named mailbox as recipient, and a `capture` setting for `journal@`, though the journal is out.
@@ -539,10 +535,8 @@ Nothing here needs fixing. It is context, and decisions already made.
   `x-trusted-sender-tag` and `x-legacy-endpoint` were removed in 3.0.0).
 - State of the checks, 2026-12-17: `check.py` passes; the lint reports 0 errors and 14 warnings.
 
-**Three systems, one AWS account.** PrivacyPortfolio.com, yo-ai.ai and TrustedSender are separate and interoperable. yo-ai.ai also
-hosts the Yo-AI Assurance Platform, which has its own repo and API; its agent card lives on yo-ai.ai, with a copy on
-privacyportfolio.com that points there. TrustedSender has no domain of its own and runs under yo-ai.ai. One AWS account under the
-PrivacyPortfolio organization hosts both.
+**TrustedSender has no domain of its own.** It runs under the Host's domain and AWS account, beside the Host's other systems, which are
+separate and interoperable.
 
 **Decisions on record (maintainer)**
 - All identifiers are UUIDv7; the kinds are guidance. A token is not an identifier but has one.

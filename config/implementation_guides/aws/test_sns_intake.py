@@ -20,22 +20,22 @@ try:
 except ImportError:  # pragma: no cover
     boto3 = None
 
-BUCKET, PREFIX = "yo-ai-test-bucket", "raw/inbound-test/"
+BUCKET, PREFIX = "trustedsender-test-bucket", "raw/inbound-test/"
 MSG_ID = "4rn3m4e5l6v7q8r9s0t1u2v3w4x5y6z7"
-RAW = b"From: Sender <sender@example.org>\r\nTo: test@inbound-test.yo-ai.ai\r\nSubject: Quarterly records\r\nMessage-ID: <abc@example.org>\r\n\r\nhello\r\n"
-SECRETS = ("sender@example.org", "test@inbound-test.yo-ai.ai", "Quarterly records", "hello")
+RAW = b"From: Sender <sender@example.org>\r\nTo: test@inbound-test.host.example\r\nSubject: Quarterly records\r\nMessage-ID: <abc@example.org>\r\n\r\nhello\r\n"
+SECRETS = ("sender@example.org", "test@inbound-test.host.example", "Quarterly records", "hello")
 
 
-def notification(message_id=MSG_ID, recipients=("test@inbound-test.yo-ai.ai",), received=None, truncated=False, extra_headers=()):
+def notification(message_id=MSG_ID, recipients=("test@inbound-test.host.example",), received=None, truncated=False, extra_headers=()):
     received = received if received is not None else "from mail.example.org by mm.amazonaws.com with ESMTPS (version=TLSv1.3 cipher=TLS_AES_256_GCM_SHA384)"
     headers = [{"name": "Received", "value": received}, {"name": "Received", "value": "from laptop by mail.example.org with ESMTP"},
-               {"name": "From", "value": "Sender <sender@example.org>"}, {"name": "To", "value": "test@inbound-test.yo-ai.ai"},
+               {"name": "From", "value": "Sender <sender@example.org>"}, {"name": "To", "value": "test@inbound-test.host.example"},
                {"name": "Subject", "value": "Quarterly records"}, {"name": "Message-ID", "value": "<abc@example.org>"},
-               {"name": "In-Reply-To", "value": "<orig@yo-ai.ai>"}, {"name": "References", "value": "<orig@yo-ai.ai> <mid@example.org>"},
+               {"name": "In-Reply-To", "value": "<orig@host.example>"}, {"name": "References", "value": "<orig@host.example> <mid@example.org>"},
                {"name": "X-Task-Id", "value": "3f2c9a60-1111-4222-8333-444455556666"}, *extra_headers]
     return {"notificationType": "Received",
             "mail": {"timestamp": "2026-11-30T10:00:00.000Z", "source": "sender@example.org", "messageId": message_id,
-                     "destination": ["test@inbound-test.yo-ai.ai"], "headersTruncated": truncated, "headers": headers},
+                     "destination": ["test@inbound-test.host.example"], "headersTruncated": truncated, "headers": headers},
             "receipt": {"timestamp": "2026-11-30T10:00:01.000Z", "recipients": list(recipients), "type": "SNS",
                         "spamVerdict": {"status": "PASS"}, "virusVerdict": {"status": "PASS"}, "spfVerdict": {"status": "FAIL"},
                         "dkimVerdict": {"status": "PASS"}, "dmarcVerdict": {"status": "PASS"}}}
@@ -90,8 +90,8 @@ class ParsingTests(unittest.TestCase):
     @unittest.skipIf(boto3 is None, "boto3 and moto are not installed")
     def test_parse_extracts_alias_candidates_verdicts_and_flags(self):
         p = si.parse(notification(truncated=True))
-        self.assertEqual((p["rfc_message_id"], p["in_reply_to"]), ("<abc@example.org>", "<orig@yo-ai.ai>"))
-        self.assertEqual(p["references"], ["<orig@yo-ai.ai>", "<mid@example.org>"])
+        self.assertEqual((p["rfc_message_id"], p["in_reply_to"]), ("<abc@example.org>", "<orig@host.example>"))
+        self.assertEqual(p["references"], ["<orig@host.example>", "<mid@example.org>"])
         self.assertEqual(p["x_task_id"], "3f2c9a60-1111-4222-8333-444455556666")
         self.assertEqual(p["verdicts"]["spfVerdict"], "FAIL"); self.assertTrue(p["headers_truncated"])
         self.assertIsNone(si.parse({"notificationType": "Bounce"}))
@@ -124,7 +124,7 @@ class IntakeTests(IntakeBase):
 
     def test_a_second_recipient_group_of_the_same_message_is_its_own_event(self):
         a = self.intake.process_body(envelope(notification()))
-        b = self.intake.process_body(envelope(notification(recipients=("other@inbound-test.yo-ai.ai",))))
+        b = self.intake.process_body(envelope(notification(recipients=("other@inbound-test.host.example",))))
         self.assertNotEqual(a["event_id"], b["event_id"])
 
     def test_a_missing_object_is_logged_as_missing_with_an_error_line(self):
@@ -163,7 +163,7 @@ class BatchTests(IntakeBase):
     def test_a_bad_record_fails_alone_and_the_rest_are_logged(self):
         batch = {"Records": [{"messageId": "m1", "body": envelope(notification())},
                              {"messageId": "m2", "body": "{not json"},
-                             {"messageId": "m3", "body": envelope(notification(recipients=("b@inbound-test.yo-ai.ai",)))}]}
+                             {"messageId": "m3", "body": envelope(notification(recipients=("b@inbound-test.host.example",)))}]}
         self.assertEqual(self.intake.handler(batch), {"batchItemFailures": [{"itemIdentifier": "m2"}]})
         self.assertEqual(len(self.store._events), 2)
         self.assertTrue(any(l["msg"] == "intake_failed" for l in self.lines))

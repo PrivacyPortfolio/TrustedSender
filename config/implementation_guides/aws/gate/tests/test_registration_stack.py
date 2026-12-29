@@ -83,7 +83,7 @@ class Template(unittest.TestCase):
         self.assertIn(f'"msg": "{word}"', read(pl.SERVICE, "registration_handler.py"))
 
     def test_no_address_account_or_domain_is_written_in(self):
-        self.assertNotRegex(self.text, r"\b\d{12}\b|[\w.]+@[\w-]+\.\w+|yo-ai|privacyportfolio")
+        self.assertNotRegex(self.text, r"\b\d{12}\b|[\w.]+@[\w-]+\.\w+")
 
 
 # Runs in a fresh interpreter whose only repo code is the packaged folder.

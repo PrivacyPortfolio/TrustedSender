@@ -7,14 +7,14 @@ Menu labels change over time, so match by meaning. Needs the Gmail Settings admi
 
 - [ ] Choose a SECRET capture address and keep it out of DNS, docs and email:
       `python -c "import secrets; print('cap-' + secrets.token_hex(8))"` then
-      `<that>@journal.yo-ai.ai`. Export it as `JOURNAL_ADDR` before running `phase1_mailmanager.py up`
+      `<that>@journal.host.example`. Export it as `JOURNAL_ADDR` before running `phase1_mailmanager.py up`
       and `phase1_dns.py probe`, and run `up` with `PREFIX=raw/journal/` so sent copies land under that prefix.
       (An unguessable recipient is the main control against strangers injecting fake "sent" records.)
 - [ ] `phase1_mailmanager.py up` and `phase1_eventing.py up` are done.
 - [ ] `phase1_dns.py apply` (or manual entry) is done and `phase1_dns.py verify` says OK.
 - [ ] `phase1_dns.py probe` passed from a network that allows outbound port 25:
       TLS verified, journal recipient accepted over TLS, wrong recipient and no-TLS rejected.
-- [ ] `journal.yo-ai.ai` is **not** added to Workspace as a domain or domain alias. Google treats a
+- [ ] `journal.host.example` is **not** added to Workspace as a domain or domain alias. Google treats a
       subdomain of a verified domain as internal, so an explicit route (step 1) is required.
 
 ## 1. Add the mail route (Hosts)
@@ -23,9 +23,9 @@ Admin console → Apps → Google Workspace → Gmail → **Hosts** → **Add ro
 
 | Field | Value |
 |---|---|
-| Name | `yo-ai-journal-mailmanager` |
+| Name | `trustedsender-journal-mailmanager` |
 | Specify email server | Single host |
-| Hostname | `journal.yo-ai.ai` |
+| Hostname | `journal.host.example` |
 | Port | `25` |
 | Perform MX lookup on host | **checked** (Google follows the MX record you published) |
 | Require mail to be transmitted over a secure transport (TLS) | **checked** |
@@ -46,13 +46,13 @@ Admin console → Apps → Google Workspace → Gmail → **Routing** → **Add 
 
 | Setting | Value |
 |---|---|
-| Name | `yo-ai journal copy` |
+| Name | `trustedsender journal copy` |
 | Messages to affect | **Outbound** and **Internal – sending** only, once the inbound gate is live (the gate already stores inbound mail, so ticking Inbound would duplicate it). Before the MX cutover you may also tick **Inbound**, then untick it at cutover. Never tick Internal – receiving: an internal message matches both internal types and would be captured twice. |
 | Account types to affect | Users (add Groups only if you want group mail captured) |
 | Action | Modify message |
 | Also deliver to | **Add more recipients** → **Add** |
-| Recipient address | `<secret-capture-address>@journal.yo-ai.ai` |
-| Advanced → Change route | **checked**, select `yo-ai-journal-mailmanager` |
+| Recipient address | `<secret-capture-address>@journal.host.example` |
+| Advanced → Change route | **checked**, select `trustedsender-journal-mailmanager` |
 | Advanced → Change envelope recipient | checked, as in vendor journaling guides, so the envelope recipient is the journal address (the traffic policy matches on it) |
 | Do not deliver spam to this recipient | **unchecked** (capture everything; your decision) |
 | Suppress bounces from this recipient | **checked** (journal failures must not bounce to senders) |
@@ -80,7 +80,7 @@ matches the header of the message you sent.
 
 ## 5. Rollback
 
-Disable or delete the `yo-ai journal copy` rule. Normal mail delivery is not affected: the journal
+Disable or delete the `trustedsender journal copy` rule. Normal mail delivery is not affected: the journal
 copy is an extra recipient. The mail route can stay.
 
 ## If the certificate check fails

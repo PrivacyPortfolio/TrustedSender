@@ -10,26 +10,27 @@ class Inbound(unittest.TestCase):
     def setUp(self):
         self.p = ex.Pipeline()
         shop = self.p.registry.add_trusted_sender("accepted")
-        self.p.registry.bind("Offers@Shop.example", shop, added_by="maintainer")
-        self.original = ex.sample("offers@shop.example", attach=True)
+        self.p.registry.bind("News@Shop.example", shop, added_by="maintainer")
+        self.original = ex.sample("news@shop.example", attach=True)
 
-    def test_rewards_seeker_gets_a_working_copy_and_original_is_unchanged(self):
+    def test_a_reader_gets_a_working_copy_and_original_is_unchanged(self):
         task = self.p.receive("m1", self.original, {})
-        copy = self.p.fetch("Rewards-Seeker", task)
+        copy = self.p.fetch("reader", task)
         self.assertEqual(list(copy.iter_attachments()), [])
-        self.assertIn("double points", copy.get_content())
+        self.assertIn("update for this week", copy.get_content())
         self.assertEqual(self.p.bucket["m1"], self.original)
 
-    def test_rewards_seeker_cannot_open_the_original(self):
+    def test_only_a_reviewer_can_open_the_original(self):
         task = self.p.receive("m1", self.original, {})
         with self.assertRaises(PermissionError):
-            self.p.fetch("Rewards-Seeker", task, "original")
+            self.p.fetch("reader", task, "original")
+        self.assertEqual(self.p.fetch("reviewer", task, "original"), self.original)
 
     def test_forged_mail_is_held_and_withheld(self):
         task = self.p.receive("m1", self.original, {"dmarcVerdict": "FAIL"})
         self.assertEqual(self.p.tasks[task]["action"], "hold")
         with self.assertRaises(PermissionError):
-            self.p.fetch("Rewards-Seeker", task)
+            self.p.fetch("reader", task)
 
     def test_public_events_carry_no_result(self):
         self.p.receive("m1", self.original, {})

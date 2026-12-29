@@ -35,11 +35,11 @@ class SpoofingTests(unittest.TestCase):
         self.assertIn("not aligned", d.dkim_summary)
 
     def test_a_blocked_address_on_the_own_domain_is_blocked_even_when_signed(self):
-        d = decide(signed("bad@yo-ai.ai", "yo-ai.ai"), lists(("block", "address", "bad@yo-ai.ai")))
+        d = decide(signed("bad@host.example", "host.example"), lists(("block", "address", "bad@host.example")))
         self.assertEqual(d.action, tc.BLOCK)
 
     def test_own_domain_matching_needs_the_dot(self):
-        self.assertEqual(decide(signed("x@evil-yo-ai.ai", "evil-yo-ai.ai"), lists()).reason_code, "not-on-allow-list")
+        self.assertEqual(decide(signed("x@evil-host.example", "evil-host.example"), lists()).reason_code, "not-on-allow-list")
 
 
 class SignatureTests(unittest.TestCase):
@@ -60,7 +60,7 @@ class SignatureTests(unittest.TestCase):
         def broken(name, timeout=5):
             raise OSError("no network")
         d = tc.classify(signed("a@example.org", "example.org"), lists(("allow", "address", "a@example.org")),
-                        own_domains=["yo-ai.ai"], dnsfunc=broken)
+                        own_domains=["host.example"], dnsfunc=broken)
         self.assertEqual((d.action, d.reason_code), (tc.HOLD, "allowed-sender-unauthenticated"))
         self.assertTrue(d.dkim_summary.startswith("fail"))
 

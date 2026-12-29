@@ -27,7 +27,6 @@ CHECKS = [
     ("set checker tests", "code/data-dictionary", DISCOVER),
     ("TrustedSenderService tests", "code/TrustedSenderService", DISCOVER),
     ("TrustedSenderPreferences API tests", "code/TrustedSenderPreferences", DISCOVER),
-    ("Rewards-Seeker example", "code/examples/rewards_seeker", DISCOVER),
     ("TransFormeR tests", "code/TransFormeR", DISCOVER),
     ("AWS gate and fork request shapes", "config/implementation_guides/aws/gate", DISCOVER),
     ("SNS intake tests", "code/EmailAnalysis/intake", DISCOVER),
@@ -73,6 +72,14 @@ def setup() -> int:
 
 
 SKIPPED = []
+EXAMPLES = os.path.join("code", "examples")
+
+
+def examples() -> list:
+    """Every folder in code/examples is a scenario, and its tests run. An implementer adds one by adding a folder.
+    A folder with only leftovers in it, such as one that was renamed, is not a scenario."""
+    there = os.path.join(ROOT, EXAMPLES)
+    return sorted(n for n in os.listdir(there) if any(f.endswith(".py") for _, _, files in os.walk(os.path.join(there, n)) for f in files))
 
 
 def run(name: str, folder: str, cmd: list) -> int:
@@ -101,6 +108,11 @@ def main(argv=None) -> int:
     failed = 0
     for name, folder, cmd in CHECKS:
         failed += run(name, folder, cmd)
+    for scenario in examples():
+        if os.path.isdir(os.path.join(ROOT, EXAMPLES, scenario, "tests")):
+            failed += run(f"Examples: {scenario}", os.path.join(EXAMPLES, scenario), DISCOVER)
+        else:
+            SKIPPED.append(f"Examples: {scenario} has no tests folder")
     if importlib.util.find_spec("dkim") and importlib.util.find_spec("cryptography"):
         for name, cmd in CLASSIFIER:
             failed += run(name, "code/EmailAnalysis", cmd)

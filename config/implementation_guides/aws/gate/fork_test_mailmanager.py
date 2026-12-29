@@ -16,16 +16,16 @@ THE FORK. One rule, no conditions, these actions in this order:
 Nothing here adds a header or changes the message, so the S3 copy and the relayed copy are the same message.
 ReplaceRecipient changes only the SMTP envelope recipient, so the visible To header is untouched.
 Why replace the recipient: an unauthenticated relay can only deliver to a recipient domain verified in SES, and
-the test address (a subdomain) is not a mailbox anywhere. Replacing it with a real mailbox at yo-ai.ai makes the
+the test address (a subdomain) is not a mailbox anywhere. Replacing it with a real mailbox at host.example makes the
 mail land in your Workspace inbox, where you can compare the raw message with the S3 copy.
 
 Settings (environment):
-  TEST_DOMAIN       default inbound-test.yo-ai.ai
+  TEST_DOMAIN       default inbound-test.host.example
   TEST_RECIPIENTS   comma-separated, default test@<TEST_DOMAIN>
   MIN_TLS           TLS1_2 (default) or TLS1_3
   RELAY_HOST        e.g. smtp.google.com. Leave unset for stage 1 (S3 + SNS only)
   RELAY_PORT        default 25
-  RELAY_RECIPIENT   the real mailbox, required when RELAY_HOST is set, e.g. craig-erickson@yo-ai.ai
+  RELAY_RECIPIENT   the real mailbox, required when RELAY_HOST is set, e.g. person@host.example
   RELAY_MAIL_FROM   PRESERVE (default; keeps the original envelope sender) or REPLACE
 
 UNVERIFIED (test before relying on them)
@@ -43,15 +43,15 @@ import time
 REGION = os.environ.get("REGION", "us-east-1")
 STATE_FILE = os.environ.get("STATE_FILE", ".gate_state.json")
 
-NAME_TP, NAME_RS, NAME_IP = "yo-ai-fork-test-tp", "yo-ai-fork-test-rules", "yo-ai-fork-test-ingress"
-NAME_RELAY, NAME_TOPIC = "yo-ai-fork-test-relay", "yo-ai-fork-test-notify"
-NAME_QUEUE, NAME_DLQ = "yo-ai-fork-test-events", "yo-ai-fork-test-events-dlq"
-NAME_ROLE = "yo-ai-mm-fork-test-actions"
+NAME_TP, NAME_RS, NAME_IP = "trustedsender-fork-test-tp", "trustedsender-fork-test-rules", "trustedsender-fork-test-ingress"
+NAME_RELAY, NAME_TOPIC = "trustedsender-fork-test-relay", "trustedsender-fork-test-notify"
+NAME_QUEUE, NAME_DLQ = "trustedsender-fork-test-events", "trustedsender-fork-test-events-dlq"
+NAME_ROLE = "trustedsender-mm-fork-test-actions"
 MAX_RECEIVE = 5
 
 
 def config_from_env(env=os.environ):
-    domain = env.get("TEST_DOMAIN", "inbound-test.yo-ai.ai")
+    domain = env.get("TEST_DOMAIN", "inbound-test.host.example")
     recipients = [r.strip() for r in env.get("TEST_RECIPIENTS", f"test@{domain}").split(",") if r.strip()]
     relay_host = env.get("RELAY_HOST")
     cfg = {

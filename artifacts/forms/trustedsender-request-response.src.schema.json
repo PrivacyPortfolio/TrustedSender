@@ -23,7 +23,6 @@
         "NotifyContact",
         "SendMessage",
         "RegisterParty",
-        "SubscribeCampaigns",
         "ProposeAgreement",
         "Resubscribe",
         "AnalyzeMessage",
@@ -72,10 +71,6 @@
         },
         "channels": {
           "$ref": "common.defs.schema.json#/$defs/channelList",
-          "minItems": 1
-        },
-        "campaigns": {
-          "$ref": "common.defs.schema.json#/$defs/campaignList",
           "minItems": 1
         }
       },
@@ -254,19 +249,6 @@
         "contact"
       ]
     },
-    "SubscribeCampaigns": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "campaigns": {
-          "$ref": "common.defs.schema.json#/$defs/campaignList",
-          "minItems": 1
-        }
-      },
-      "required": [
-        "campaigns"
-      ]
-    },
     "ProposeAgreement": {
       "type": "object",
       "additionalProperties": false,
@@ -289,10 +271,6 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 200
-        },
-        "campaigns": {
-          "$ref": "common.defs.schema.json#/$defs/campaignList",
-          "minItems": 1
         }
       },
       "minProperties": 1
@@ -790,28 +768,6 @@
             "properties": {
               "parameters": {
                 "$ref": "#/$defs/RegisterParty"
-              }
-            },
-            "required": [
-              "parameters"
-            ]
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "action": {
-                "const": "SubscribeCampaigns"
-              }
-            },
-            "required": [
-              "action"
-            ]
-          },
-          "then": {
-            "properties": {
-              "parameters": {
-                "$ref": "#/$defs/SubscribeCampaigns"
               }
             },
             "required": [

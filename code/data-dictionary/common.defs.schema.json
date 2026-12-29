@@ -43,47 +43,6 @@
         ]
       }
     },
-    "campaignList": {
-      "type": "array",
-      "uniqueItems": true,
-      "items": {
-        "oneOf": [
-          {
-            "const": "trusted-sender",
-            "title": "TrustedSender",
-            "description": "Includes email analysis notices, notifications about registration changes, and changes to your TrustedSender score."
-          },
-          {
-            "const": "registeredagent-onboarding",
-            "title": "RegisteredAgent Onboarding"
-          },
-          {
-            "const": "rewards-passport",
-            "title": "Rewards Passport"
-          },
-          {
-            "const": "am-i-a-threat",
-            "title": "Am-I-A-Threat"
-          },
-          {
-            "const": "logs-dont-lie",
-            "title": "Logs-Don't-Lie"
-          },
-          {
-            "const": "request-to-limit-processing",
-            "title": "Request to LIMIT Processing"
-          },
-          {
-            "const": "mutual-agreement",
-            "title": "Mutual Agreement"
-          },
-          {
-            "const": "termination-protection",
-            "title": "TerminationProtection"
-          }
-        ]
-      }
-    },
     "triState": {
       "oneOf": [
         {

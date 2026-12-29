@@ -145,13 +145,12 @@
   "guards": [
     {
       "when": {
-        "identifierTag": "TrustedSender",
-        "campaign": "trusted-sender"
+        "identifierTag": "TrustedSender"
       },
       "action": "reject-and-redirect",
       "redirectTo": "form:universal-unsubscribe@1.0.0",
       "outcome": "redirected",
-      "note": "Everything else in the request is accepted; only the trusted-sender campaign is redirected."
+      "note": "Everything else in the request is accepted; only leaving the TrustedSender Program is redirected."
     }
   ]
 }

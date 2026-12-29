@@ -154,7 +154,7 @@ class LoggingStarts(unittest.TestCase):
             with open(os.path.join(HERE, "..", "..", "..", "data-dictionary", "dictionary.source.json"), encoding="utf-8") as f:
                 dictionary = json.load(f)
             store, entity = ds.DynamoDBStore(ddb, "events"), idmint.mint_entity_id()
-            archive = sa.Archive(tss.TrustedSenderService(dictionary, store, None), s3, tsa.BUCKET, tsa.PREFIX, ["yo-ai.ai"],
+            archive = sa.Archive(tss.TrustedSenderService(dictionary, store, None), s3, tsa.BUCKET, tsa.PREFIX, ["host.example"],
                                  entity, log=lambda line: None, dnsfunc=ttc.dns)
             url = sqs.create_queue(QueueName="q", Attributes={"VisibilityTimeout": "0"})["QueueUrl"]
             s3.put_object(Bucket=tsa.BUCKET, Key=tsa.PREFIX + "obj1", Body=tsa.message())

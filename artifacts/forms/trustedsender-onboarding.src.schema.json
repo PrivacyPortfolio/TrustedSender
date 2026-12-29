@@ -77,10 +77,6 @@
       "title": "Other intermediaries (third parties)",
       "description": "Enter each organization's name separately."
     },
-    "campaigns": {
-      "$ref": "common.defs.schema.json#/$defs/campaignList",
-      "title": "Which campaigns would you like to subscribe to?"
-    },
     "wantsTrustedSender": {
       "$ref": "common.defs.schema.json#/$defs/triState",
       "title": "Do you want {{CP_OBO}} to become a TrustedSender to your organization?"

@@ -34,11 +34,10 @@ def values(node, name):
 
 if sys.argv[1] == "--check":
     ref_ch = sorted(o["const"] for o in COMMON["$defs"]["channelList"]["items"]["oneOf"])
-    ref_ca = sorted(o["const"] for o in COMMON["$defs"]["campaignList"]["items"]["oneOf"])
     bad = 0
     for f in sys.argv[2:]:
         s = json.load(open(f))
-        for name, ref in (("unsubscribeChannels", ref_ch), ("limitChannels", ref_ch), ("channelPreferences", ref_ch), ("campaigns", ref_ca)):
+        for name, ref in (("unsubscribeChannels", ref_ch), ("limitChannels", ref_ch), ("channelPreferences", ref_ch)):
             if name in s["properties"]:
                 v = values(s, name) if "items" in s["properties"][name] else sorted(o["const"] for o in s["$defs"]["channelList"]["items"]["oneOf"])
                 extra, missing = sorted(set(v) - set(ref)), sorted(set(ref) - set(v))

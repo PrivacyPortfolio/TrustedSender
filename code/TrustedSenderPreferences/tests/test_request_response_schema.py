@@ -84,12 +84,12 @@ class Validates(unittest.TestCase):
 
     def test_requests(self):
         ask = lambda action, **p: {"action": action, "parameters": p}
-        good = [ask("Unsubscribe", campaigns=["rewards-passport"]), ask("LimitProcessing", channels=["email"], allIntermediaries=True),
+        good = [ask("Unsubscribe", channels=["email"]), ask("LimitProcessing", channels=["email"], allIntermediaries=True),
                 ask("BlockAddress", address="a@sender.example"), {"action": "AnalyzeMessage"},
                 dict(ask("RequestTask", task="Renew"), obo="Example Org"),
                 ask("FileComplaint", about="decision", event_id=ID, complaint="false-positive")]
         bad = {"no action": {"parameters": {}}, "unknown action": ask("Explode"), "two actions": {"action": ["Unsubscribe", "BlockAddress"]},
-               "another action's parameter": ask("BlockAddress", address="a@sender.example", campaigns=["rewards-passport"]),
+               "another action's parameter": ask("BlockAddress", address="a@sender.example", channels=["email"]),
                "needed parameter missing": ask("BlockAddress"), "no parameters": {"action": "BlockAddress"},
                "unsubscribe from nothing": ask("Unsubscribe"), "a version": dict(ask("RequestTask", task="x"), formVersion="0.1.0"),
                "a due date": dict(ask("RequestTask", task="x"), dueAt="2027-01-01"),

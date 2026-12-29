@@ -6,11 +6,11 @@ info:
     Receives requests from people, through forms, and from agents. Every request asks for one of the dictionary's
     actions. Also reads and decides mail-handling policy.
   contact:
-    name: TrustedSender Program, Yo-AI.ai
-    email: trustedsender@yo-ai.ai
+    name: TrustedSender Program, host.example
+    email: trustedsender@host.example
 
 servers:
-  - url: https://api.yo-ai.ai/v1
+  - url: https://api.host.example/v1
 
 paths:
   /trusted-sender/policy/{kind}:

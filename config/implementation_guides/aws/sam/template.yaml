@@ -586,7 +586,7 @@ Resources:
 Outputs:
   ApiEndpoint:
     Value: !Sub "https://${HttpApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}"
-    Description: The default address. Put a custom domain in front (hosting-and-dns.md) and use it for TokenIssuer, TokenAudience and TokenUrl.
+    Description: The default address. Put a custom domain in front and use it for TokenIssuer, TokenAudience and TokenUrl.
   RequestsTableName: {Value: !Ref RequestsTable}
   StateTableName: {Value: !Ref StateTable}
   PolicyBucketName: {Value: !Ref PolicyBucket}

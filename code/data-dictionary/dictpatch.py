@@ -5,7 +5,8 @@
     python dictpatch.py <name>.patch.json --apply
     python dictpatch.py <name>.patch.json --apply --major   # needed if the patch removes anything
 
-A patch is an object of {"dotted.path": value}. Each value replaces what is at that path, or adds it.
+A patch is an object of {"dotted.path": value}. Each value replaces what is at that path, or adds it. "$remove" is a list of
+dotted paths to take out.
 --apply also gives the dictionary its new version: MINOR, or MAJOR with --major. A leftover "-draft" is
 dropped instead, so 2.0.0-draft becomes 2.0.0. It runs check.py before and after. If the patch causes a new lint error or breaks a check that
 passed, the dictionary is put back. Otherwise it adds a changelog entry, regenerates generated-keys.json
@@ -27,6 +28,15 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 def merge(dictionary, patch):
     """Apply patch to dictionary in place. Returns one line per change."""
     changes = []
+    for path in patch.get("$remove", []):
+        *parents, last = path.split(".")
+        node = dictionary
+        for key in parents:
+            node = node.get(key) if isinstance(node, dict) else None
+        if not isinstance(node, dict) or last not in node:
+            raise SystemExit(f"{path}: cannot be removed, because it is not in the dictionary")
+        del node[last]
+        changes.append(f"remove   {path}   REMOVES it")
     for path, value in patch.items():
         if path.startswith("$"):
             continue
@@ -40,7 +50,7 @@ def merge(dictionary, patch):
             changes.append(f"add      {path}")
         elif node[last] != value:
             old = node[last]
-            lost = [x for x in old if x not in value] if isinstance(old, (list, dict)) and type(old) is type(value) else []
+            lost = [x if len(str(x)) <= 60 else str(x)[:57] + "..." for x in old if x not in value] if isinstance(old, (list, dict)) and type(old) is type(value) else []
             changes.append(f"replace  {path}" + (f"   REMOVES {lost}" if lost else ""))
         node[last] = value
     return changes

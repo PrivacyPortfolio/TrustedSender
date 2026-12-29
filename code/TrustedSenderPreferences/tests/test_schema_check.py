@@ -14,7 +14,7 @@ DEFS = request_routes.DEFS
 ID = "0192f0c0-0000-7000-8000-000000000000"
 VALUES = ["", "x", "x" * 5000, "a@sender.example", "email", ID, "2027-01-31", "2027-02-31", "20270131", "2027-W04-7", 0, 1, True, None, [], ["email"], ["email", "email"],
           ["nope"], ["x" * 300], ["sender.example"], ["not a host"], {}, {"a": 1}, "message", "decision", "spam", "false-positive", "0" * 26,
-          "idn_" + "0" * 26, ["rewards-passport"]]
+          "idn_" + "0" * 26, ["email"]]
 
 
 def messages():
