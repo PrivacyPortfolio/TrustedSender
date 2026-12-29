@@ -313,6 +313,14 @@ class RequestDesk:
                 return row, steps
         raise Refused(404, "not_found", "no such request")
 
+    def visible(self, principal, party: str, request_id: str) -> bool:
+        """Whether somebody would get this request if they asked for it."""
+        try:
+            self._load(self.caller(principal, party), request_id)
+            return True
+        except Refused:
+            return False
+
     def get(self, caller: Caller, request_id: str) -> dict:
         return self._view(caller, request_id)
 

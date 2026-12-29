@@ -138,7 +138,7 @@ def _link_status(binding) -> str:
 
 
 class Directory:
-    """Which entity a trusted-sender-id belongs to, and nothing else. For a part that must not see or look up addresses: it needs no hash
+    """Which entity a trusted-sender-id belongs to and the other way round, and nothing else. For a part that must not see or look up addresses: it needs no hash
     key, and only GetItem on the table."""
 
     def __init__(self, items):
@@ -149,6 +149,11 @@ class Directory:
         if not link:
             raise KeyError("unknown trusted-sender-id")
         return link["entity_id"]
+
+    def registration_of(self, entity_id):
+        """The trusted-sender-id of an entity, or None."""
+        link = self._items.get(f"ENT#{entity_id}", "-")
+        return link["trusted_sender_id"] if link else None
 
 
 class Registry:
@@ -227,6 +232,9 @@ class Registry:
 
     def entity_of(self, tsid):
         return self._root(tsid)["entity_id"]
+
+    def registration_of(self, entity_id):
+        return Directory(self.items).registration_of(entity_id)
 
     def _root(self, tsid):
         link = self.items.get(f"TS#{tsid}", "-")

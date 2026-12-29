@@ -2,6 +2,7 @@
 
 Table layout (partition key `pk`, no sort key):
   EVENT#<event_id>   the internal event record, one top-level attribute per field. `kind` = "event".
+                     `about` = whose activity it belongs to (trusted_sender_service.about), the key of about-index.
                      `unpublished` = "1" exists only until the event is published (a sparse index key).
   IDEM#<key>         the retry binding actor|idempotency_key -> event_id + fingerprint. `kind` = "idem".
                      `expires_at` (epoch seconds) is the TTL attribute.
@@ -36,11 +37,12 @@ from typing import Callable
 from boto3.dynamodb.types import TypeDeserializer, TypeSerializer
 from botocore.exceptions import ClientError
 
-from trusted_sender_service import EventIdCollision
+from trusted_sender_service import EventIdCollision, about
 
 _SER, _DES = TypeSerializer(), TypeDeserializer()
 DEFAULT_INDEX = "unpublished-index"
-_INTERNAL = ("pk", "kind", "unpublished")
+ABOUT_INDEX = "about-index"
+_INTERNAL = ("pk", "kind", "unpublished", "about")
 
 
 def create_table(client, table_name: str, index_name: str = DEFAULT_INDEX) -> None:
@@ -50,11 +52,17 @@ def create_table(client, table_name: str, index_name: str = DEFAULT_INDEX) -> No
         BillingMode="PAY_PER_REQUEST",
         AttributeDefinitions=[{"AttributeName": "pk", "AttributeType": "S"},
                               {"AttributeName": "unpublished", "AttributeType": "S"},
-                              {"AttributeName": "recorded_at_ms", "AttributeType": "N"}],
+                              {"AttributeName": "recorded_at_ms", "AttributeType": "N"},
+                              {"AttributeName": "about", "AttributeType": "S"},
+                              {"AttributeName": "event_id", "AttributeType": "S"}],
         KeySchema=[{"AttributeName": "pk", "KeyType": "HASH"}],
         GlobalSecondaryIndexes=[{"IndexName": index_name,
                                  "KeySchema": [{"AttributeName": "unpublished", "KeyType": "HASH"},
                                                {"AttributeName": "recorded_at_ms", "KeyType": "RANGE"}],
+                                 "Projection": {"ProjectionType": "ALL"}},
+                                {"IndexName": ABOUT_INDEX,
+                                 "KeySchema": [{"AttributeName": "about", "KeyType": "HASH"},
+                                               {"AttributeName": "event_id", "KeyType": "RANGE"}],
                                  "Projection": {"ProjectionType": "ALL"}}],
         StreamSpecification={"StreamEnabled": True, "StreamViewType": "NEW_IMAGE"},
     )
@@ -121,7 +129,7 @@ class DynamoDBStore:
     def record_event(self, key: str, fingerprint: str, record: dict) -> tuple[str, str, bool]:
         event_id = record["event_id"]
         item = {k: v for k, v in record.items() if k != "published"}
-        item.update(pk=f"EVENT#{event_id}", kind="event", unpublished="1")
+        item.update(pk=f"EVENT#{event_id}", kind="event", unpublished="1", about=about(record))
         binding = {"pk": f"IDEM#{key}", "kind": "idem", "event_id": event_id, "fingerprint": fingerprint,
                    "expires_at": int(self._now()) + self._ttl}
         items = [
@@ -160,6 +168,13 @@ class DynamoDBStore:
         item = self._c.get_item(TableName=self._t, Key={"pk": {"S": f"EVENT#{event_id}"}},
                                 ConsistentRead=True).get("Item")
         return _record(item) if item else None
+
+    def activity(self, party: str, before: str | None, limit: int) -> list[dict]:
+        """The newest first, older than `before`. Events logged before the index existed have no `about` and are not found."""
+        values = {":p": {"S": party}, **({":b": {"S": before}} if before else {})}
+        resp = self._c.query(TableName=self._t, IndexName=ABOUT_INDEX, ScanIndexForward=False, Limit=limit,
+                             KeyConditionExpression="about = :p" + (" AND event_id < :b" if before else ""), ExpressionAttributeValues=values)
+        return [_record(i) for i in resp.get("Items", [])]
 
     def mark_published(self, event_id: str) -> None:
         self._c.update_item(TableName=self._t, Key={"pk": {"S": f"EVENT#{event_id}"}},

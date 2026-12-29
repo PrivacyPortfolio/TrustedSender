@@ -212,6 +212,53 @@ paths:
         "415": {$ref: "#/components/responses/Error"}
         "503": {$ref: "#/components/responses/Error"}
 
+  /trusted-sender/activity:
+    get:
+      operationId: getActivity
+      summary: Read the logged events about yourself
+      description: >
+        For the Entity you act for, newest first. Needs the decision view-activity. Each event is its public projection: what the
+        dictionary marks as public, for the owner's side too. The owner's side can read one TrustedSender's activity with
+        trusted_sender. Reading is logged as RecordAccessed, once an hour for each reader. A new event can take a moment to appear.
+      security:
+        - clientAssertionOAuth: ["preferences:read"]
+      parameters:
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 50}}
+        - {name: before, in: query, schema: {type: string}, description: The next of the page before.}
+        - {name: trusted_sender, in: query, schema: {type: string}, description: A trusted-sender-id.}
+      responses:
+        "200":
+          description: The events. next is there when there are older ones.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [event_id, type, log_type, recorded_at, actor_type, dictionary_version]
+                      properties:
+                        event_id: {type: string}
+                        type: {type: string}
+                        log_type: {type: string}
+                        recorded_at: {type: string, format: date-time}
+                        occurred_at: {type: string, format: date-time}
+                        actor_type: {type: string}
+                        dictionary_version: {type: string}
+                        message: {type: string}
+                        workflow: {type: string}
+                        program: {type: string}
+                        evidence: {type: object}
+                  next: {type: string}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+        "503": {$ref: "#/components/responses/Error"}
+
   /trusted-sender/preferences:
     get:
       operationId: getPreferences

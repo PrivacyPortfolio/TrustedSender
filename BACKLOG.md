@@ -344,7 +344,7 @@ the owner.
     and looks for them in the event log. The API was deployed on 2026-12-28 as stack `ts-api`; the Host's sign-in and the first request
     passed there on 2026-12-29. They record and track. `AllowAddress`, `BlockAddress`
     and `ReleaseMessage` are also carried out (`carry_out.py`), and `done` is logged only after that worked. That is not in the deployed
-    stack yet. The three ways to unsubscribe are built too (96). Preferences are built as well (98). To build next (maintainer): a route to read activity. Each comes with a folder in `code/examples`. Also: `answer_days`
+    stack yet. The three ways to unsubscribe are built too (96). So are preferences (98) and activity (99). Each comes with a folder in `code/examples`. Also: `answer_days`
     from the owner's settings, and a timer that logs `WorkflowTimedOut` and expires what is overdue; `Connected` or `Permissions` wired in `app.from_env` (it uses `Default`); the registry, without
     which the owner cannot ask a TrustedSender anything; a partner on a grant for actions about an address; an index for `list`,
     which reads every request of a party; and a generic response template. The two
@@ -414,6 +414,14 @@ the owner.
     - "The stricter one applies" when a TrustedSender's choice and the owner's differ, but the dictionary does not say which value is stricter.
     - To decide (*maintainer*): there is no preference for the channels that a TrustedSender wants to be reached on, although the forms offer channels.
       Today a channel can only be asked to stop (`LimitProcessing`).
+99. **Activity: a party reads the events about itself.** Built, not deployed: `activity.py`, `activity_routes.py`; the example is `code/examples/activity`.
+    Everybody gets the public projection. Each event is in one party's list; `trusted_sender_service.about` says whose. Left:
+    - To deploy: update `ts-events` first (it gets `about-index`), then everything that logs events, then `ts-api`. An event logged by older code is not
+      found. A test table made by `create_table` has to be made again.
+    - Events that name only an address (`SuppressionChanged`, `SendWithheld`, `EmailSent`) are in the owner's list, so a TrustedSender does not see them.
+    - Few events have public evidence, so most show only that something happened. Decide per event what else may be public, for example the
+      preference and its value, or a request's status (a dictionary change).
+    - An event feed that is sent (`event-feed`, 9) is not built; this one is read.
 
 ## API, authentication and policy
 

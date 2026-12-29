@@ -18,6 +18,8 @@ Resources:
         - {AttributeName: pk, AttributeType: S}
         - {AttributeName: unpublished, AttributeType: S}
         - {AttributeName: recorded_at_ms, AttributeType: N}
+        - {AttributeName: about, AttributeType: S}
+        - {AttributeName: event_id, AttributeType: S}
       KeySchema:
         - {AttributeName: pk, KeyType: HASH}
       GlobalSecondaryIndexes:
@@ -25,6 +27,11 @@ Resources:
           KeySchema:
             - {AttributeName: unpublished, KeyType: HASH}
             - {AttributeName: recorded_at_ms, KeyType: RANGE}
+          Projection: {ProjectionType: ALL}
+        - IndexName: about-index            # one party's events, for GET /trusted-sender/activity. CloudFormation adds one index at a time
+          KeySchema:
+            - {AttributeName: about, KeyType: HASH}
+            - {AttributeName: event_id, KeyType: RANGE}
           Projection: {ProjectionType: ALL}
       StreamSpecification:
         StreamViewType: NEW_IMAGE
