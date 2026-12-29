@@ -8,8 +8,8 @@
       "version": "1.0.0",
       "path": "artifacts/pages/registration.html",
       "servedAs": "registration.html",
-      "artifact_id": "01a2c20e-d9ef-74fa-8ed7-0b44ddb6fd28",
-      "sha256": "d4fe8696975cea553e65d3f1f7fb0c371b2a989b824a99574f3503629a44ec61"
+      "artifact_id": "01a2c39a-5503-7c65-9243-1e6a92b9f288",
+      "sha256": "bdbe9c26e696776f45c52f93a62e6dfa19a84b8ae3df95839f14f61869f42789"
     },
     "schema": {
       "version": "1.0.0",
@@ -33,33 +33,33 @@
     "handler": {
       "version": "1.0.0",
       "path": "code/TrustedSenderService/registration_handler.py",
-      "artifact_id": "01a2beff-dff6-7fe9-a699-564d1d7339ee",
-      "sha256": "223683080aef874cda936280ecf8c6f303da4f4977ed9f6b9eec64fce16ad75b"
+      "artifact_id": "01a2c279-5b7b-7ea5-99a5-1c6b50e43afa",
+      "sha256": "f7e17b39dcb4312338759f96193271bf38463432cc38d8f6fac0d3f5335c72c8"
     },
     "intake": {
       "version": "1.0.0",
       "path": "code/TrustedSenderService/registration_intake.py",
-      "artifact_id": "01a2bef5-bb73-70b9-bd89-3f6bdbe640cb",
-      "sha256": "844e4b267d562afcb031ae52160df400ee3f45ce7acaf59258f59fd5d63d3191"
+      "artifact_id": "01a2c39a-5503-7a1c-8212-b6d7a9a58b6f",
+      "sha256": "995d4101a0520732dfcc866119aa75583f8b6087d3701fd8b8ccb01c90667e65"
     },
     "sendTemplate": {
       "version": "1.0.0",
       "path": "artifacts/templates/registration-confirm-request.html",
-      "artifact_id": "01a2c20e-d9f1-7fe9-9df2-5e853552969f",
-      "sha256": "0aa0ff56a455124e3d10f440684edd5c963927dbb025685381746d101a59219d"
+      "artifact_id": "01a2c39a-5503-7bd1-9b8f-cba17c45b9e5",
+      "sha256": "9ff01be4d56b38c007100808905436e7c0f8e86f38bfc87d2603c872890f038e"
     },
     "verification": {
       "version": "1.0.0",
       "path": "code/TrustedSenderService/verification.py",
-      "artifact_id": "01a2bef5-bb73-71e5-846d-fabc996ec3e3",
-      "sha256": "6d689673251ec0f51ddf7e456c525cc834efc1abbffbb20ed49035ce17803883"
+      "artifact_id": "01a2c2ea-0588-710f-af52-9ccce81a83eb",
+      "sha256": "271183da536ddd1ca4139bd2bb5c4e30fd6a92ac41283511846acee3955fee6b"
     },
     "confirmPage": {
       "version": "1.0.0",
       "path": "artifacts/pages/registration-confirm.html",
       "servedAs": "registration-confirm.html",
-      "artifact_id": "01a2c20e-d9f1-7ffe-a89f-8966490d396f",
-      "sha256": "27ff7f60dce85db9ef5283727ef68cb30b7b82c947862d69d5481dffa52520e2"
+      "artifact_id": "01a2c39a-5504-796a-9972-3489b8152310",
+      "sha256": "58c263997db19ff23ba52b46ffb3b78fb3f3c0694fee022fd415a3d6d0fc31ce"
     },
     "confirmHandler": {
       "version": "1.0.0",
@@ -73,11 +73,17 @@
       "artifact_id": "01a2bef5-bb74-705a-8a31-5c96b8912975",
       "sha256": "078aba64f448e49ed457953a66568f2156217b9d1ce3684b73bef9f9b16b2141"
     },
+    "stops": {
+      "version": "1.0.0",
+      "path": "code/TrustedSenderService/stops.py",
+      "artifact_id": "01a2c2e9-b505-736e-a38d-a322e8c4613f",
+      "sha256": "2e76aa5bf135d825e7d969ac41d8d70265c7c5da165f252f84871ca1459f7493"
+    },
     "dictionary": {
-      "version": "4.0.0",
+      "version": "7.0.0",
       "path": "code/data-dictionary/dictionary.source.json",
       "artifact_id": "01a2bef5-bb74-787e-89d2-74bb40907a9c",
-      "sha256": "990c903da36518e4ea1ba41c4b64da9fae54cafb7637843de8428fdb36ebdba1"
+      "sha256": "bc129a61df205e884ab038aa11860cf704e818ad570080baaf55e67e498eac65"
     }
   }
 }

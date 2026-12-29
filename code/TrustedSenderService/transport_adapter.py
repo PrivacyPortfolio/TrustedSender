@@ -64,6 +64,7 @@ class SendRequest:
     reply_to: list[str] = field(default_factory=list)
     context_id: Optional[str] = None
     in_reply_to_header: Optional[str] = None  # original RFC 5322 Message-ID
+    one_click_url: Optional[str] = None       # RFC 8058: the https address that unsubscribes this message's one recipient
     tls_required: bool = True
     deadline_seconds: Optional[int] = None
     governance_labels: list[str] = field(default_factory=list)  # broker-side only
@@ -193,6 +194,9 @@ class SesAdapter(TransportAdapter):
         if req.in_reply_to_header:
             headers.append({"Name": "In-Reply-To", "Value": req.in_reply_to_header})
             headers.append({"Name": "References", "Value": req.in_reply_to_header})
+        if req.one_click_url:                     # that SES's DKIM signature covers both, as RFC 8058 requires, is UNVERIFIED
+            headers.append({"Name": "List-Unsubscribe", "Value": f"<{req.one_click_url}>"})
+            headers.append({"Name": "List-Unsubscribe-Post", "Value": "List-Unsubscribe=One-Click"})
 
         body: dict[str, Any] = {}
         if req.text:

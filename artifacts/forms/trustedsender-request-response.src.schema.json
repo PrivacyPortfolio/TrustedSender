@@ -15,7 +15,6 @@
     "action": {
       "enum": [
         "ProvisionSender",
-        "Unsubscribe",
         "LimitProcessing",
         "SponsorAddress",
         "AllowAddress",
@@ -24,11 +23,9 @@
         "SendMessage",
         "RegisterParty",
         "ProposeAgreement",
-        "Resubscribe",
         "AnalyzeMessage",
         "QuarantineMessage",
         "RequestAddressChange",
-        "ConfirmAddress",
         "ConfirmReceipt",
         "CorrectRecord",
         "RequestPrecedence",
@@ -60,21 +57,6 @@
       "required": [
         "address"
       ]
-    },
-    "Unsubscribe": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "everything": {
-          "type": "boolean",
-          "description": "Everything, in every channel."
-        },
-        "channels": {
-          "$ref": "common.defs.schema.json#/$defs/channelList",
-          "minItems": 1
-        }
-      },
-      "minProperties": 1
     },
     "LimitProcessing": {
       "type": "object",
@@ -263,18 +245,6 @@
         "terms"
       ]
     },
-    "Resubscribe": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "scope": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 200
-        }
-      },
-      "minProperties": 1
-    },
     "AnalyzeMessage": {
       "type": "object",
       "additionalProperties": false,
@@ -362,23 +332,6 @@
       "required": [
         "from_identifier",
         "to_identifier"
-      ]
-    },
-    "ConfirmAddress": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "address": {
-          "$ref": "common.defs.schema.json#/$defs/emailAddress"
-        },
-        "is_mine": {
-          "type": "boolean"
-        }
-      },
-      "description": "Say whether an address the system found belongs to you. is_mine false means that it is not suggested again.",
-      "required": [
-        "address",
-        "is_mine"
       ]
     },
     "ConfirmReceipt": {
@@ -603,28 +556,6 @@
           "if": {
             "properties": {
               "action": {
-                "const": "Unsubscribe"
-              }
-            },
-            "required": [
-              "action"
-            ]
-          },
-          "then": {
-            "properties": {
-              "parameters": {
-                "$ref": "#/$defs/Unsubscribe"
-              }
-            },
-            "required": [
-              "parameters"
-            ]
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "action": {
                 "const": "LimitProcessing"
               }
             },
@@ -801,28 +732,6 @@
           "if": {
             "properties": {
               "action": {
-                "const": "Resubscribe"
-              }
-            },
-            "required": [
-              "action"
-            ]
-          },
-          "then": {
-            "properties": {
-              "parameters": {
-                "$ref": "#/$defs/Resubscribe"
-              }
-            },
-            "required": [
-              "parameters"
-            ]
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "action": {
                 "const": "AnalyzeMessage"
               }
             },
@@ -875,28 +784,6 @@
             "properties": {
               "parameters": {
                 "$ref": "#/$defs/RequestAddressChange"
-              }
-            },
-            "required": [
-              "parameters"
-            ]
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "action": {
-                "const": "ConfirmAddress"
-              }
-            },
-            "required": [
-              "action"
-            ]
-          },
-          "then": {
-            "properties": {
-              "parameters": {
-                "$ref": "#/$defs/ConfirmAddress"
               }
             },
             "required": [

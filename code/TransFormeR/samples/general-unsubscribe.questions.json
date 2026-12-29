@@ -37,14 +37,6 @@
           "title": "Our organization doesn't want to engage with you"
         }
       ]
-    },
-    {
-      "id": "representativeSignature",
-      "type": "text",
-      "title": "Organization representative's signature (optional)",
-      "description": "Type your full name if you are answering for an organization. Not required.",
-      "required": false,
-      "section": "signature"
     }
   ]
 }

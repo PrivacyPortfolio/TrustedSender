@@ -20,6 +20,9 @@ class PolicyHeads(Protocol):
         """{'event_id', 'sha256'} or None."""
     def advance(self, entity: str, kind: str, event_id: str, sha256: str) -> bool:
         """Point the head at this change if its event id is newer. True if it moved. Safe to repeat."""
+    def replace(self, entity: str, kind: str, event_id: str, sha256: str, was: str | None) -> bool:
+        """advance(), but only if the head is still at the event `was` (None: there is no head yet). For a change that was made
+        from what the head pointed at: if it moved in between, the change would undo somebody else's."""
 
 
 class MemoryPolicyHeads:
@@ -36,6 +39,12 @@ class MemoryPolicyHeads:
             return False
         self._rows[(entity, kind)] = {"event_id": event_id, "sha256": sha256}
         return True
+
+    def replace(self, entity, kind, event_id, sha256, was):
+        row = self._rows.get((entity, kind))
+        if (row["event_id"] if row else None) != was:
+            return bool(row) and row["event_id"] == event_id          # a repeat of the change that moved it
+        return self.advance(entity, kind, event_id, sha256)
 
 
 def _conditional_failed(exc) -> bool:
@@ -72,6 +81,21 @@ class DynamoPolicyHeads(_Newer):
 
     def advance(self, entity, kind, event_id, sha256):
         return self._put_if_newer(f"head#{entity}#{kind}", event_id, sha256=sha256)
+
+    def replace(self, entity, kind, event_id, sha256, was):
+        pk, values = f"head#{entity}#{kind}", {":e": {"S": event_id}}
+        if was is None:
+            condition = "attribute_not_exists(pk) OR #e = :e"
+        else:
+            condition, values[":w"] = "(#e = :w AND #e < :e) OR #e = :e", {"S": was}
+        try:
+            self._ddb.put_item(TableName=self._table, Item={"pk": {"S": pk}, "event_id": {"S": event_id}, "sha256": {"S": sha256}},
+                               ConditionExpression=condition, ExpressionAttributeNames={"#e": "event_id"}, ExpressionAttributeValues=values)
+            return True
+        except Exception as exc:
+            if _conditional_failed(exc):
+                return False
+            raise
 
 
 class DynamoAppliedStore(_Newer):

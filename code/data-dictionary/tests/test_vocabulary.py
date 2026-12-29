@@ -105,6 +105,17 @@ class NoCampaigns(unittest.TestCase):
         self.assertEqual(found, [])
 
 
+class Trimmed(unittest.TestCase):
+    def test_an_intermediary_or_a_stakeholder_has_five_keys(self):
+        with open(os.path.join(HERE, "..", "generated-keys.json"), encoding="utf-8") as f:
+            keys = json.load(f)["keys"]
+        for role in ("IP_", "SP_"):
+            self.assertEqual({k[3:] for k in keys if k.startswith(role)}, {"org_name", "domain", "OBO", "sender_email", "contact_email"})
+
+    def test_an_event_that_says_who_may_log_it_exists_and_the_other_way_round(self):
+        self.assertEqual(set(D["eventAuthorization"]["events"]), set(D["events"]))
+
+
 class TakingOut(unittest.TestCase):
     def test_a_path_is_removed_and_reported_as_a_removal(self):
         d = {"a": {"b": 1, "c": 2}, "top": {}}

@@ -29,7 +29,7 @@ class DefaultTests(unittest.TestCase):
         for action in pm.FREE:
             self.assertEqual(pm.Default().decide(ask(action)).decision, "yes")
         for action in ("AllowAddress", "ReleaseMessage", "ProvisionSender", "SponsorAddress", "RequestAddressChange", "ProposeAgreement",
-                       "RequestDeletion", "ConfirmAddress", "SomethingNew"):
+                       "RequestDeletion", "SomethingNew"):
             self.assertEqual(pm.Default().decide(ask(action)).decision, "ask-owner", action)
 
     def test_free_actions_are_the_dictionarys(self):
@@ -49,7 +49,9 @@ class Contract:
 
     def test_starting_a_workflow_permits_nothing(self):
         self.assertEqual(self.says(), "ask-owner")
-        self.assertEqual(self.says(action="BlockAddress"), "yes")
+        self.assertEqual(self.says(action="QuarantineMessage"), "yes")
+        for action in ("BlockAddress", "AllowAddress"):
+            self.assertEqual(self.says(action=action), "ask-owner")
 
     def test_once_means_once(self):
         grant = self.p.grant(PERSON, self.wf, "ReleaseMessage", PARTNER)
@@ -153,7 +155,7 @@ class ConnectedTests(unittest.TestCase):
             with self.assertLogs("permissions", "WARNING"):
                 self.assertEqual(c.decide(ask()).decision, "ask-owner")
             with self.assertLogs("permissions", "WARNING"):
-                self.assertEqual(c.decide(ask("BlockAddress")).decision, "yes")
+                self.assertEqual(c.decide(ask("QuarantineMessage")).decision, "yes")
 
 
 if __name__ == "__main__":

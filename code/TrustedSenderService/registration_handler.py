@@ -99,7 +99,8 @@ def ses_send(adapter, service, sender, system_entity, region):
     def send(m):
         request = ta.SendRequest(task_id=str(uuid.uuid4()), message_id=m["message_id"], idempotency_key=f"registration|{m['message_id']}",
                                  sender=sender, to=[m["to"]], subject=m["subject"], text=m["text"], html=m["html"])
-        sent_log.send_and_log(adapter, service, request, system_entity=system_entity, region=region, template=m["template"])
+        sent, _ = sent_log.send_and_log(adapter, service, request, system_entity=system_entity, region=region, template=m["template"])
+        return sent_log.rfc_message_id(sent.external_ref, region)
     return send
 
 

@@ -108,10 +108,12 @@ class Asking(unittest.TestCase):
         self.assertEqual((e["evidence"]["fromStatus"], e["evidence"]["toStatus"], e["evidence"]["decidedBy"]), ("open", "accepted", "owner"))
 
     def test_an_agent_does_the_safe_things_and_asks_for_the_rest(self):
-        self.assertEqual(self.w.ask("helper", "BlockAddress", address=SECRET).body["status"], "accepted")
+        self.assertEqual(self.w.ask("helper", "QuarantineMessage", reason="x").body["status"], "accepted")
+        for action in ("BlockAddress", "ReleaseMessage"):
+            self.assertEqual(self.w.ask("helper", action, **({"address": SECRET} if action == "BlockAddress" else {"event_id": WORKFLOW})).body["status"], "open")
         r = self.w.ask("helper", "AllowAddress", address=SECRET)
         self.assertEqual(r.body["status"], "open")
-        self.assertEqual(self.w.list("owner", waiting_on="owner"), [r.body["requestId"]])
+        self.assertEqual(self.w.list("owner", waiting_on="owner")[0], r.body["requestId"])
 
     def test_an_agent_with_the_owner_role_is_still_an_agent(self):
         boss_agent = (self.w.client("owner"), "agent", self.w.org)
@@ -135,7 +137,7 @@ class Asking(unittest.TestCase):
         w.ask("owner", "AllowAddress", address=SECRET)
         w.ask("sender", "RequestTask", task="x")
         assistant = (w.client("manager"), "human", w.org)              # a person with a lesser role: the simple default applies
-        self.assertEqual([w.ask(assistant, a, address=SECRET).body["status"] for a in ("BlockAddress", "AllowAddress")], ["accepted", "open"])
+        self.assertEqual([w.ask(assistant, a, address=SECRET).body["status"] for a in ("BlockAddress", "AllowAddress")], ["open", "open"])
         self.assertEqual(len(seen), 2, "only an agent's requests go to it")
 
     def test_permission_for_a_workflow(self):
@@ -150,12 +152,12 @@ class Asking(unittest.TestCase):
         self.assertEqual(w.ask("helper", "ReleaseMessage", workflow=wf, event_id=WORKFLOW).body["status"], "open")
 
     def test_asking_a_trusted_sender(self):
-        r = self.w.ask("owner", "Unsubscribe", to=self.w.ts, everything=True)
+        r = self.w.ask("owner", "LimitProcessing", to=self.w.ts, channels=["sms"])
         self.assertEqual((r.status, r.body["status"]), (202, "open"))
         self.assertEqual(self.w.list("sender", waiting_on="counterparty"), [r.body["requestId"]])
         self.assertEqual(self.w.list("sender2"), [])
         for to, status in ((None, 400), ("0" * 26, 404)):
-            self.assertEqual(self.w.ask("owner", "Unsubscribe", to=to, everything=True).status, status)
+            self.assertEqual(self.w.ask("owner", "LimitProcessing", to=to, channels=["sms"]).status, status)
         self.assertEqual(self.w.ask("owner", "BlockAddress", to=self.w.ts, address=SECRET).status, 400)
         self.assertEqual(self.w.ask("sender", "RequestTask", to=self.w.ts2, task="x").status, 400)
 

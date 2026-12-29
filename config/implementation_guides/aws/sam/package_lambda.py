@@ -24,7 +24,7 @@ GATE = os.path.join(REPO, "config", "implementation_guides", "aws", "gate")
 DICTIONARY = os.path.join(REPO, "code", "data-dictionary", "dictionary.source.json")
 REQUEST_SCHEMA = os.path.join(REPO, "artifacts", "forms", "trustedsender-request-response.schema.json")   # request_routes reads it
 # What app, authorizer, oauth_tokens and applier_app import, found by importing them.
-MODULES = {SERVICE: ["authorizer", "dynamodb_store", "idmint", "oauth_clients", "oauth_tokens", "onboarding",
+MODULES = {SERVICE: ["authorizer", "carry_out", "dynamodb_store", "idmint", "message_state", "oauth_clients", "oauth_tokens", "onboarding",
                      "permissions", "policy_adapter", "policy_stores", "registry", "representation_store", "request_desk", "schema_check", "totp", "trusted_sender_service"],
            PREFS: ["api_router", "app", "classify_routes", "policy_routes", "request_routes"],
            GATE: ["applier_app", "mailmanager_policy_adapter"]}
@@ -39,7 +39,7 @@ FEEDBACK_MODULES = {INTAKE: ["feedback_log", "sns_intake"],
                     SERVICE: ["dynamodb_send_store", "dynamodb_store", "idmint", "sent_log", "transport_adapter", "trusted_sender_service"]}
 # What registration_handler and confirm_handler import. The email template and its manifest keep their places relative to each other.
 REGISTRATION_MODULES = {SERVICE: ["confirm_handler", "dynamodb_send_store", "dynamodb_store", "idmint", "registration_handler", "registration_intake",
-                                  "registry", "sent_log", "transport_adapter", "trusted_sender_service", "verification"],
+                                  "registry", "sent_log", "stops", "transport_adapter", "trusted_sender_service", "verification"],
                         os.path.join(REPO, "code", "TransFormeR"): ["form_render", "page_parts", "template_render"]}
 REGISTRATION_FILES = ["code/data-dictionary/manifests/template-registration-confirm-request@1.0.0.manifest.json",
                       "artifacts/templates/registration-confirm-request.html"]

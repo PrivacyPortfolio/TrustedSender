@@ -17,10 +17,11 @@ from urllib.parse import urlsplit
 
 import idmint
 import registry as rg
+import stops
 import trusted_sender_service as tss
 
 
-ARTIFACT_ID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}")
+ARTIFACT_ID = re.compile(tss.FORMATS["artifact-id"])
 
 
 class Rejected(ValueError):
@@ -51,12 +52,13 @@ def validate(payload):
 class Intake:
     def __init__(self, registry, service, system_entity):
         self.registry, self.service, self.entity = registry, service, system_entity
+        self.stops = stops.Stops(registry, service, system_entity)
 
     def _log(self, kind, tsid, key, evidence):
-        self.service.process_event(
+        return self.service.process_event(
             {"type": kind, "idempotency_key": f"{kind}:{key}", "actor_type": "system", "actor": self.entity,
              "acted_for": self.entity, "program": tsid, "evidence": evidence},
-            principal=tss.Principal(self.entity, "system"))
+            principal=tss.Principal(self.entity, "system"))["event_id"]
 
     def submit(self, payload):
         """Returns the trusted-sender-id, or None for a honeypot hit. The same payload twice gives the same ID."""
@@ -66,6 +68,9 @@ class Intake:
         text = json.dumps(payload, sort_keys=True, ensure_ascii=False)
         key = hashlib.sha256(text.encode()).hexdigest()
         found = self.registry.submission(key)
+        while found and self.registry.status(found["trusted_sender_id"]) == "revoked":      # it ended: this is somebody registering again
+            key = hashlib.sha256(f"{key}|after|{found['trusted_sender_id']}".encode()).hexdigest()
+            found = self.registry.submission(key)
         if not found:
             try:
                 self.registry.add_trusted_sender("pending", record=(key, text))
@@ -78,7 +83,7 @@ class Intake:
         identifier = self.registry.find(payload["contactEmail"])
         if not (identifier and self.registry.bound(identifier, entity)):
             self.registry.bind(payload["contactEmail"], tsid, added_by="registration-form")
-        self._log("FormSubmitted", tsid, key, {})
+        self._log("FormSubmitted", tsid, key, {"artifactId": payload["artifactId"]})
         self._log("RegistrationStatusChanged", tsid, key + ":pending", {"toStatus": "pending", "policy": "open"})
         return tsid
 
@@ -90,8 +95,9 @@ class Intake:
         elif self.registry.status(tsid) != "accepted":
             raise Rejected("only a pending registration can be accepted this way")
         self.registry.confirm(payload["contactEmail"], tsid)
-        self._log("RegistrationStatusChanged", tsid, tsid + ":accepted",
-                  {"fromStatus": "pending", "toStatus": "accepted", "reason": "contact-verified", "policy": "open"})
+        accepted = self._log("RegistrationStatusChanged", tsid, tsid + ":accepted",
+                             {"fromStatus": "pending", "toStatus": "accepted", "reason": "confirm-form-submitted", "policy": "open"})
+        self.stops.resume(payload["contactEmail"], accepted)           # registering again is how somebody comes back
 
 
 def main(paths):

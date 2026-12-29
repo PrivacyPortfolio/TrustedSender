@@ -19,6 +19,7 @@ try:
     from moto import mock_aws
     import classify_step as cs
     import idmint
+    import message_state
     import registry as reg
     import sns_intake as si
     import test_sns_intake as tsi
@@ -84,6 +85,18 @@ class DecisionTests(StepBase):
         self.assertEqual((rec["type"], rec["actor_type"]), ("MessageClassified", "system"))
         self.assertEqual((ev["action"], ev["reasonCode"], ev["emailReceivedEventId"]), ("allow", "allowed", eid))
         self.assertEqual((ev["senderClass"], ev["decidedBy"]), ("UnknownSender", "trust_classifier"))
+
+    def test_the_latest_decision_can_be_found_by_message_even_when_the_lists_change_back(self):
+        eid, _ = self.receive(ttc.signed(UNKNOWN, "unknown.test"))
+        states, allowing = message_state.MessageStates(reg.MemoryItems()), ttc.lists(("allow", "address", UNKNOWN))
+        self.assertEqual(states.now(eid), "undecided")
+        logged = []
+        for lists, want in ((None, "hold"), (None, "hold"), (allowing, "allow"), (None, "hold"), (None, "hold")):
+            step = self.step(lists=lists)
+            step._states = states
+            logged.append(step.process(eid)["event_id"])
+            self.assertEqual((states.now(eid), states.latest(eid)["event_id"]), (want, logged[-1]))
+        self.assertEqual((logged[0], logged[3], len(set(logged))), (logged[1], logged[4], 3))        # asked again: the same event; changed back: a new one
 
     def test_unknown_sender_is_held(self):
         eid, _ = self.receive(ttc.signed(UNKNOWN, "unknown.test"))

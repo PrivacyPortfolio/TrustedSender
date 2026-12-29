@@ -82,6 +82,8 @@ class World:
         elif if_none_match:
             h["If-None-Match"] = "*"
         h.update(headers or {})
+        if kind == "addresses":                                     # only a person replaces the address lists; an agent makes a request
+            kw.setdefault("actor_type", "human")
         return self.call("PUT", f"/trusted-sender/policy/{kind}", client=client, headers=h,
                          body={"acted_for": acted_for or self.org, "policy": spec}, **kw)
 

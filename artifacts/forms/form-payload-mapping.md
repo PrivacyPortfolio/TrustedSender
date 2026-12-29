@@ -37,17 +37,17 @@ Server steps (default `open` admission policy):
 3. Create the registrant Entity, bind the contact Identifier, mint `trusted-sender-id`.
 4. Log `FormSubmitted` (actor system, no evidence fields apply), then `RegistrationStatusChanged` ∅→pending and pending→accepted.
 5. Respond `{ok:true}` and nothing else. The page shows no IDs.
-6. Run the verification checks (`VerificationSent`, `VerificationConfirmed`). Then mint the root `registration-id` and a token (with its `token-id` and `expires_at`) and email both to the contact Identifier, logging `ContactNotified`. Nothing sensitive is minted for an unverified filler.
+6. Run the verification checks (`VerificationSent`, `VerificationConfirmed`). Then mint the root `registration-id` and a token (with its `token-id` and `expires_at`) and email both to the contact Identifier, logging `EmailSent` with its template. Nothing sensitive is minted for an unverified filler.
 
 Later forms add or change preferences by creating nested Registrations, each with its own receipt and token. Their `PreferencesChanged` events are logged by the system on a valid token.
 
-## Universal Unsubscribe form (`Unsubscribe`)
+## Universal Unsubscribe form
 
 | Payload field | Maps to |
 |---|---|
 | `token` | Identifier kind `unsubscribe_token`, scope `registration`. Pattern `[A-Za-z0-9_-]{16,128}`, prefilled from `?token=` (same as your recipient form). In an HTML `pattern` attribute write `[A-Za-z0-9_\-]`: browsers compile it in `v` mode, which rejects a bare trailing hyphen. |
 
-Steps: hash the token (`token_hash`, same `sha256:` format as the Apps Script), so the capture-all stub must hash before it writes to Drive. Call `revoke()` in `unsubscribe_token.py`; it checks expiry (one year by default) and returns what it revoked. Log `FormSubmitted`. A nested token ends that Registration's preferences (`Unsubscribe` for its channels, then `PreferencesChanged`). A root token ends the root and every nested Registration (`RegistrationStatusChanged` → revoked). Expired, revoked and unknown tokens get the same response; `lookup()` gives the reason for your log. Respond the same way whether or not the token matched. NO CASCADE still applies to intermediaries. Ending the root ends the registrant's own tree.
+Steps: hash the token (`token_hash`, same `sha256:` format as the Apps Script), so the capture-all stub must hash before it writes to Drive. Call `revoke()` in `unsubscribe_token.py`; it checks expiry (one year by default) and returns what it revoked. Log `FormSubmitted`. A nested token ends that Registration's preferences (`PreferencesChanged`). A root token ends the root and every nested Registration (`RegistrationStatusChanged` → revoked). Expired, revoked and unknown tokens get the same response; `lookup()` gives the reason for your log. Respond the same way whether or not the token matched. NO CASCADE still applies to intermediaries. Ending the root ends the registrant's own tree.
 
 ## Dictionary changes this implies (`dictionary.patch.json`)
 

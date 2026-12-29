@@ -21,7 +21,9 @@ import logging
 import os
 import time
 
+import carry_out
 import classify_routes
+import message_state
 import policy_routes
 import request_desk
 import request_routes
@@ -29,7 +31,7 @@ import trusted_sender_service as tss
 from api_router import Deps, Operation, Router
 from dynamodb_store import DynamoDBStore
 from policy_stores import DynamoPolicyHeads, S3SpecStore
-from registry import DynamoItems
+from registry import Directory, DynamoItems
 from representation_store import DynamoRepresentations
 
 OPERATIONS: list[Operation] = [*policy_routes.OPERATIONS, *classify_routes.OPERATIONS, *request_routes.OPERATIONS]    # one list per module that owns operations
@@ -43,15 +45,22 @@ def _emit(line: dict) -> None:
 
 def build_deps(*, ddb, s3, events_table: str, state_table: str, bucket: str, dictionary: dict,
                kms_key_id: str | None = None, clock=None, log=_emit, sqs=None, classify_queue_url: str | None = None,
-               requests_table: str | None = None, owner: str | None = None, system: str | None = None, decider=None, registry=None) -> Deps:
-    service = tss.TrustedSenderService(dictionary, DynamoDBStore(ddb, events_table), None,
+               requests_table: str | None = None, owner: str | None = None, system: str | None = None, decider=None, registry=None,
+               registry_table: str | None = None) -> Deps:
+    """registry_table: enough to address a request to a TrustedSender. registry: the whole registry, which also needs the hash key."""
+    events = DynamoDBStore(ddb, events_table)
+    service = tss.TrustedSenderService(dictionary, events, None,
                                        DynamoRepresentations(ddb, state_table), clock=clock)
-    desk = None
+    desk, specs, heads = None, S3SpecStore(s3, bucket, kms_key_id), DynamoPolicyHeads(ddb, state_table)
     if requests_table and owner and system:
-        desk = request_desk.RequestDesk(service, DynamoItems(ddb, requests_table), owner, system, dictionary["requests"]["statuses"],
-                                        decider=decider, registry=registry, clock_ms=clock or (lambda: time.time_ns() // 1_000_000))
-    return Deps(service=service, desk=desk, specs=S3SpecStore(s3, bucket, kms_key_id),
-                heads=DynamoPolicyHeads(ddb, state_table), log=log,
+        items = DynamoItems(ddb, requests_table)                       # the classify step has to note its decisions in the same table
+        lists = carry_out.AddressLists(service, heads, specs, owner, registry)
+        releases = carry_out.Releases(service, events, message_state.MessageStates(items), owner, system)
+        desk = request_desk.RequestDesk(service, items, owner, system, dictionary["requests"]["statuses"],
+                                        decider=decider,
+                                        registry=registry or (Directory(DynamoItems(ddb, registry_table)) if registry_table else None), carriers={a: c for c in (lists, releases) for a in c.ACTIONS},
+                                        clock_ms=clock or (lambda: time.time_ns() // 1_000_000))
+    return Deps(service=service, desk=desk, specs=specs, heads=heads, log=log,
                 reclassify=classify_routes.sqs_requester(sqs, classify_queue_url) if sqs and classify_queue_url else None)
 
 
@@ -69,7 +78,7 @@ def from_env() -> Router:  # pragma: no cover - needs AWS
                       kms_key_id=os.environ.get("POLICY_KMS_KEY_ARN"), sqs=boto3.client("sqs"),
                       classify_queue_url=os.environ.get("CLASSIFY_QUEUE_URL"),
                       requests_table=os.environ.get("REQUESTS_TABLE"), owner=os.environ.get("OWNER_ENTITY_ID"),
-                      system=os.environ.get("SYSTEM_ENTITY_ID"))
+                      system=os.environ.get("SYSTEM_ENTITY_ID"), registry_table=os.environ.get("REGISTRY_TABLE"))
     return build_router(deps, os.environ.get("API_BASE_PATH", ""))
 
 

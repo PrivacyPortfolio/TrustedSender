@@ -16,7 +16,7 @@ def page_text(page):
 class Dictionary(unittest.TestCase):
     def test_keys_match_generated_file(self):
         gen = json.load(open(os.path.join(ROOT, "code", "data-dictionary", "generated-keys.json")))["keys"]
-        self.assertEqual(sorted(R.generate_keys(D)), sorted(gen)); self.assertEqual(len(gen), 91)
+        self.assertEqual(sorted(R.generate_keys(D)), sorted(gen)); self.assertEqual(len(gen), 71)
     def test_pin_mismatch(self):
         with self.assertRaises(R.DictionaryMismatch): render("html", pin="2.0.1")
     def test_manifest_requirement(self):
@@ -90,7 +90,7 @@ class Receipt(unittest.TestCase):
 class Questions(unittest.TestCase):
     def test_portable_list(self):
         r = render("question_list"); qs = json.loads(r.output)["questions"]
-        self.assertEqual([q["id"] for q in qs], ["submitterEmail", "submitterPhone", "reasons", "representativeSignature"])
+        self.assertEqual([q["id"] for q in qs], ["submitterEmail", "submitterPhone", "reasons"])
         self.assertEqual(len(qs[2]["choices"]), 3)
         self.assertTrue(any("anyOf" in w or "at least one" in w for w in r.warnings))
         self.assertTrue(any("unsubscribeToken" in w for w in r.warnings))
@@ -98,7 +98,7 @@ class Questions(unittest.TestCase):
         g = json.loads(render("google_questions").output); rq = g["batchUpdate"]["requests"]
         self.assertEqual(set(g["create"]["info"]), {"title", "documentTitle"})
         self.assertIn("Example Sender Org", rq[0]["updateFormInfo"]["info"]["description"])
-        items = [x["createItem"] for x in rq[1:]]; self.assertEqual([i["location"]["index"] for i in items], [0, 1, 2, 3])
+        items = [x["createItem"] for x in rq[1:]]; self.assertEqual([i["location"]["index"] for i in items], [0, 1, 2])
         self.assertEqual(len(items[2]["item"]["questionItem"]["question"]["choiceQuestion"]["options"]), 3)
     def test_microsoft_text(self):
         t = render("microsoft_text").output; self.assertNotIn("(optional) (optional)", t); self.assertNotIn("{{", t)

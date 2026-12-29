@@ -16,8 +16,8 @@ What it guarantees
     list entries plus the owner's own domains, and archive(sha256, document_bytes) must store that document under that
     hash. The own domains are part of the document because they change decisions and are not list entries.
   - The event holds no address, domain, subject or body: action, reason code, sender class, the hash and ids only.
-  - Running it again with the same rules returns the first event. Running it after the lists changed logs a new event
-    with a different rulesSha256; the earlier event is never edited.
+  - Running it again with the same rules returns the event already logged. Running it after the lists changed logs a new event
+    with a different rulesSha256; the earlier event is never edited. The latest decision is noted in message_state.
 
 What it does not decide
   - Where the lists come from. lists_provider() returns a trust_classifier.TrustLists each time it is called;
@@ -78,11 +78,12 @@ def _json_line(line: dict) -> None:
 class ClassifyStep:
     def __init__(self, service, store, s3, registry, lists_provider: Callable[[], tc.TrustLists], own_domains,
                  system_entity_id: str, archive: Callable[[str, bytes], None], *,
-                 log: Callable[[dict], None] | None = None, dnsfunc=None):
+                 log: Callable[[dict], None] | None = None, dnsfunc=None, states=None):
+        """states: a message_state.MessageStates. Without it a decision is logged and cannot be found by message, so nothing can be released."""
         self._svc, self._store, self._s3, self._registry = service, store, s3, registry
         self._lists, self._archive, self._entity = lists_provider, archive, system_entity_id
         self._own = [tc.normalize("domain", d) for d in own_domains]
-        self._log, self._dns = log or _json_line, dnsfunc
+        self._log, self._dns, self._states = log or _json_line, dnsfunc, states
 
     # -- read
     def _received(self, event_id: str) -> dict:
@@ -140,11 +141,15 @@ class ClassifyStep:
         evidence = {"emailReceivedEventId": received_id, "action": decision.action, "reasonCode": decision.reason_code,
                     "senderClass": match.sender_class, "trustedSenderId": match.visible_to,
                     "decidedBy": DECIDED_BY, "rulesSha256": sha}
-        event = {"type": "MessageClassified", "idempotency_key": f"classified|{received_id}|{sha[:16]}",
+        # lists that change and change back lead to a third decision, not to the first one again
+        number = self._states.round(received_id, sha) if self._states else 1
+        event = {"type": "MessageClassified", "idempotency_key": f"classified|{received_id}|{sha[:16]}" + (f"|{number}" if number > 1 else ""),
                  "actor_type": "system", "actor": self._entity, "acted_for": self._entity,
                  "evidence": {k: v for k, v in evidence.items() if v is not None},
                  **{f: rec[f] for f in CARRIED if f in rec}}
         receipt = self._svc.process_event(event, principal=tss.Principal(self._entity, "system"))
+        if self._states:
+            self._states.decided(received_id, number, receipt["event_id"], decision.action, sha)
         self._log({"level": "info", "msg": "message_classified_logged", "eventId": receipt["event_id"],
                    "status": receipt["status"], "action": decision.action, "reasonCode": decision.reason_code,
                    "emailReceivedEventId": received_id})

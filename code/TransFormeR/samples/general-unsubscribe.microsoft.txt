@@ -8,5 +8,3 @@ Unsubscribe from emails, phone calls, or SMS text messages sent by Example Sende
    - I do not want my information shared with AI Agents
    - TrustedSender contact is no longer affiliated with organization
    - Our organization doesn't want to engage with you
-4. Organization representative's signature (optional)
-   Type your full name if you are answering for an organization. Not required.

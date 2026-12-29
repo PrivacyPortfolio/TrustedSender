@@ -37,6 +37,13 @@ class AuthorizationTests(unittest.TestCase):
         self.assertIsNone(self.w.specs.get("handling", pa.digest(pa.HandlingPolicy())))   # nothing stored either
         self.assertIsNone(self.w.heads.get(self.w.org, "handling"))
 
+    def test_an_agent_cannot_replace_the_address_lists_whatever_its_role(self):
+        r = self.w.put(self.owner, "addresses", ADDRESSES, actor_type="agent")
+        self.assertEqual((r.status, r.body["code"]), (403, "request_needed"))
+        self.assertEqual((self.w.events(pa.CHANGED), self.w.heads.get(self.w.org, "addresses")), ([], None))
+        self.assertEqual(self.w.put(self.manager, "addresses", ADDRESSES, actor_type="agent").body["code"], "forbidden")
+        self.assertEqual(self.w.put(self.owner, "addresses", ADDRESSES, actor_type="human").status, 202)
+
     def test_refusal_comes_before_any_detail_about_the_policy(self):
         self.w.put(self.owner, "handling", HANDLING)
         # a stranger learns nothing: same answer for an invalid policy, a stale ETag and a valid one

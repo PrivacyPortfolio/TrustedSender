@@ -1,6 +1,6 @@
 {
   "$comment": "Source of truth. Placeholder keys are GENERATED from this file by dictlint.py; never hand-edit a generated list. Semver: MINOR = additions, MAJOR = removal/rename/meaning change, PATCH = wording. Released keys are deprecated, never repurposed.",
-  "dictionaryVersion": "4.0.0",
+  "dictionaryVersion": "7.0.0",
   "budget": {
     "maxPlaceholderKeys": 96,
     "maxEventTypes": 32,
@@ -21,25 +21,49 @@
           "description": "Mailbox sent from (current Identifier: kind=email, use=sent-from)"
         },
         "sender_email_display_name": {
-          "description": "Display name sent from"
+          "description": "Display name sent from",
+          "roles": [
+            "CP",
+            "CTP"
+          ]
         },
         "caller_phone": {
-          "description": "Phone number called from (current Identifier: kind=phone, use=called-from)"
+          "description": "Phone number called from (current Identifier: kind=phone, use=called-from)",
+          "roles": [
+            "CP",
+            "CTP"
+          ]
         },
         "caller_phone_display_name": {
-          "description": "Phone display name called from"
+          "description": "Phone display name called from",
+          "roles": [
+            "CP",
+            "CTP"
+          ]
         },
         "contact_email": {
           "description": "Mailbox to contact (current Identifier: kind=email, use=contact)"
         },
         "contact_email_display_name": {
-          "description": "Display name to contact"
+          "description": "Display name to contact",
+          "roles": [
+            "CP",
+            "CTP"
+          ]
         },
         "contact_phone": {
-          "description": "Phone number to contact (current Identifier: kind=phone, use=contact)"
+          "description": "Phone number to contact (current Identifier: kind=phone, use=contact)",
+          "roles": [
+            "CP",
+            "CTP"
+          ]
         },
         "contact_phone_display_name": {
-          "description": "Phone display name to contact"
+          "description": "Phone display name to contact",
+          "roles": [
+            "CP",
+            "CTP"
+          ]
         },
         "sender_prior_email": {
           "description": "Prior mailbox sent from (expired Identifier)",
@@ -74,7 +98,11 @@
           "assumption": true
         },
         "location": {
-          "description": "Street address, city, state, postal code, country"
+          "description": "Street address, city, state, postal code, country",
+          "roles": [
+            "CP",
+            "CTP"
+          ]
         },
         "domain": {
           "description": "TLD affiliated with, or registered to"
@@ -90,10 +118,18 @@
           "values": [
             "Person",
             "Organization"
+          ],
+          "roles": [
+            "CP",
+            "CTP"
           ]
         },
         "trusted_sender_tag": {
-          "description": "Trust tag of the Identifier this Party used in the current Message. Tags belong to channel Identifiers, never to a Party."
+          "description": "Trust tag of the Identifier this Party used in the current Message. Tags belong to channel Identifiers, never to a Party.",
+          "roles": [
+            "CP",
+            "CTP"
+          ]
         },
         "channel_preferences": {
           "description": "Allowed/preferred channels",
@@ -106,6 +142,10 @@
             "social",
             "usps",
             "api"
+          ],
+          "roles": [
+            "CP",
+            "CTP"
           ]
         },
         "decision_factor_reciprocity": {
@@ -268,9 +308,9 @@
       "mailbox_type"
     ],
     "linkStatuses": {
-      "found": "the system found the address and thinks it belongs to a Registration. It gives no trust, and a send to it can be withheld, until the contact confirms it",
+      "found": "the system found the address and thinks it belongs to a Registration. It gives no trust, and a send to it can be withheld, until a representative declares it",
       "declared": "a representative listed the address (SenderDeclared)",
-      "confirmed": "the contact proved that the address is theirs"
+      "confirmed": "the confirm form was submitted with a token that was sent to the address. It shows that mail to it was read, not by whom"
     },
     "mailboxTypes": {
       "personal": "one person reads it",
@@ -306,19 +346,16 @@
     "FormSubmitted": {
       "logType": "form.submitted",
       "evidence": [
+        "artifactId",
         "sponsorshipAck",
         "reasons",
         "reasonText",
-        "noticesAck",
-        "representativeSignature"
-      ]
+        "noticesAck"
+      ],
+      "meaning": "A form was submitted. artifactId = the artifact-id of the page it was filled in on, as the submission says it: it is recorded even if this Host never published that id."
     },
     "UnsubscribeTokenPosted": {
       "logType": "unsubscribe.token_posted",
-      "evidence": []
-    },
-    "UnsubscribeLinkOpened": {
-      "logType": "unsubscribe.link_opened",
       "evidence": []
     },
     "EmailReceived": {
@@ -383,14 +420,13 @@
     },
     "VerificationSent": {
       "logType": "verification.sent",
-      "evidence": []
+      "evidence": [
+        "rfcMessageId"
+      ],
+      "meaning": "A message asking the contact to confirm their address was sent. rfcMessageId = that message's Message-ID, matching its EmailSent."
     },
     "VerificationConfirmed": {
       "logType": "verification.confirmed",
-      "evidence": []
-    },
-    "ContactNotified": {
-      "logType": "contact.notified",
       "evidence": []
     },
     "ContactReacted": {
@@ -620,7 +656,7 @@
         "reason",
         "causeEventId"
       ],
-      "meaning": "The owner's own mail to an address was stopped or resumed. identifier = the address, by internal id. change = stopped | resumed. scope = all | the channel. reason = owner | bounce | complaint | unsubscribe | unconfirmed-address. causeEventId = the event that led to it. When a person or agent asks for the change, the API first checks that they hold change-mail-policy."
+      "meaning": "The owner's own mail to an address was stopped or resumed. After an unsubscribe it is resumed only when somebody registers the address again and submits the confirm form that the emailed link opens. identifier = the address, by internal id. change = stopped | resumed. scope = all | the channel. reason = owner | bounce | complaint | unsubscribe | unconfirmed-address. causeEventId = the event that led to it. When a person or agent asks for the change, the API first checks that they hold change-mail-policy."
     },
     "ClientChanged": {
       "logType": "client.changed",
@@ -659,20 +695,6 @@
         }
       }
     },
-    "Unsubscribe": {
-      "params": [
-        "everything",
-        "channels"
-      ],
-      "api": {
-        "operationId": "submitAction",
-        "method": "POST",
-        "path": "/trusted-sender/action",
-        "discriminator": {
-          "action": "Unsubscribe"
-        }
-      }
-    },
     "LimitProcessing": {
       "params": [
         "channels",
@@ -686,7 +708,8 @@
         "discriminator": {
           "action": "LimitProcessing"
         }
-      }
+      },
+      "description": "Ask a Sender to stop using one or more channels to reach me, or to stop using intermediaries. The request is recorded; how it reaches a Sender outside this system is not part of it."
     },
     "SponsorAddress": {
       "params": [
@@ -792,19 +815,6 @@
         }
       }
     },
-    "Resubscribe": {
-      "params": [
-        "scope"
-      ],
-      "api": {
-        "operationId": "submitAction",
-        "method": "POST",
-        "path": "/trusted-sender/action",
-        "discriminator": {
-          "action": "Resubscribe"
-        }
-      }
-    },
     "AnalyzeMessage": {
       "params": [
         "checks"
@@ -848,21 +858,6 @@
         }
       },
       "description": "Ask a Sender to change the address they hold for me, or to start using my new address. Available to any TrustedSender for their own identifiers."
-    },
-    "ConfirmAddress": {
-      "params": [
-        "address",
-        "is_mine"
-      ],
-      "api": {
-        "operationId": "submitAction",
-        "method": "POST",
-        "path": "/trusted-sender/action",
-        "discriminator": {
-          "action": "ConfirmAddress"
-        }
-      },
-      "description": "Say whether an address the system found belongs to you. is_mine false means that it is not suggested again."
     },
     "ConfirmReceipt": {
       "params": [
@@ -1000,10 +995,10 @@
   },
   "principles": [
     "STANDARDS: Where a standard defines a wire interface (e.g. RFC 8058 one-click unsubscribe), the wire behavior is exactly what the standard requires and nothing more. No enhancements, no side uses of the request. Outcomes and evidence are recorded only in the event log, where they can be retrieved on request.",
-    "ONE-CLICK SCOPE: an UnsubscribeTokenPosted event produces one Unsubscribe action limited to the Registration the token is bound to. No scope extension.",
+    "ONE-CLICK SCOPE: an UnsubscribeTokenPosted event stops the owner's mail to the one address the token was issued for. No scope extension: it does not end a registration.",
     "RELATIONS: a relation type is stored on a Relationship between parties, never as an attribute of a single Party.",
     "IDENTIFIER: trust tags, subscriptions and standing attach to the channel Identifier (an email address or phone number), never to a Party. An email is Trusted or UnTrusted, not the person.",
-    "TRUSTEDSENDER GUARD: a Trusted Identifier can leave the TrustedSender Program only through the TrustedSender Universal Unsubscribe. The same request on any other form is not accepted: the response redirects to that form and the log records Outcome 'redirected'. Messages about the Program carry no RFC 8058 one-click headers.",
+    "TRUSTEDSENDER GUARD: a TrustedSender can leave the TrustedSender Program only through the TrustedSender Universal Unsubscribe. A one-click or general unsubscribe by a registered contact stops the owner's other mail to that address and leaves the registration as it is. The answer is the same for everybody, so that it does not show who is registered, and it says where a registration is ended. Messages about the Program carry no RFC 8058 one-click headers.",
     "NO CASCADE: standing is per Identifier. An unsubscribe or limit by one Identifier never unsubscribes or limits another (a TrustedSender's unsubscribe does not unsubscribe its ESP or other intermediaries) unless that Identifier's holder acts separately or a recorded delegation exists.",
     "CHAIN LIMIT: any Identifier in a Message's route may limit its own processing of any message it handles, for any reason, with no justification required. The log records it and the affected TrustedSender's contact is notified; notification only, nothing is enforced on the intermediary.",
     "RECEIVED BASIS: standing on the 'received' basis requires that the Identifier appears in the Message's route or holds a token bound to that Message.",
@@ -1014,10 +1009,11 @@
     "META TAGS: a page is not a message. Tags that describe one message (M_ and CTP_ keys) belong only to the message profile. The page profile describes the operator and the resource using CP_ and R_ keys, so a fork changes one site config and every tag follows.",
     "CONTROLS: a control attaches at the layer where it governs and its evidence where it was observed. Cooperative controls (enforced by the counterparty's server) need a reviewed backstop. Controls decided at connection time cannot live at message scope; there they are recorded as evidence. A party's capability, flexibility and controller are recorded as evidence, never in the catalog.",
     "IDS: a primary ID locates one object and is minted only by the module named in idKinds, from a random source, never derived from PII. A composite ID resolves to a tuple of primary IDs and is never a key; it is at least as restricted as its most restricted component. Visibility is public, private or secret.",
-    "FOUND ADDRESSES: an address the system finds is added to a Registration as found and its contact is asked to confirm it (a confirm-address request). It carries no trust until confirmed; a SenderDeclared by a representative records the confirmation.",
+    "FOUND ADDRESSES: an address or phone number that the system finds, for example in mail that looks like a TrustedSender's, carries no trust, and nobody is asked to confirm it. A representative can declare it (SenderDeclared). Until then mail from it is judged as mail from any unregistered sender.",
     "THREADS: being copied on a message registers nobody. An unregistered address that answers in a thread is let in only if it was a recipient of the earlier message and that message is recent: 30 days, unless the deployment sets another limit.",
     "SIGN-IN CODES: a sign-in code that authenticates is never held, because it expires. It is classified restrict: the owner sees it and no agent may read it. The owner is told of every code, because one they did not ask for may mean that someone else is signing in.",
-    "SIGN-IN CODES FOR AGENTS: this replaces the SIGN-IN CODES rule above where they differ. A code that authenticates is still never held, and is classified restrict. (1) Expected: before signing in, an agent records the service, the workflow and a time limit of 10 minutes, unless the deployment sets another. A code from that service, authenticated and in time, goes to that agent at once, for the agent's own accounts only, and RecordAccessed is logged. (2) Unexpected: no agent may read it and the owner is alerted, because someone else may be signing in. (3) Always the owner's: password resets, changes to recovery details or security settings, and payments, expected or not. What cannot be matched with certainty is unexpected."
+    "SIGN-IN CODES FOR AGENTS: this replaces the SIGN-IN CODES rule above where they differ. A code that authenticates is still never held, and is classified restrict. (1) Expected: before signing in, an agent records the service, the workflow and a time limit of 10 minutes, unless the deployment sets another. A code from that service, authenticated and in time, goes to that agent at once, for the agent's own accounts only, and RecordAccessed is logged. (2) Unexpected: no agent may read it and the owner is alerted, because someone else may be signing in. (3) Always the owner's: password resets, changes to recovery details or security settings, and payments, expected or not. What cannot be matched with certainty is unexpected.",
+    "CONFIRMING IS NOT IDENTITY: pressing the button behind an emailed link means that a form was submitted, with a token that was sent to one address. It says nothing about who pressed it. The artifact-id of the page says what they were shown."
   ],
   "changelog": [
     {
@@ -1331,60 +1327,56 @@
         "replace domainEvents",
         "add identifier.standing (moved from campaign.standing)"
       ]
+    },
+    {
+      "version": "5.0.0",
+      "changes": [
+        "Merged trim-and-artifact-ids.patch.json: 18 change(s).",
+        "remove domainEvents REMOVES it",
+        "remove events.UnsubscribeLinkOpened REMOVES it",
+        "remove events.ContactNotified REMOVES it",
+        "remove eventAuthorization.events.UnsubscribeLinkOpened REMOVES it",
+        "remove eventAuthorization.events.ContactNotified REMOVES it",
+        "replace events.FormSubmitted",
+        "replace events.VerificationSent",
+        "add idKinds.artifact-id",
+        "add placeholderEntities.Party.attributes.sender_email_display_name.roles",
+        "add placeholderEntities.Party.attributes.caller_phone.roles",
+        "add placeholderEntities.Party.attributes.caller_phone_display_name.roles",
+        "add placeholderEntities.Party.attributes.contact_email_display_name.roles",
+        "add placeholderEntities.Party.attributes.contact_phone.roles",
+        "add placeholderEntities.Party.attributes.contact_phone_display_name.roles",
+        "add placeholderEntities.Party.attributes.location.roles",
+        "add placeholderEntities.Party.attributes.type.roles",
+        "add placeholderEntities.Party.attributes.trusted_sender_tag.roles",
+        "add placeholderEntities.Party.attributes.channel_preferences.roles"
+      ]
+    },
+    {
+      "version": "6.0.0",
+      "changes": [
+        "Merged no-resubscribe.patch.json: 3 change(s).",
+        "remove actions.Resubscribe REMOVES it",
+        "replace principles REMOVES ['ONE-CLICK SCOPE: an UnsubscribeTokenPosted event produces...', 'TRUSTEDSENDER GUARD: a Trusted Identifier can leave the T...']",
+        "replace events.SuppressionChanged.meaning"
+      ]
+    },
+    {
+      "version": "7.0.0",
+      "changes": [
+        "Merged two-actions-out.patch.json: 9 change(s).",
+        "remove actions.Unsubscribe REMOVES it",
+        "remove actions.ConfirmAddress REMOVES it",
+        "remove requests.kinds.stop REMOVES it",
+        "remove requests.kinds.confirm-address REMOVES it",
+        "replace principles REMOVES ['FOUND ADDRESSES: an address the system finds is added to ...']",
+        "add actions.LimitProcessing.description",
+        "replace identifier.linkStatuses.found",
+        "replace identifier.linkStatuses.confirmed",
+        "replace events.SuppressionChanged.meaning"
+      ]
     }
   ],
-  "domainEvents": {
-    "$comment": "Earlier trusted_sender.* event names crosswalked to this model. status: candidate = my guess, confirm; unmapped = no mapping yet.",
-    "trusted_sender.message_received": {
-      "from": "event:EmailReceived",
-      "status": "candidate"
-    },
-    "trusted_sender.registered": {
-      "from": "outcome:RegisterParty",
-      "status": "candidate"
-    },
-    "trusted_sender.invited": {
-      "from": "outcome:RequestAddressChange",
-      "status": "candidate",
-      "meaning": "Asked a Sender to change my email address or to start using my new email address. Any TrustedSender may do this."
-    },
-    "trusted_sender.subscribed": {
-      "from": null,
-      "status": "unmapped"
-    },
-    "trusted_sender.trust_changed": {
-      "from": "outcome:ProvisionSender",
-      "status": "candidate"
-    },
-    "trusted_sender.relationship_established": {
-      "from": "outcome:ProposeAgreement",
-      "status": "unmapped"
-    },
-    "trusted_sender.preference_changed": {
-      "from": "outcome:LimitProcessing",
-      "status": "candidate"
-    },
-    "trusted_sender.unsubscribed": {
-      "from": "outcome:Unsubscribe",
-      "status": "candidate"
-    },
-    "trusted_sender.relationship_terminated": {
-      "from": "outcome:BlockAddress",
-      "status": "candidate"
-    },
-    "trusted_sender.message_analyzed": {
-      "from": "outcome:AnalyzeMessage",
-      "status": "candidate"
-    },
-    "trusted_sender.accountability_changed": {
-      "from": null,
-      "status": "unmapped"
-    },
-    "trusted_sender.policy_changed": {
-      "from": null,
-      "status": "unmapped"
-    }
-  },
   "metaTags": {
     "$comment": "Not placeholders. x- <meta> tags tell AI agents and people who, what, and how to interact. The vocabulary is defined once here; each carrier uses a PROFILE. A tag with 'binds' carries one placeholder key and its source content is exactly {{KEY}}, resolved when the message or page is rendered. A tag without 'binds' is literal. A page is not a message, so the page profile never uses M_ or CTP_ keys. Adds no placeholder keys. The RFC Message-ID is a header written by the sending system; it is never duplicated as a meta tag.",
     "profiles": {
@@ -2070,6 +2062,19 @@
       ],
       "lifecycle": "immutable apart from expiry and use; a record is bound either to a Registration or to an (identifier-id, message-id) pair",
       "exposure": "never given to the token holder and never in a URL"
+    },
+    "artifact-id": {
+      "class": "primary",
+      "visibility": "public",
+      "locates": "One version of an artifact: a page, form, script, handler or template. It is the value of the x-artifact tag, and leads to the exact files through the Host's own records.",
+      "format": "UUIDv7 (RFC 9562)",
+      "mint": {
+        "module": "artifact-store",
+        "source": "uuidv7",
+        "idempotent": "a file that did not change keeps its ID; one that changed gets a new one"
+      },
+      "lifecycle": "immutable and never reused",
+      "exposure": "it says which version was used and grants nothing. Which organization or person used it is not in it."
     }
   },
   "idAliases": {
@@ -2353,9 +2358,6 @@
       "UnsubscribeTokenPosted": {
         "by": "system"
       },
-      "UnsubscribeLinkOpened": {
-        "by": "system"
-      },
       "EmailReceived": {
         "by": "system"
       },
@@ -2372,9 +2374,6 @@
         "by": "system"
       },
       "VerificationConfirmed": {
-        "by": "system"
-      },
-      "ContactNotified": {
         "by": "system"
       },
       "ContactReacted": {
@@ -2457,9 +2456,7 @@
     "kinds": {
       "register": "RegisterParty",
       "change-address": "RequestAddressChange",
-      "confirm-address": "ConfirmAddress",
       "confirm-receipt": "ConfirmReceipt",
-      "stop": "Unsubscribe",
       "delete": "RequestDeletion",
       "correct-record": "CorrectRecord",
       "agreement": "ProposeAgreement",

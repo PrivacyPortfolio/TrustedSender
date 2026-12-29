@@ -40,14 +40,6 @@ for name, a in D["actions"].items():
     if not (a["api"].get("operationId") or a["api"].get("path")):
         W(f"UNMAPPED ACTION: {name} has no trusted-sender-preferences-api operationId")
 
-for name, d in D.get("domainEvents", {}).items():
-    if name.startswith("$"): continue
-    if d["status"] == "unmapped": W(f"UNMAPPED DOMAIN EVENT: {name}")
-    elif d["from"]:
-        kind, ref = d["from"].split(":")
-        if (kind == "outcome" and ref not in D["actions"]) or (kind == "event" and ref not in D["events"]):
-            E(f"domainEvents.{name}: '{d['from']}' not found")
-
 # ---- helpers ----------------------------------------------------------------------
 def ver(s): return tuple(int(x) for x in re.match(r"(\d+)\.(\d+)\.(\d+)", s).groups())
 def satisfies(have, req):  # caret range: same major, minor/patch >= required
