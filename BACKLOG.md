@@ -491,7 +491,8 @@ the owner.
 12. **Write a hosting and DNS guide for implementers and agents.** The old one was one Host's notes and is out of the repo. It should
     read as a guide: a site, a public API under its own name, SES records, and moving a domain, with `host.example` throughout. Input
     needed (*maintainer*): the deployment plan. Record progress in the guide as each step is built.
-24. **Add `SECURITY.md` and `CONTRIBUTING.md`.**
+24. **Add `CONTRIBUTING.md`.** No `SECURITY.md` (maintainer): vulnerability reports are accepted only from TrustedSenders, who know how to
+    reach the Maintainer.
 25. **License.** `LICENSE` is MIT and the copyright holder is not filled in (the maintainer's edit was overwritten).
     Decide whether forms, templates and docs should instead be CC BY 4.0. Question: should the license say names and logos
     are not licensed? Why you might: CC BY 4.0 states that trademark rights are not licensed, MIT says nothing, so a note
