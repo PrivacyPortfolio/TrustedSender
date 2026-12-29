@@ -3,8 +3,8 @@
 tls_audit.py -- vendor-independent audit of the TLS an SMTP server (your MX) will accept, saved as evidence.
 
     python tls_audit.py --host <mx-hostname>                      # audit one server on port 25
-    python tls_audit.py --domain yo-ai.ai                          # audit every MX of a domain
-    python tls_audit.py --host H --rcpt craig-erickson@yo-ai.ai    # also probe a plaintext session (no mail is sent)
+    python tls_audit.py --domain host.example                          # audit every MX of a domain
+    python tls_audit.py --host H --rcpt person@host.example    # also probe a plaintext session (no mail is sent)
     python tls_audit.py --host H --min 1.2 --s3 s3://bucket/evidence/ --testssl
 
 Needs: the `openssl` command, Python 3.9+. Optional: dnspython (for --domain), boto3 (for --s3), testssl.sh.

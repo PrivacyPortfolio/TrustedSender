@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-gate_mailmanager.py -- the inbound GATE for yo-ai.ai on SES Mail Manager.
+gate_mailmanager.py -- the inbound GATE for host.example on SES Mail Manager.
 
     python gate_mailmanager.py plan      # print the traffic policy and rule set as JSON; no AWS calls
     python gate_mailmanager.py storage   # create the KMS key, mail bucket and action role only
@@ -9,7 +9,7 @@ gate_mailmanager.py -- the inbound GATE for yo-ai.ai on SES Mail Manager.
     python gate_mailmanager.py status    # endpoint status and A-record hostname
     python gate_mailmanager.py down       # delete the gate's Mail Manager resources (bucket, KMS, role kept)
 
-Set BUCKET to choose the bucket name (default yo-ai-mail-<account>-<region>). `down` keeps storage.
+Set BUCKET to choose the bucket name (default trustedsender-mail-<account>-<region>). `down` keeps storage.
 The gate only stores mail: nothing is notified yet, so sns_intake.py does not hear about it (BACKLOG.md).
 
 WHAT THE GATE DOES
@@ -21,7 +21,7 @@ WHAT THE GATE DOES
   ACCEPT and STORE everything else, unclassified, under raw/inbound/. Allow/hold/block is decided later
   by trust_classifier.py; a classification never deletes the object.
 
-THIS SCRIPT NEVER TOUCHES DNS. Do not point the MX for yo-ai.ai at the gate until the cutover checklist
+THIS SCRIPT NEVER TOUCHES DNS. Do not point the MX for host.example at the gate until the cutover checklist
 printed by `up` is complete. In particular: nothing in this repo yet DELIVERS allowed mail from S3 to your
 Google mailbox, so a cutover today would capture mail but not deliver it.
 
@@ -44,19 +44,19 @@ STATE_FILE = os.environ.get("STATE_FILE", ".gate_state.json")
 
 # ---------------------------------------------------------------- the config (edit me, commit to git)
 GATE = {
-    "domain": "yo-ai.ai",
-    "recipients": ["craig-erickson@yo-ai.ai"],
+    "domain": os.environ.get("DOMAIN", "host.example"),             # yours, from the environment: keep addresses out of git
+    "recipients": os.environ.get("RECIPIENTS", "person@host.example").split(","),
     "min_tls": "TLS1_2",                      # TLS1_2 or TLS1_3 (the only values the API accepts)
     "max_message_bytes": 30 * 1024 * 1024,    # your call; confirm the allowed range for Mail Manager
     "blocked_cidrs": [],                      # IPv4 CIDRs, e.g. ["203.0.113.0/24"]
     "inbound_prefix": "raw/inbound/",
     # Capture of mail your Google users SEND (and internal mail). Off until the Google side exists.
     # When on, the capture address is also an allowed recipient: restrict who can reach it (see runbook).
-    "capture": {"enabled": False, "address": "journal@yo-ai.ai", "prefix": "raw/journal/"},
+    "capture": {"enabled": False, "address": "journal@host.example", "prefix": "raw/journal/"},
 }
 
-NAME_TP, NAME_RS, NAME_IP = "yo-ai-gate-tp", "yo-ai-gate-rules", "yo-ai-gate-ingress"
-NAME_KEY, NAME_ROLE = "alias/yo-ai-gate", "yo-ai-gate-actions"
+NAME_TP, NAME_RS, NAME_IP = "trustedsender-gate-tp", "trustedsender-gate-rules", "trustedsender-gate-ingress"
+NAME_KEY, NAME_ROLE = "alias/trustedsender-gate", "trustedsender-gate-actions"
 
 
 def _recipient_is(address):
@@ -145,7 +145,7 @@ def storage():
             st["kms_arn"] = key["Arn"]
         save_state(st)
 
-    bucket = st.get("bucket") or os.environ.get("BUCKET") or f"yo-ai-mail-{account}-{REGION}"
+    bucket = st.get("bucket") or os.environ.get("BUCKET") or f"trustedsender-mail-{account}-{REGION}"
     print(f"==> Bucket {bucket}")  # the settings below are safe to apply again
     where = {} if REGION == "us-east-1" else {"CreateBucketConfiguration": {"LocationConstraint": REGION}}
     try:
@@ -233,7 +233,7 @@ def up():
         save_state(st)
     status()
     print("""
-CUTOVER CHECKLIST (do not change the MX for yo-ai.ai until every line is true)
+CUTOVER CHECKLIST (do not change the MX for host.example until every line is true)
   [ ] A delivery path exists from S3 to your Google mailbox for ALLOWed mail, and has been tested.
   [ ] python tls_audit.py --host <A-record hostname above> passes (TLS 1.2+ only, plaintext refused).
   [ ] A canary message sent to the endpoint over TLS lands in raw/inbound/ and in the Event Log.

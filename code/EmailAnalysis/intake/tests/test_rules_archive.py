@@ -14,7 +14,7 @@ try:
 except ImportError:  # pragma: no cover
     boto3 = None
 
-BUCKET = "yo-ai-rules-test"
+BUCKET = "trustedsender-rules-test"
 
 
 @unittest.skipIf(boto3 is None, "boto3 or moto is not available")
@@ -30,7 +30,7 @@ class Archive(unittest.TestCase):
         self.mock.stop()
 
     @staticmethod
-    def doc(text=b'{"lists":[],"ownDomains":["yo-ai.ai"]}'):
+    def doc(text=b'{"lists":[],"ownDomains":["host.example"]}'):
         return hashlib.sha256(text).hexdigest(), text
 
     def test_the_document_is_kept_under_its_hash(self):

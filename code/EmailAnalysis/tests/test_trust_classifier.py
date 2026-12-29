@@ -37,7 +37,7 @@ def dns(name, timeout=5):
 
 
 def msg(frm, body="hello", subject="Records"):
-    return (f"From: {frm}\r\nTo: craig-erickson@yo-ai.ai\r\nSubject: {subject}\r\n"
+    return (f"From: {frm}\r\nTo: person@host.example\r\nSubject: {subject}\r\n"
             f"Date: Mon, 23 Nov 2026 09:15:00 -0800\r\nMessage-ID: <t1@x>\r\n\r\n{body}\r\n").encode()
 
 
@@ -55,7 +55,7 @@ def lists(*specs):
 
 
 def decide(raw, ls):
-    return tc.classify(raw, ls, own_domains=["yo-ai.ai"], dnsfunc=dns)
+    return tc.classify(raw, ls, own_domains=["host.example"], dnsfunc=dns)
 
 
 def test_rows_are_what_the_hash_covers():
@@ -95,12 +95,12 @@ def test_block_needs_no_authentication():
 
 
 def test_own_domain_unsigned_is_held():
-    d = decide(msg("craig-erickson@yo-ai.ai"), lists())
+    d = decide(msg("person@host.example"), lists())
     assert d.action == tc.HOLD and d.reason_code == "own-domain-unauthenticated", d
 
 
 def test_own_domain_signed_is_allowed():
-    d = decide(signed("quarantine@yo-ai.ai", "yo-ai.ai"), lists())
+    d = decide(signed("quarantine@host.example", "host.example"), lists())
     assert d.action == tc.ALLOW and d.reason_code == "own-domain-authenticated", d
 
 

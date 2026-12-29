@@ -31,7 +31,7 @@ except (ImportError, OSError, FileNotFoundError):  # pragma: no cover
 
 BUCKET, PREFIX = (tsi.BUCKET, tsi.PREFIX) if boto3 else (None, None)
 ALLOWED, UNKNOWN = "a@example.org", "z@unknown.test"
-SECRETS = (ALLOWED, UNKNOWN, "example.org", "unknown.test", "Records", "hello", "craig-erickson@yo-ai.ai")
+SECRETS = (ALLOWED, UNKNOWN, "example.org", "unknown.test", "Records", "hello", "person@host.example")
 
 
 @unittest.skipIf(boto3 is None, "boto3, moto, dkimpy or cryptography is not available")
@@ -48,7 +48,7 @@ class StepBase(unittest.TestCase):
         self.service = tss.TrustedSenderService(self.dictionary, self.store, None)
         self.registry = reg.Registry(reg.MemoryItems(), key=b"k" * 32)
         self.lists = ttc.lists(("allow", "address", ALLOWED), ("block", "domain", "blocked.test"))
-        self.own = ["yo-ai.ai"]
+        self.own = ["host.example"]
         self.n = 0
 
     def tearDown(self):
@@ -96,7 +96,7 @@ class DecisionTests(StepBase):
         self.assertEqual((ev["action"], ev["reasonCode"]), ("block", "blocked"))
 
     def test_two_from_headers_are_held_and_the_sender_is_unknown(self):
-        raw = b"From: a@example.org\r\nFrom: b@example.org\r\nTo: x@yo-ai.ai\r\nSubject: s\r\n\r\nbody\r\n"
+        raw = b"From: a@example.org\r\nFrom: b@example.org\r\nTo: x@host.example\r\nSubject: s\r\n\r\nbody\r\n"
         eid, _ = self.receive(raw)
         ev = self.classified(self.step().process(eid))["evidence"]
         self.assertEqual((ev["action"], ev["reasonCode"], ev["senderClass"]), ("hold", "no-usable-from", "UnknownSender"))
@@ -117,12 +117,12 @@ class ExplainabilityTests(StepBase):
         self.assertEqual(hashlib.sha256(self.kept[sha]).hexdigest(), sha)
         document = json.loads(self.kept[sha])
         self.assertEqual(document["lists"], self.lists.rows())
-        self.assertEqual(document["ownDomains"], ["yo-ai.ai"])
+        self.assertEqual(document["ownDomains"], ["host.example"])
 
     def test_the_own_domains_change_the_hash(self):
-        a, _ = cs.rules_document(self.lists, ["yo-ai.ai"])
-        b, _ = cs.rules_document(self.lists, ["yo-ai.ai", "privacyportfolio.com"])
-        c, _ = cs.rules_document(self.lists, ["YO-AI.AI", "yo-ai.ai"])
+        a, _ = cs.rules_document(self.lists, ["host.example"])
+        b, _ = cs.rules_document(self.lists, ["host.example", "example.com"])
+        c, _ = cs.rules_document(self.lists, ["host.example", "host.example"])
         self.assertNotEqual(a, b)
         self.assertEqual(a, c)  # spelling and repeats do not matter
 

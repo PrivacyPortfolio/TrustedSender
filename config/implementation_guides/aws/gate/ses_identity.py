@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-ses_identity.py -- SES sending identity for yo-ai.ai (gateway and agent mail).
+ses_identity.py -- SES sending identity for host.example (gateway and agent mail).
 
     python ses_identity.py create      # config set (TLS REQUIRE) + domain identity + MAIL FROM + default config set
     python ses_identity.py records     # print the DNS records to publish (any DNS provider)
@@ -25,11 +25,11 @@ import boto3
 from botocore.exceptions import ClientError
 
 REGION = os.environ.get("REGION", "us-east-1")
-DOMAIN = os.environ.get("DOMAIN", "yo-ai.ai")
+DOMAIN = os.environ.get("DOMAIN", "host.example")          # a made-up name: nothing is created for it
 MAIL_FROM_SUB = os.environ.get("MAIL_FROM_SUB", "bounce")
-CONFIG_SET = os.environ.get("CONFIG_SET", "yo-ai-tls-required")
+CONFIG_SET = os.environ.get("CONFIG_SET", "trustedsender-tls-required")
 GATEWAY_FROM = os.environ.get("GATEWAY_FROM", f"quarantine@{DOMAIN}")
-RELEASE_TO = os.environ.get("RELEASE_TO", f"craig-erickson@{DOMAIN}")
+RELEASE_TO = os.environ.get("RELEASE_TO", f"person@{DOMAIN}")
 ZONE_ID = os.environ.get("HOSTED_ZONE_ID")
 TTL = int(os.environ.get("DNS_TTL", "300"))
 MAIL_FROM = f"{MAIL_FROM_SUB}.{DOMAIN}"
@@ -38,6 +38,8 @@ ses = boto3.client("sesv2", region_name=REGION)
 
 
 def create():
+    if DOMAIN.endswith(".example"):
+        sys.exit("Set DOMAIN to your own domain first, for example: set DOMAIN=mail.your-domain")
     print(f"==> Configuration set {CONFIG_SET} (TLS required for delivery)")
     try:
         ses.create_configuration_set(

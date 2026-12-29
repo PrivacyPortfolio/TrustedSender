@@ -22,7 +22,7 @@ try:
 except ImportError:  # pragma: no cover
     boto3 = None
 
-ROLE = "arn:aws:iam::123456789012:role/yo-ai-mm-role"
+ROLE = "arn:aws:iam::123456789012:role/trustedsender-mm-role"
 KMS = "arn:aws:kms:us-east-1:123456789012:key/11111111-2222-3333-4444-555555555555"
 VARIANTS = {
     "default": dict(gate.GATE),
@@ -44,7 +44,7 @@ class GateShapes(unittest.TestCase):
     def test_every_request_is_valid_for_every_variant(self):
         for label, g in VARIANTS.items():
             policy = gate.build_policy_statements(g)
-            rules = gate.build_rules(ROLE, KMS, "yo-ai-bucket", g)
+            rules = gate.build_rules(ROLE, KMS, "trustedsender-bucket", g)
             size = g["max_message_bytes"]
             with self.subTest(label):
                 self.validate("CreateTrafficPolicy", {"TrafficPolicyName": gate.NAME_TP, "DefaultAction": "DENY",

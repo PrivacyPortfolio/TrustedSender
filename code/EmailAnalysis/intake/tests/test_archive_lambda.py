@@ -73,13 +73,13 @@ class Package(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             out = os.path.join(tmp, "package")
             pl.copy_modules(pl.ARCHIVE_MODULES, out)
-            for name, data in (("message.eml", tsa.message()), ("key.txt", tsa.ttc.dns(b"sel._domainkey.yo-ai.ai.")),
+            for name, data in (("message.eml", tsa.message()), ("key.txt", tsa.ttc.dns(b"sel._domainkey.host.example.")),
                                ("notice.json", tsa.notification("raw/sent/obj1").encode())):
                 with open(os.path.join(out, name), "wb") as f:
                     f.write(data)
             env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
             env.update(TABLE_NAME="events", SYSTEM_ENTITY_ID=tsa.idmint.mint_entity_id(), SENT_BUCKET=tsa.BUCKET,
-                       SENT_PREFIX="raw/sent/", OWN_DOMAINS="yo-ai.ai", AWS_DEFAULT_REGION="us-east-1",
+                       SENT_PREFIX="raw/sent/", OWN_DOMAINS="host.example", AWS_DEFAULT_REGION="us-east-1",
                        AWS_ACCESS_KEY_ID="x", AWS_SECRET_ACCESS_KEY="x",
                        DICTIONARY_PATH=os.path.join(out, "dictionary.source.json"))
             p = subprocess.run([sys.executable, "-c", RUN], cwd=out, env=env, capture_output=True, text=True)
@@ -126,7 +126,7 @@ class Template(unittest.TestCase):
             self.assertRegex(outputs, rf"(?m)^  {name}: ")
 
     def test_no_address_account_or_domain_is_written_in(self):
-        self.assertNotRegex(self.text, r"\b\d{12}\b|[\w.]+@[\w-]+\.\w+|yo-ai|privacyportfolio")
+        self.assertNotRegex(self.text, r"\b\d{12}\b|[\w.]+@[\w-]+\.\w+")
 
 
 if __name__ == "__main__":

@@ -1,6 +1,6 @@
 key,value
-x-origin-domain,privacyportfolio.com
-x-sender-system,Yo-AI Assurance Platform
+x-origin-domain,example.com
+x-sender-system,Example Host
 x-artifact,01a25091-6486-7937-ba0f-263b8c601f80
 x-dictionary-version,
 x-message-uuid,

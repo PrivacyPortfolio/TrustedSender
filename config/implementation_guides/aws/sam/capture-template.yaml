@@ -4,7 +4,7 @@ Description: >-
   rule that stores it, and the queue, dead-letter queue and alarm sent_archive.py reads. Own stack, no Lambda, no IAM
   role. Two steps stay by hand: set the rule set active (CloudFormation cannot), and add the MX record unless
   HostedZoneId is given. Deploy with `aws cloudformation deploy` (no Transform), in the region SES receives mail in.
-  Only one rule set can be active per region. When one is already active (WorkMail's, say), give its name as
+  Only one rule set can be active per region. When one is already active (another mail service's, say), give its name as
   ExistingRuleSetName: the stack then adds its rule to that set, creates no rule set and needs no activation.
 
 Parameters:

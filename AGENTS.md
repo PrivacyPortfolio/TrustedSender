@@ -9,7 +9,7 @@ TrustedSender replaces traditional subscription management with a governance pro
 business processes. `README.md` explains the parts and how they connect.
 
 This repository does not establish that any endpoint is live. Treat URLs in specs and pages
-(for example `https://yo-ai.ai/api/v1`) as intended addresses, and do not send requests to them
+(for example `https://api.host.example/v1`) as intended addresses, and do not send requests to them
 to test something. One form script, `generic_form_submission_handler.js`, holds what looks like a real endpoint (see the notes in `BACKLOG.md`).
 
 ## Start here
@@ -41,8 +41,10 @@ The dictionary lint reports 0 errors. Keep it that way, and do not silence the l
 
 ## Design rules
 
-- TrustedSender stands alone. It has no hard-coded dependency on the maintainer's business or on the Yo-AI
-  platform, so another organization can run it, including as an Intermediary Party (like an ESP).
+- TrustedSender stands alone. It has no hard-coded dependency on the maintainer's business or on any
+  Host's platform, so another organization can run it, including as an Intermediary Party (like an ESP).
+- The repository names no Host: use `host.example` for a domain, `person@host.example` for a mailbox, and `trustedsender-` as the prefix of
+  a resource. A real value comes from the environment or a deploy parameter.
 - `x-endpoint`, `x-schema-ref` and `x-agent-card` are set by whoever generates an artifact, so it can be traced
   to an agent. They are not fixed values in this repository.
 

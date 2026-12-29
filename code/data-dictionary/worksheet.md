@@ -7,7 +7,7 @@ Generated. Type values in `general-unsubscribe.values.csv`, not here.
 | Tag | Usage | Your value |
 |---|---|---|
 | `x-dictionary-version` | Dictionary version the tags were written against. Same MAJOR as dictionaryVersion. | 3.5.0 |
-| `x-origin-domain` | Domain the message or page originates from. | privacyportfolio.com |
+| `x-origin-domain` | Domain the message or page originates from. | example.com |
 | `x-operator` | Organization accountable for the site. |  |
 | `x-contact` | Where to reach the accountable party. |  |
 | `x-resource-type` | What the site is: Data\|Tool\|Service\|Product. |  |
@@ -21,7 +21,7 @@ Paste into `<head>`:
 
 ```html
 <meta name="x-dictionary-version" content="3.5.0">
-<meta name="x-origin-domain" content="privacyportfolio.com">
+<meta name="x-origin-domain" content="example.com">
 <meta name="x-artifact" content="01a25091-6486-7937-ba0f-263b8c601f80">
 ```
 

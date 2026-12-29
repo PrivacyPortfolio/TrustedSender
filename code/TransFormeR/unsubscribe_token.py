@@ -117,4 +117,4 @@ if __name__ == "__main__":
     # recipient revoke touches only that token
     a, b = mint("i1", "m1", db), mint("i1", "m2", db)
     assert len(revoke(token_hash(a), db)) == 1 and resolve(token_hash(b), db)
-    print("ok:", "https://privacyportfolio.com/general-unsubscribe-form.html?token=" + t)
+    print("ok:", "https://example.com/general-unsubscribe-form.html?token=" + t)

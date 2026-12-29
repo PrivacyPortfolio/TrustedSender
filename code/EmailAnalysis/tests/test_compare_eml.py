@@ -5,7 +5,7 @@ import unittest
 
 import compare_eml as ce
 
-STORED = (b"From: Sender <s@example.org>\r\nTo: test@inbound-test.yo-ai.ai\r\nSubject: Records\r\n"
+STORED = (b"From: Sender <s@example.org>\r\nTo: test@inbound-test.host.example\r\nSubject: Records\r\n"
           b"Date: Mon, 30 Nov 2026 10:00:00 -0800\r\nMessage-ID: <abc@example.org>\r\n"
           b"DKIM-Signature: v=1; a=rsa-sha256; d=example.org; s=sel;\r\n\tbh=abc=; b=xyz=\r\n\r\nhello\r\nworld\r\n")
 
@@ -19,7 +19,7 @@ def delivered(extra=b"", body=b"hello\r\nworld\r\n", sub=None):
 
 class CompareTests(unittest.TestCase):
     def test_only_receiving_server_headers_added_is_unaltered(self):
-        extra = b"Received: by mx.google.com with SMTPS\r\nReturn-Path: <s@example.org>\r\nDelivered-To: me@yo-ai.ai\r\nAuthentication-Results: mx.google.com; dkim=pass\r\n"
+        extra = b"Received: by mx.google.com with SMTPS\r\nReturn-Path: <s@example.org>\r\nDelivered-To: me@host.example\r\nAuthentication-Results: mx.google.com; dkim=pass\r\n"
         r = ce.compare(STORED, delivered(extra))
         self.assertTrue(r["unaltered"]); self.assertEqual(r["body"], "identical"); self.assertEqual(r["added_beyond_expected"], [])
 

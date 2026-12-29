@@ -25,7 +25,7 @@ try:
 except (ImportError, OSError, FileNotFoundError):  # pragma: no cover
     boto3 = None
 
-RULES = "yo-ai-rules-test"
+RULES = "trustedsender-rules-test"
 ALLOWED, UNKNOWN = "a@example.org", "z@unknown.test"
 
 
@@ -35,7 +35,7 @@ class Chain(tcs.StepBase):
         super().setUp()
         self.s3.create_bucket(Bucket=RULES)
         self.owner, self.heads, self.specs, self.n_policy = idmint.mint_entity_id(), ps.MemoryPolicyHeads(), pa.MemorySpecStore(), 0
-        env = {"OWN_DOMAINS": "yo-ai.ai", "OWNER_ENTITY_ID": self.owner, "SYSTEM_ENTITY_ID": self.entity,
+        env = {"OWN_DOMAINS": "host.example", "OWNER_ENTITY_ID": self.owner, "SYSTEM_ENTITY_ID": self.entity,
                "RAW_BUCKET": tcs.BUCKET, "RAW_PREFIX": tcs.PREFIX, "RULES_BUCKET": RULES}
         self.chain = chain.build(self.service, self.store, self.s3, self.registry, self.heads, self.specs, env,
                                  log=self.lines.append, dnsfunc=ttc.dns)

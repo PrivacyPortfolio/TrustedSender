@@ -107,7 +107,7 @@ class Template(unittest.TestCase):
         self.assertLess(timeout, int(re.search(r"VisibilityTimeout: (\d+)", read("feedback-template.yaml")).group(1)))
 
     def test_no_address_account_or_domain_is_written_in(self):
-        self.assertNotRegex(self.text, r"\b\d{12}\b|[\w.]+@[\w-]+\.\w+|yo-ai|privacyportfolio")
+        self.assertNotRegex(self.text, r"\b\d{12}\b|[\w.]+@[\w-]+\.\w+")
 
 
 class FakeCloudFormation:

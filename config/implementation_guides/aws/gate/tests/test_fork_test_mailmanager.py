@@ -18,12 +18,12 @@ try:
 except ImportError:  # pragma: no cover
     boto3 = None
 
-ROLE = "arn:aws:iam::123456789012:role/yo-ai-mm-fork-test-actions"
+ROLE = "arn:aws:iam::123456789012:role/trustedsender-mm-fork-test-actions"
 KMS = "arn:aws:kms:us-east-1:123456789012:key/11111111-2222-3333-4444-555555555555"
-TOPIC = "arn:aws:sns:us-east-1:123456789012:yo-ai-fork-test-notify"
-QUEUE = "arn:aws:sqs:us-east-1:123456789012:yo-ai-fork-test-events"
-BASE = {"TEST_DOMAIN": "inbound-test.yo-ai.ai"}
-RELAY = {**BASE, "RELAY_HOST": "smtp.google.com", "RELAY_RECIPIENT": "craig-erickson@yo-ai.ai"}
+TOPIC = "arn:aws:sns:us-east-1:123456789012:trustedsender-fork-test-notify"
+QUEUE = "arn:aws:sqs:us-east-1:123456789012:trustedsender-fork-test-events"
+BASE = {"TEST_DOMAIN": "inbound-test.host.example"}
+RELAY = {**BASE, "RELAY_HOST": "smtp.google.com", "RELAY_RECIPIENT": "person@host.example"}
 
 
 def cfg(env):
@@ -48,7 +48,7 @@ class Shapes(unittest.TestCase):
                                                       "PolicyStatements": fork.build_policy_statements(c),
                                                       "MaxMessageSizeBytes": c["max_message_bytes"]})
                 self.validate("CreateRuleSet", {"RuleSetName": fork.NAME_RS,
-                                                "Rules": fork.build_rules(ROLE, KMS, "yo-ai-bucket", TOPIC, "relay-123", c)})
+                                                "Rules": fork.build_rules(ROLE, KMS, "trustedsender-bucket", TOPIC, "relay-123", c)})
                 self.validate("CreateIngressPoint", {"IngressPointName": fork.NAME_IP, "Type": "OPEN",
                                                      "TrafficPolicyId": "tp-123", "RuleSetId": "rs-123"})
         self.validate("CreateRelay", {"RelayName": fork.NAME_RELAY, "ServerName": "smtp.google.com", "ServerPort": 25,
@@ -89,7 +89,7 @@ class Design(unittest.TestCase):
         _, rule = self.actions(RELAY)
         by = {next(iter(a)): a[next(iter(a))] for a in rule["Actions"]}
         self.assertEqual(by["Relay"]["MailFrom"], "PRESERVE"); self.assertEqual(by["PublishToSns"]["PayloadType"], "HEADERS")
-        self.assertEqual(by["ReplaceRecipient"]["ReplaceWith"], ["craig-erickson@yo-ai.ai"])
+        self.assertEqual(by["ReplaceRecipient"]["ReplaceWith"], ["person@host.example"])
 
     def test_storage_and_notification_see_the_original_recipient(self):
         names, _ = self.actions(RELAY)
@@ -97,7 +97,7 @@ class Design(unittest.TestCase):
         self.assertLess(names.index("WriteToS3"), names.index("ReplaceRecipient"))
 
     def test_every_allowed_recipient_needs_the_minimum_tls_version_and_the_default_is_deny(self):
-        for s in fork.build_policy_statements(cfg({**BASE, "TEST_RECIPIENTS": "a@inbound-test.yo-ai.ai, b@inbound-test.yo-ai.ai"})):
+        for s in fork.build_policy_statements(cfg({**BASE, "TEST_RECIPIENTS": "a@inbound-test.host.example, b@inbound-test.host.example"})):
             self.assertEqual(s["Action"], "ALLOW")
             tls = next(c["TlsExpression"] for c in s["Conditions"] if "TlsExpression" in c)
             self.assertEqual((tls["Operator"], tls["Value"]), ("MINIMUM_TLS_VERSION", "TLS1_2"))
@@ -110,9 +110,9 @@ class Design(unittest.TestCase):
                 cfg(env)
 
     def test_iam_is_scoped_to_this_bucket_prefix_key_and_topic(self):
-        perms = fork.role_permissions("yo-ai-bucket", "raw/inbound-test/", KMS, TOPIC)
+        perms = fork.role_permissions("trustedsender-bucket", "raw/inbound-test/", KMS, TOPIC)
         by_action = {a: s["Resource"] for s in perms["Statement"] for a in s["Action"]}
-        self.assertEqual(by_action["s3:PutObject"], "arn:aws:s3:::yo-ai-bucket/raw/inbound-test/*")
+        self.assertEqual(by_action["s3:PutObject"], "arn:aws:s3:::trustedsender-bucket/raw/inbound-test/*")
         self.assertEqual(by_action["sns:Publish"], TOPIC); self.assertEqual(by_action["kms:GenerateDataKey"], KMS)
         self.assertNotIn("*", json.dumps(perms).replace("/*", "").replace("raw/inbound-test/*", ""))
         trust = fork.role_trust_policy("123456789012")["Statement"][0]

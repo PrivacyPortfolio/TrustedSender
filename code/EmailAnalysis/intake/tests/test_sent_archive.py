@@ -24,10 +24,10 @@ try:
 except (ImportError, OSError):  # pragma: no cover
     boto3 = None
 
-BUCKET, PREFIX, MID = "yo-ai-test-bucket", "raw/sent/", "<m1@mail.example.org>"
+BUCKET, PREFIX, MID = "trustedsender-test-bucket", "raw/sent/", "<m1@mail.example.org>"
 
 
-def message(sender="me@yo-ai.ai", signer="yo-ai.ai", extra="", mid=MID, body="hello"):
+def message(sender="me@host.example", signer="host.example", extra="", mid=MID, body="hello"):
     head = f"Message-ID: {mid}\r\n" if mid else ""
     raw = (f"From: {sender}\r\nTo: someone@unknown.test\r\nSubject: Records\r\n{head}{extra}\r\n{body}\r\n").encode()
     if not signer:
@@ -55,7 +55,7 @@ class Archiving(unittest.TestCase):
         self.store, self.lines, self.entity = ds.DynamoDBStore(db, "events"), [], idmint.mint_entity_id()
         self.service = tss.TrustedSenderService(dictionary, self.store, None)
         self.principal = tss.Principal(self.entity, "system")
-        self.archive = sa.Archive(self.service, self.s3, BUCKET, PREFIX, ["yo-ai.ai"], self.entity,
+        self.archive = sa.Archive(self.service, self.s3, BUCKET, PREFIX, ["host.example"], self.entity,
                                   log=self.lines.append, dnsfunc=ttc.dns)
 
     def tearDown(self):
@@ -82,7 +82,7 @@ class Archiving(unittest.TestCase):
         self.assertEqual(record["evidence"]["sha256"], hashlib.sha256(raw).hexdigest())
         self.assertTrue(record["evidence"]["s3VersionId"])
         self.assertEqual(self.sent()["evidence"], {"rfcMessageId": MID})
-        for secret in ("someone@", "me@yo-ai.ai", "Records", "hello"):
+        for secret in ("someone@", "me@host.example", "Records", "hello"):
             self.assertNotIn(secret, json.dumps([record["evidence"], self.lines]))
 
     def test_a_redelivered_notification_adds_nothing(self):
