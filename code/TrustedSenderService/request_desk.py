@@ -32,8 +32,8 @@ import trusted_sender_service as tss
 from registry import Exists
 
 # What a TrustedSender or a Recipient may ask of the owner, and the owner of a TrustedSender.
-BETWEEN_PARTIES = frozenset({"Unsubscribe", "LimitProcessing", "RequestAddressChange",
-                             "ConfirmAddress", "ConfirmReceipt", "CorrectRecord", "FileComplaint", "ProposeAgreement",
+BETWEEN_PARTIES = frozenset({"LimitProcessing", "RequestAddressChange",
+                             "ConfirmReceipt", "CorrectRecord", "FileComplaint", "ProposeAgreement",
                              "RequestDeletion", "RequestTask"})
 # What the owner's side asks of its own installation.
 OWN_SYSTEM = frozenset({"AllowAddress", "BlockAddress", "QuarantineMessage", "ReleaseMessage", "AnalyzeMessage", "NotifyContact",

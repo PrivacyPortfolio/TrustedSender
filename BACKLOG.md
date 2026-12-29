@@ -307,7 +307,7 @@ the owner.
 82. **Decision-Impacts has no concept.** The page says TrustedSenders can input and query the decision-impacts of named
     stakeholders and that both sides log the events. The dictionary has only the Stakeholder Party role (`SP`). Decide
     whether this becomes events and an API, or the page stops promising it.
-83. **The budgets.** Defined today: 71 of 96 placeholder keys, 30 of 32 event types, 21 of 24 action types. Trimmed in 5.0.0 while nothing
+83. **The budgets.** Defined today: 71 of 96 placeholder keys, 30 of 32 event types, 19 of 24 action types. Trimmed in 5.0.0 while nothing
     outside depended on it. An intermediary (`IP_`) and a stakeholder (`SP_`) have five keys each. Most of the rest are still used by no form,
     page or template; look again when the sets (95) are made.
 
@@ -316,8 +316,9 @@ the owner.
     `RecordAccessed`, `SuppressionChanged`, `ClientChanged`, `SendWithheld`; the `requests`, `messageKinds` and
     `registration.preferences` vocabulary; address link statuses and mailbox types; the `recipient` role. Logged today: `RequestRecorded`, `RequestStatusChanged`,
     `MessageDelivered` and `ClientChanged`. To build, each on its own:
-    - Found addresses carry no trust: done in `registry.py` (`add_found`, `confirm`, `reject`). Left: the code that finds an
-      address and asks the contact to confirm it (a `confirm-address` request).
+    - Found addresses carry no trust: done in `registry.py` (`add_found`). Nobody is asked to confirm one (maintainer): it is closer to a connectivity
+      test, and people take it for proof of identity. Nothing finds addresses yet. When mail looks like a TrustedSender's and is not from an address
+      they declared, what they get is the notice and analysis of a possible spoof.
     - Withhold a send to a found or unregistered address: `registry.withhold_reason()` gives the reason, from the statuses the
       owner sends to. Left: call it before sending, keep the owner's setting somewhere, and log `SendWithheld`.
     - Recognize sign-in codes and classify them `restrict`. Then build expected codes (the SIGN-IN CODES FOR AGENTS rule in the dictionary): an
@@ -335,7 +336,7 @@ the owner.
     - Filtered event feeds: today one Kafka topic carries everything (9).
 
 93. **One schema for every request and response** (maintainer). `artifacts/forms/trustedsender-request-response.schema.json`: one of
-    the dictionary's 21 actions, that action's parameters, and the answer. No version in the message, and no due date: the system
+    the dictionary's 19 actions, that action's parameters, and the answer. No version in the message, and no due date: the system
     works out `dueAt`. A test keeps the schema and the dictionary equal. The routes are built, tested
     and deployed: `request_routes.py` and `code/TrustedSenderService/request_desk.py`, which has the rules for who may ask and who
     answers. How they are deployed: `template.yaml` with `api_parameters.py` (two deploys: the second needs the first one's address and key),
@@ -343,7 +344,7 @@ the owner.
     and looks for them in the event log. The API was deployed on 2026-12-28 as stack `ts-api`; the Host's sign-in and the first request
     passed there on 2026-12-29. They record and track. `AllowAddress`, `BlockAddress`
     and `ReleaseMessage` are also carried out (`carry_out.py`), and `done` is logged only after that worked. That is not in the deployed
-    stack yet. The three ways to unsubscribe are built too (96). To build, in this order (maintainer): limit; confirm an address; then routes to read and set preferences and to read activity. Each comes with a folder in `code/examples`. Also: `answer_days`
+    stack yet. The three ways to unsubscribe are built too (96). To build (maintainer): routes to read and set preferences and to read activity. Each comes with a folder in `code/examples`. Also: `answer_days`
     from the owner's settings, and a timer that logs `WorkflowTimedOut` and expires what is overdue; `Connected` or `Permissions` wired in `app.from_env` (it uses `Default`); the registry, without
     which the owner cannot ask a TrustedSender anything; a partner on a grant for actions about an address; an index for `list`,
     which reads every request of a party; and a generic response template. The two
@@ -400,30 +401,19 @@ the owner.
     - The universal page answers a little later when it has an email to send, which could show who is registered. Send from a queue.
     - A TrustedSender whose registration ended can still sign in to the API until the Host revokes the sign-in (`sign_ins.py`).
     - A registration made by hand, without a form, has no contact address on record, so its contact cannot use the universal page.
-    - Take the `Unsubscribe` action out of the API, with the next batch of dictionary changes: it waits for the Host to accept it, and nobody
-      should need permission to leave (maintainer).
     - A reply to a message that says "unsubscribe" is not read. Neither is the postal address that CAN-SPAM requires put into messages.
-97. **Channels that reach the System as notice emails** (maintainer). A Host's phone service can send an email for each call, voicemail, text, chat or
-    video meeting, with the transcript or attachment. Those notices are how the System can know about channels it does not run, so that a
-    request on one channel can be answered on another, and every channel a TrustedSender can choose or stop can be accounted for. To build,
-    for any provider, with one small adapter each that reads that provider's notices:
-    - Recognize a notice: on the allow list, DKIM valid for the provider's domain, and in the format the adapter knows. Anything else is ordinary mail.
-    - What a notice says about itself (channel, direction, time, number) can be used. What a caller or texter said in it is a stranger's text: it is
-      stored, and never an instruction.
-    - **Stop requests.** A text that is only STOP or another standard word stops that number at once, by `stops.py`, which already takes phone numbers. This is
-      the opposite of an emailed link, where opening does nothing: the text itself is the request. A request in other words, or in a
-      voicemail, goes to a person as a request with a due date: the FCC allows at most ten business days.
-    - **Before a call or a text**, the stop list has to be asked. Nothing does that today, because those are sent from the provider's own app. The
-      provider keeps its own opt-out list; compare the two regularly and report every difference.
-    - Consent: where and when a number agreed to texts, with the wording, to show for SMS registration. Nothing records it.
-    - An address and a number of the same contact are two separate stops today. To decide: does stopping one stop the other?
-    To decide with the dictionary: which event a call, text or chat is. `EmailReceived` records only that the notice came. The budget has room for two.
+97. **Other channels: an event, and no more for now** (maintainer). What an agent asks of a sender, such as to stop texting, is a request that the
+    service logs (`RequestRecorded`): `LimitProcessing` with the channels. The example is `code/examples/stop_texting_me`. How it reaches a sender is up to
+    the Host's agents. Connecting to a phone provider is out of scope for now. When it is taken up: the text STOP is itself the request, unlike an
+    opened link; what a caller or texter said is stored and never an instruction; `stops.py` already takes phone numbers, but nothing
+    asks it before a call or a text; and nothing records when and how a number agreed to texts.
+    More than one registered channel makes a TrustedSender harder to spoof: use that in the analysis of possible spoofs.
 
 ## API, authentication and policy
 
 18. **`/trusted-sender/status/{sender_email}` is in the contract and not served.** It puts an email address in the URL, where logs keep it;
     decide whether to drop it in favor of a list of linked addresses. `/unsubscribe` and its form-vendor schema are gone from
-    the contract (maintainer); an unsubscribe is one action among the others.
+    the contract (maintainer); an unsubscribe is not a request to the API at all (96).
 22. **Add one end-to-end example:** request, resulting event, response. The policy route can serve as it is.
 42. **Registration intake: deploy it.** Built in `code/TrustedSenderService/registration_intake.py`, in memory only.
     - Decide: acceptance waits until the contact address is verified, which differs from `form-payload-mapping.md`.

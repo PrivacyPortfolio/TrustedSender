@@ -15,7 +15,6 @@
     "action": {
       "enum": [
         "ProvisionSender",
-        "Unsubscribe",
         "LimitProcessing",
         "SponsorAddress",
         "AllowAddress",
@@ -27,7 +26,6 @@
         "AnalyzeMessage",
         "QuarantineMessage",
         "RequestAddressChange",
-        "ConfirmAddress",
         "ConfirmReceipt",
         "CorrectRecord",
         "RequestPrecedence",
@@ -61,58 +59,6 @@
       "required": [
         "address"
       ]
-    },
-    "Unsubscribe": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "everything": {
-          "type": "boolean",
-          "description": "Everything, in every channel."
-        },
-        "channels": {
-          "type": "array",
-          "uniqueItems": true,
-          "items": {
-            "oneOf": [
-              {
-                "const": "email",
-                "title": "Email"
-              },
-              {
-                "const": "sms",
-                "title": "SMS text messages"
-              },
-              {
-                "const": "voice",
-                "title": "Voice telephone calls"
-              },
-              {
-                "const": "video",
-                "title": "Video"
-              },
-              {
-                "const": "chat",
-                "title": "Chat"
-              },
-              {
-                "const": "social",
-                "title": "Social media"
-              },
-              {
-                "const": "usps",
-                "title": "USPS mail"
-              },
-              {
-                "const": "api",
-                "title": "API"
-              }
-            ]
-          },
-          "minItems": 1
-        }
-      },
-      "minProperties": 1
     },
     "LimitProcessing": {
       "type": "object",
@@ -490,25 +436,6 @@
         "to_identifier"
       ]
     },
-    "ConfirmAddress": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "address": {
-          "type": "string",
-          "format": "email",
-          "maxLength": 254
-        },
-        "is_mine": {
-          "type": "boolean"
-        }
-      },
-      "description": "Say whether an address the system found belongs to you. is_mine false means that it is not suggested again.",
-      "required": [
-        "address",
-        "is_mine"
-      ]
-    },
     "ConfirmReceipt": {
       "type": "object",
       "additionalProperties": false,
@@ -722,28 +649,6 @@
             "properties": {
               "parameters": {
                 "$ref": "#/$defs/ProvisionSender"
-              }
-            },
-            "required": [
-              "parameters"
-            ]
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "action": {
-                "const": "Unsubscribe"
-              }
-            },
-            "required": [
-              "action"
-            ]
-          },
-          "then": {
-            "properties": {
-              "parameters": {
-                "$ref": "#/$defs/Unsubscribe"
               }
             },
             "required": [
@@ -983,28 +888,6 @@
             "properties": {
               "parameters": {
                 "$ref": "#/$defs/RequestAddressChange"
-              }
-            },
-            "required": [
-              "parameters"
-            ]
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "action": {
-                "const": "ConfirmAddress"
-              }
-            },
-            "required": [
-              "action"
-            ]
-          },
-          "then": {
-            "properties": {
-              "parameters": {
-                "$ref": "#/$defs/ConfirmAddress"
               }
             },
             "required": [

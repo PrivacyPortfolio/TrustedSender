@@ -1,6 +1,6 @@
 {
   "$comment": "Source of truth. Placeholder keys are GENERATED from this file by dictlint.py; never hand-edit a generated list. Semver: MINOR = additions, MAJOR = removal/rename/meaning change, PATCH = wording. Released keys are deprecated, never repurposed.",
-  "dictionaryVersion": "6.0.0",
+  "dictionaryVersion": "7.0.0",
   "budget": {
     "maxPlaceholderKeys": 96,
     "maxEventTypes": 32,
@@ -308,9 +308,9 @@
       "mailbox_type"
     ],
     "linkStatuses": {
-      "found": "the system found the address and thinks it belongs to a Registration. It gives no trust, and a send to it can be withheld, until the contact confirms it",
+      "found": "the system found the address and thinks it belongs to a Registration. It gives no trust, and a send to it can be withheld, until a representative declares it",
       "declared": "a representative listed the address (SenderDeclared)",
-      "confirmed": "the contact proved that the address is theirs"
+      "confirmed": "the confirm form was submitted with a token that was sent to the address. It shows that mail to it was read, not by whom"
     },
     "mailboxTypes": {
       "personal": "one person reads it",
@@ -656,7 +656,7 @@
         "reason",
         "causeEventId"
       ],
-      "meaning": "The owner's own mail to an address was stopped or resumed. After an unsubscribe it is resumed only when the contact registers again and confirms the address. identifier = the address, by internal id. change = stopped | resumed. scope = all | the channel. reason = owner | bounce | complaint | unsubscribe | unconfirmed-address. causeEventId = the event that led to it. When a person or agent asks for the change, the API first checks that they hold change-mail-policy."
+      "meaning": "The owner's own mail to an address was stopped or resumed. After an unsubscribe it is resumed only when somebody registers the address again and submits the confirm form that the emailed link opens. identifier = the address, by internal id. change = stopped | resumed. scope = all | the channel. reason = owner | bounce | complaint | unsubscribe | unconfirmed-address. causeEventId = the event that led to it. When a person or agent asks for the change, the API first checks that they hold change-mail-policy."
     },
     "ClientChanged": {
       "logType": "client.changed",
@@ -695,20 +695,6 @@
         }
       }
     },
-    "Unsubscribe": {
-      "params": [
-        "everything",
-        "channels"
-      ],
-      "api": {
-        "operationId": "submitAction",
-        "method": "POST",
-        "path": "/trusted-sender/action",
-        "discriminator": {
-          "action": "Unsubscribe"
-        }
-      }
-    },
     "LimitProcessing": {
       "params": [
         "channels",
@@ -722,7 +708,8 @@
         "discriminator": {
           "action": "LimitProcessing"
         }
-      }
+      },
+      "description": "Ask a Sender to stop using one or more channels to reach me, or to stop using intermediaries. The request is recorded; how it reaches a Sender outside this system is not part of it."
     },
     "SponsorAddress": {
       "params": [
@@ -871,21 +858,6 @@
         }
       },
       "description": "Ask a Sender to change the address they hold for me, or to start using my new address. Available to any TrustedSender for their own identifiers."
-    },
-    "ConfirmAddress": {
-      "params": [
-        "address",
-        "is_mine"
-      ],
-      "api": {
-        "operationId": "submitAction",
-        "method": "POST",
-        "path": "/trusted-sender/action",
-        "discriminator": {
-          "action": "ConfirmAddress"
-        }
-      },
-      "description": "Say whether an address the system found belongs to you. is_mine false means that it is not suggested again."
     },
     "ConfirmReceipt": {
       "params": [
@@ -1037,10 +1009,11 @@
     "META TAGS: a page is not a message. Tags that describe one message (M_ and CTP_ keys) belong only to the message profile. The page profile describes the operator and the resource using CP_ and R_ keys, so a fork changes one site config and every tag follows.",
     "CONTROLS: a control attaches at the layer where it governs and its evidence where it was observed. Cooperative controls (enforced by the counterparty's server) need a reviewed backstop. Controls decided at connection time cannot live at message scope; there they are recorded as evidence. A party's capability, flexibility and controller are recorded as evidence, never in the catalog.",
     "IDS: a primary ID locates one object and is minted only by the module named in idKinds, from a random source, never derived from PII. A composite ID resolves to a tuple of primary IDs and is never a key; it is at least as restricted as its most restricted component. Visibility is public, private or secret.",
-    "FOUND ADDRESSES: an address the system finds is added to a Registration as found and its contact is asked to confirm it (a confirm-address request). It carries no trust until confirmed; a SenderDeclared by a representative records the confirmation.",
+    "FOUND ADDRESSES: an address or phone number that the system finds, for example in mail that looks like a TrustedSender's, carries no trust, and nobody is asked to confirm it. A representative can declare it (SenderDeclared). Until then mail from it is judged as mail from any unregistered sender.",
     "THREADS: being copied on a message registers nobody. An unregistered address that answers in a thread is let in only if it was a recipient of the earlier message and that message is recent: 30 days, unless the deployment sets another limit.",
     "SIGN-IN CODES: a sign-in code that authenticates is never held, because it expires. It is classified restrict: the owner sees it and no agent may read it. The owner is told of every code, because one they did not ask for may mean that someone else is signing in.",
-    "SIGN-IN CODES FOR AGENTS: this replaces the SIGN-IN CODES rule above where they differ. A code that authenticates is still never held, and is classified restrict. (1) Expected: before signing in, an agent records the service, the workflow and a time limit of 10 minutes, unless the deployment sets another. A code from that service, authenticated and in time, goes to that agent at once, for the agent's own accounts only, and RecordAccessed is logged. (2) Unexpected: no agent may read it and the owner is alerted, because someone else may be signing in. (3) Always the owner's: password resets, changes to recovery details or security settings, and payments, expected or not. What cannot be matched with certainty is unexpected."
+    "SIGN-IN CODES FOR AGENTS: this replaces the SIGN-IN CODES rule above where they differ. A code that authenticates is still never held, and is classified restrict. (1) Expected: before signing in, an agent records the service, the workflow and a time limit of 10 minutes, unless the deployment sets another. A code from that service, authenticated and in time, goes to that agent at once, for the agent's own accounts only, and RecordAccessed is logged. (2) Unexpected: no agent may read it and the owner is alerted, because someone else may be signing in. (3) Always the owner's: password resets, changes to recovery details or security settings, and payments, expected or not. What cannot be matched with certainty is unexpected.",
+    "CONFIRMING IS NOT IDENTITY: pressing the button behind an emailed link means that a form was submitted, with a token that was sent to one address. It says nothing about who pressed it. The artifact-id of the page says what they were shown."
   ],
   "changelog": [
     {
@@ -1385,6 +1358,21 @@
         "Merged no-resubscribe.patch.json: 3 change(s).",
         "remove actions.Resubscribe REMOVES it",
         "replace principles REMOVES ['ONE-CLICK SCOPE: an UnsubscribeTokenPosted event produces...', 'TRUSTEDSENDER GUARD: a Trusted Identifier can leave the T...']",
+        "replace events.SuppressionChanged.meaning"
+      ]
+    },
+    {
+      "version": "7.0.0",
+      "changes": [
+        "Merged two-actions-out.patch.json: 9 change(s).",
+        "remove actions.Unsubscribe REMOVES it",
+        "remove actions.ConfirmAddress REMOVES it",
+        "remove requests.kinds.stop REMOVES it",
+        "remove requests.kinds.confirm-address REMOVES it",
+        "replace principles REMOVES ['FOUND ADDRESSES: an address the system finds is added to ...']",
+        "add actions.LimitProcessing.description",
+        "replace identifier.linkStatuses.found",
+        "replace identifier.linkStatuses.confirmed",
         "replace events.SuppressionChanged.meaning"
       ]
     }
@@ -2468,9 +2456,7 @@
     "kinds": {
       "register": "RegisterParty",
       "change-address": "RequestAddressChange",
-      "confirm-address": "ConfirmAddress",
       "confirm-receipt": "ConfirmReceipt",
-      "stop": "Unsubscribe",
       "delete": "RequestDeletion",
       "correct-record": "CorrectRecord",
       "agreement": "ProposeAgreement",

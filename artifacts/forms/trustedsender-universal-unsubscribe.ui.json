@@ -3,16 +3,9 @@
   "$comment": "Two submissions share this form. Step 1 (page trustedsender-universal-unsubscribe.html) sends contactEmail and gets the same reply whether or not the address is registered. Step 2 (page trustedsender-universal-unsubscribe-confirm.html) sends only the token from the emailed link, after the person presses the confirm button; only its hash is stored, and the system resolves the hash to a Registration, then validates and logs (eventAuthorization: a person who presents a token acts through the system). The unauthenticated filler is logged as actor system. Option A in docs/unsubscribe-token-options.md. Which registrations end follows from the token: everything for a root Registration, channels for a nested one.",
   "logs": [
     "FormSubmitted",
-    "RegistrationStatusChanged"
-  ],
-  "impliedActions": [
-    {
-      "action": "Unsubscribe",
-      "params": {
-        "everything": "when the token is bound to a root Registration",
-        "channels": "when bound to a nested Registration that holds channel preferences"
-      }
-    }
+    "UnsubscribeTokenPosted",
+    "RegistrationStatusChanged",
+    "SuppressionChanged"
   ],
   "serverSets": {
     "M_message_uuid": "message-id of this submission; minted server-side, never taken from the client",

@@ -29,7 +29,7 @@ class DefaultTests(unittest.TestCase):
         for action in pm.FREE:
             self.assertEqual(pm.Default().decide(ask(action)).decision, "yes")
         for action in ("AllowAddress", "ReleaseMessage", "ProvisionSender", "SponsorAddress", "RequestAddressChange", "ProposeAgreement",
-                       "RequestDeletion", "ConfirmAddress", "SomethingNew"):
+                       "RequestDeletion", "SomethingNew"):
             self.assertEqual(pm.Default().decide(ask(action)).decision, "ask-owner", action)
 
     def test_free_actions_are_the_dictionarys(self):

@@ -1,5 +1,6 @@
 """Allow and block, carried out: `done` is true when it is said, nothing is lost when two people decide at once, and a crash can be finished."""
 import json
+import os
 import unittest
 
 import support as s
@@ -347,6 +348,36 @@ class Deployed(unittest.TestCase):
                                   dictionary=s.DICTIONARY, requests_table="r", owner="ent_" + "0" * 26, system="ent_" + "1" * 26)
         self.assertEqual(set(deps.desk._carriers), {"AllowAddress", "BlockAddress", "ReleaseMessage"})
         self.assertIs(deps.desk._carriers["BlockAddress"]._heads, deps.heads)
+
+
+class AddressingATrustedSender(unittest.TestCase):
+    """The deployed API can find who a trusted-sender-id is, and nothing else in the registry."""
+
+    @unittest.skipUnless(boto3, "needs boto3 and moto")
+    def test_as_it_is_put_together(self):
+        import app
+        with mock_aws():
+            ddb = boto3.client("dynamodb", region_name="us-east-1")
+            rg.DynamoItems.create_table(ddb, "registry")
+            tsid = rg.Registry(rg.DynamoItems(ddb, "registry"), b"k").add_trusted_sender("accepted")
+            def deps(**more):
+                return app.build_deps(ddb=ddb, s3=None, events_table="e", state_table="s", bucket="b", dictionary=s.DICTIONARY, requests_table="r",
+                                      owner="ent_" + "0" * 26, system="ent_" + "1" * 26, **more)
+            directory = deps(registry_table="registry").desk._registry
+            self.assertTrue(directory.entity_of(tsid).startswith("ent_"))
+            with self.assertRaises(KeyError):
+                directory.entity_of("0" * 26)
+            self.assertEqual([n for n in dir(directory) if not n.startswith("_")], ["entity_of"])
+            self.assertIsNone(deps().desk._registry)
+
+    def test_the_template_gives_it_that_much(self):
+        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "config", "implementation_guides", "aws", "sam", "template.yaml")
+        with open(path, encoding="utf-8") as f:
+            api = f.read().split("\n  ApiFunction:")[1].split("\n  AuthorizerInvokePermission:")[0]
+        self.assertIn("REGISTRY_TABLE: !Ref RegistryTable", api)
+        [statement] = [x for x in api.split("- Sid: ") if "RegistryTable.Arn" in x]
+        self.assertIn("Action: dynamodb:GetItem\n", statement)
+        self.assertIn('"dynamodb:LeadingKeys": ["TS#*"]', statement)
 
 
 if __name__ == "__main__":

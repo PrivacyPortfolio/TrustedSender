@@ -137,6 +137,20 @@ def _link_status(binding) -> str:
     return binding.get("link_status") or ("confirmed" if binding.get("confirmed") else "declared")
 
 
+class Directory:
+    """Which entity a trusted-sender-id belongs to, and nothing else. For a part that must not see or look up addresses: it needs no hash
+    key, and only GetItem on the table."""
+
+    def __init__(self, items):
+        self._items = items
+
+    def entity_of(self, tsid):
+        link = self._items.get(f"TS#{tsid}", "-")
+        if not link:
+            raise KeyError("unknown trusted-sender-id")
+        return link["entity_id"]
+
+
 class Registry:
     def __init__(self, items, key: bytes, key_id: str = "k1"):
         self.items, self.key, self.key_id = items, key, key_id  # the key belongs in KMS or Secrets Manager
@@ -241,7 +255,7 @@ class Registry:
                          "link_status": link_status}), new=True)
 
     def add_found(self, address, tsid):
-        """Link an address the system found. It carries no trust until the contact confirms it. Returns False, and changes
+        """Link an address the system found. It carries no trust until a representative declares it. Returns False, and changes
         nothing, if the address is already linked to this TrustedSender or its contact has said it is not theirs."""
         identifier_id, entity_id = self.resolve_or_create(address), self._root(tsid)["entity_id"]
         rows = [b for b in self.items.query(f"IDN#{identifier_id}", "BIND#") if b["entity_id"] == entity_id]
@@ -264,7 +278,7 @@ class Registry:
                 self.items.put((b["pk"], b["sk"], dict(b, **change)))
 
     def confirm(self, address, tsid):
-        """The contact confirmed the address is theirs, so they may see verdicts for it."""
+        """The confirm form was submitted with the token sent to this address, so verdicts for it may be shown."""
         self._change_bindings(address, tsid, link_status="confirmed")
 
     def reject(self, address, tsid):

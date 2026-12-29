@@ -2,7 +2,7 @@
   "message_type": "template:trustedsender-request-response@1",
   "kind": "template",
   "requires": {
-    "dictionary": "^6.0.0"
+    "dictionary": "^7.0.0"
   },
   "files": {
     "template": "../../../artifacts/templates/trustedsender-request-response.html"

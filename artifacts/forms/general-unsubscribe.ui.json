@@ -110,15 +110,6 @@
   "events": {
     "onSubmit": "FormSubmitted"
   },
-  "impliedActions": [
-    {
-      "action": "Unsubscribe",
-      "params": {
-        "everything": true
-      },
-      "scope": "submitted identifier only"
-    }
-  ],
   "receiptPdf": {
     "title": "Your unsubscribe receipt",
     "include": "submittedValuesOnly",

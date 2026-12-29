@@ -13,8 +13,8 @@
     "ui": {
       "version": "1.0.0",
       "path": "artifacts/forms/trustedsender-universal-unsubscribe.ui.json",
-      "sha256": "a38da44877111e488c30c2d1588f472468161cdbd7b1dcdf0930a7973e4f8ac4",
-      "artifact_id": "01a2c20e-da18-75b9-a393-cc7eda525b04"
+      "sha256": "eadca96062aa932fca7a6c4c3848717294ff8ec6bb9996cf463e5b97121f2624",
+      "artifact_id": "01a2c39a-551f-718a-a5f2-7e01936de6e4"
     },
     "page": {
       "version": "1.0.0",
@@ -40,8 +40,8 @@
     "sendTemplate": {
       "version": "1.0.0",
       "path": "artifacts/templates/universal-unsubscribe-request.html",
-      "artifact_id": "01a2c2e9-b539-7624-a8cc-739f76dbef0d",
-      "sha256": "c81a18f52f3c17313a5911b2ff9571055c99f94bc8af793d286d8df6335ebd08"
+      "artifact_id": "01a2c39a-551f-7077-a956-34d9bff630f3",
+      "sha256": "ee084d712083ac2521477f321a34cc1d019441a0573b0a201ced652ce7f2b8b0"
     },
     "handler": {
       "version": "1.0.0",
@@ -62,9 +62,9 @@
       "sha256": "2e76aa5bf135d825e7d969ac41d8d70265c7c5da165f252f84871ca1459f7493"
     },
     "dictionary": {
-      "version": "6.0.0",
+      "version": "7.0.0",
       "path": "code/data-dictionary/dictionary.source.json",
-      "sha256": "d18410d0cef0f88417de73d4f6d35abeaead2fff695968783ca1c7e7777c3b3f",
+      "sha256": "bc129a61df205e884ab038aa11860cf704e818ad570080baaf55e67e498eac65",
       "artifact_id": "01a2bef5-bb74-787e-89d2-74bb40907a9c"
     }
   }

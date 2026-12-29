@@ -152,12 +152,12 @@ class Asking(unittest.TestCase):
         self.assertEqual(w.ask("helper", "ReleaseMessage", workflow=wf, event_id=WORKFLOW).body["status"], "open")
 
     def test_asking_a_trusted_sender(self):
-        r = self.w.ask("owner", "Unsubscribe", to=self.w.ts, everything=True)
+        r = self.w.ask("owner", "LimitProcessing", to=self.w.ts, channels=["sms"])
         self.assertEqual((r.status, r.body["status"]), (202, "open"))
         self.assertEqual(self.w.list("sender", waiting_on="counterparty"), [r.body["requestId"]])
         self.assertEqual(self.w.list("sender2"), [])
         for to, status in ((None, 400), ("0" * 26, 404)):
-            self.assertEqual(self.w.ask("owner", "Unsubscribe", to=to, everything=True).status, status)
+            self.assertEqual(self.w.ask("owner", "LimitProcessing", to=to, channels=["sms"]).status, status)
         self.assertEqual(self.w.ask("owner", "BlockAddress", to=self.w.ts, address=SECRET).status, 400)
         self.assertEqual(self.w.ask("sender", "RequestTask", to=self.w.ts2, task="x").status, 400)
 

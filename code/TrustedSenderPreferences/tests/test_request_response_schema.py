@@ -84,14 +84,14 @@ class Validates(unittest.TestCase):
 
     def test_requests(self):
         ask = lambda action, **p: {"action": action, "parameters": p}
-        good = [ask("Unsubscribe", channels=["email"]), ask("LimitProcessing", channels=["email"], allIntermediaries=True),
+        good = [ask("LimitProcessing", channels=["email"], allIntermediaries=True),
                 ask("BlockAddress", address="a@sender.example"), {"action": "AnalyzeMessage"},
                 dict(ask("RequestTask", task="Renew"), obo="Example Org"),
                 ask("FileComplaint", about="decision", event_id=ID, complaint="false-positive")]
-        bad = {"no action": {"parameters": {}}, "unknown action": ask("Explode"), "two actions": {"action": ["Unsubscribe", "BlockAddress"]},
+        bad = {"no action": {"parameters": {}}, "unknown action": ask("Explode"), "two actions": {"action": ["LimitProcessing", "BlockAddress"]},
                "another action's parameter": ask("BlockAddress", address="a@sender.example", channels=["email"]),
                "needed parameter missing": ask("BlockAddress"), "no parameters": {"action": "BlockAddress"},
-               "unsubscribe from nothing": ask("Unsubscribe"), "a version": dict(ask("RequestTask", task="x"), formVersion="0.1.0"),
+               "limit nothing": ask("LimitProcessing"), "unsubscribe is not a request": ask("Unsubscribe", channels=["email"]), "a version": dict(ask("RequestTask", task="x"), formVersion="0.1.0"),
                "a due date": dict(ask("RequestTask", task="x"), dueAt="2027-01-01"),
                "who is asking": dict(ask("RequestTask", task="x"), requester="ent_x"),
                "complaint of the wrong kind": ask("FileComplaint", about="message", event_id=ID, complaint="false-positive")}

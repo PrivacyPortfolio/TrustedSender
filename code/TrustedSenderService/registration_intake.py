@@ -96,7 +96,7 @@ class Intake:
             raise Rejected("only a pending registration can be accepted this way")
         self.registry.confirm(payload["contactEmail"], tsid)
         accepted = self._log("RegistrationStatusChanged", tsid, tsid + ":accepted",
-                             {"fromStatus": "pending", "toStatus": "accepted", "reason": "contact-verified", "policy": "open"})
+                             {"fromStatus": "pending", "toStatus": "accepted", "reason": "confirm-form-submitted", "policy": "open"})
         self.stops.resume(payload["contactEmail"], accepted)           # registering again is how somebody comes back
 
 
