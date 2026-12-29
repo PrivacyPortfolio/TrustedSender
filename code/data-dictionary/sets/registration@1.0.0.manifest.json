@@ -51,21 +51,21 @@
     "verification": {
       "version": "1.0.0",
       "path": "code/TrustedSenderService/verification.py",
-      "artifact_id": "01a2c2ea-0588-710f-af52-9ccce81a83eb",
-      "sha256": "271183da536ddd1ca4139bd2bb5c4e30fd6a92ac41283511846acee3955fee6b"
+      "artifact_id": "01a2c3b9-fa6c-7766-a53f-a79e5cf36547",
+      "sha256": "51ee825576465cff4920703f03656bf81af8a2059bce8c37939a574dd93976d3"
     },
     "confirmPage": {
       "version": "1.0.0",
       "path": "artifacts/pages/registration-confirm.html",
       "servedAs": "registration-confirm.html",
-      "artifact_id": "01a2c39a-5504-796a-9972-3489b8152310",
-      "sha256": "58c263997db19ff23ba52b46ffb3b78fb3f3c0694fee022fd415a3d6d0fc31ce"
+      "artifact_id": "01a2c3b7-7963-703e-9a77-2dd5862d3706",
+      "sha256": "c0a3244acba4b76a273dfffa7bd41a62df19ab6b9a45846094d7debad5df5df8"
     },
     "confirmHandler": {
       "version": "1.0.0",
       "path": "code/TrustedSenderService/confirm_handler.py",
-      "artifact_id": "01a2beff-dff6-7e82-a4dd-d76551d15e33",
-      "sha256": "da4f0b222c3fffb8c10e5232e8bb6b8011dfc2806b97bc4f6e37ed8f7ecf0f31"
+      "artifact_id": "01a2c3b7-7963-71df-bd21-b95bb85e395e",
+      "sha256": "d612e4bd2e5a3df860a9b0c45a09fd77df66dc5467e9d20e4c2f156510d84648"
     },
     "backupHandler": {
       "version": "1.0.0",

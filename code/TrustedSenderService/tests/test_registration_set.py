@@ -86,6 +86,10 @@ class Registration(unittest.TestCase):
                 pressed = browse(html=host_page("registration-confirm", "/registrations/confirm"), url=link, click="#go", answer={"status": 200, "body": "{}"})
                 self.assertEqual(confirm_handler.handle(post(pressed["sent"][0]["body"]), self.checks, SITE)["statusCode"], 200)
                 self.assertEqual(self.registry.lookup(values["contactEmail"]).sender_class, "TrustedSender")
+                shown = re.search(r'name="x-artifact" content="([^"]+)"', host_page("registration-confirm", "/registrations/confirm")).group(1)
+                log = [e for e in self.store._events.values()][-3:]
+                self.assertEqual([e["type"] for e in log], ["FormSubmitted", "VerificationConfirmed", "RegistrationStatusChanged"])
+                self.assertEqual(log[0]["evidence"], {"artifactId": shown})                # the page that was shown, and that a form came from it
         self.assertEqual(self.lines, [])
 
     def test_the_page_sends_nothing_when_it_is_not_filled_in_or_has_no_address(self):

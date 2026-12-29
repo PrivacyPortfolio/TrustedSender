@@ -17,6 +17,7 @@ from datetime import datetime, timedelta, timezone
 
 import idmint
 import registry as rg
+import trusted_sender_service as tss
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "TransFormeR"))
@@ -74,8 +75,9 @@ class Verification:
         self.intake._log("VerificationSent", tsid, _hash(token), {"rfcMessageId": rfc_message_id} if rfc_message_id else {})
         return True
 
-    def confirm(self, token):
-        """True or False only, so a caller learns nothing about why a token was refused."""
+    def confirm(self, token, artifact_id=None):
+        """True or False only, so a caller learns nothing about why a token was refused. artifact_id: the page the button was on.
+        What is logged first is just that: a form was submitted. What follows from it is logged after."""
         key = _hash(str(token))
         row = self.items.get(f"VERIFY#{key}", "-")
         if not row or self.items.get(f"VERIFY#{key}", "USED") or _text(self.clock()) >= row["expires_at"]:
@@ -83,6 +85,8 @@ class Verification:
         tsid = row["trusted_sender_id"]
         if self.intake.registry.status(tsid) not in ("pending", "accepted"):
             return False
+        page = tss.artifact_evidence(artifact_id)
+        self.intake._log("FormSubmitted", tsid, f"confirm:{key}:{page.get('artifactId', '')}", page)
         self.intake._log("VerificationConfirmed", tsid, key, {})
         self.intake.accept(tsid)
         try:  # marked last, so a failure above can be retried with the same link

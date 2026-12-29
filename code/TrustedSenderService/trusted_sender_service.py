@@ -194,6 +194,13 @@ def _parse_time_ms(value: str) -> int:
     return int(dt.timestamp() * 1000)
 
 
+def artifact_evidence(claimed) -> dict:
+    """Evidence for FormSubmitted: which page a form was sent from, as the submission says it. Left out if it is not an artifact-id:
+    that is never a reason to refuse what somebody asked for."""
+    ok = isinstance(claimed, str) and re.fullmatch(FORMATS["artifact-id"], claimed)
+    return {"artifactId": claimed} if ok else {}
+
+
 def _relations(dictionary: dict) -> list[dict]:
     kinds = {k: v for k, v in dictionary["idKinds"].items() if isinstance(v, dict) and "class" in v}
     missing = [k for k in kinds if k not in FORMATS]

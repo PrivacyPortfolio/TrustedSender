@@ -394,7 +394,7 @@ the owner.
     `unsubscribe_handler.py`, and `stops.py`, which is asked before a message is sent. The example is `code/examples/unsubscribe`. There is no
     Resubscribe: registering again and confirming the address is the way back, and lifts a stop that came from an unsubscribe. To build:
     - The deployment: a template, `package_lambda.py`, a limits table. The registry table and hash key are those of `ts-registration`.
-    - The pages: both universal pages and the general page need their `artifact-id`, and their schemas `artifactId` in place of `formVersion`.
+    - The pages: the first universal page and the general page need their `artifact-id`, and their schemas `artifactId` in place of `formVersion`.
       The general page needs a set of its own.
     - Everything that sends to others has to go through `Unsubscribe.send`. Today nothing does: `send_one.py` sends to own domains only.
     - Check with a real message that SES signs both List-Unsubscribe headers, as RFC 8058 requires.

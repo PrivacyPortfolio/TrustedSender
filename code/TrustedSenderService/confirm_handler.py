@@ -1,6 +1,6 @@
 """confirm_handler: the endpoint behind the confirm page.
 
-API Gateway (HTTP API) -> lambda_handler. POST {"token": "..."} answers 200 {"ok": true} or 400 {"ok": false}.
+API Gateway (HTTP API) -> lambda_handler. POST {"token": "...", "artifactId": "..."} answers 200 {"ok": true} or 400 {"ok": false}.
 A GET never confirms anything.
 
 Environment: DICTIONARY_PATH, REGISTRY_TABLE, EVENTS_TABLE, SYSTEM_ENTITY_ID, ALLOWED_ORIGIN, and HASH_KEY_SECRET
@@ -44,12 +44,13 @@ def handle(event, verification, origin):
         raw = event.get("body") or ""
         if event.get("isBase64Encoded"):
             raw = base64.b64decode(raw).decode("utf-8")
-        token = json.loads(raw)["token"] if len(raw) <= MAX_BODY else None
-    except (ValueError, KeyError, TypeError):
+        payload = json.loads(raw) if len(raw) <= MAX_BODY else {}
+        token, artifact = payload["token"], payload.get("artifactId")
+    except (ValueError, KeyError, TypeError, AttributeError):
         token = None
     if not isinstance(token, str):
         return _reply(400, origin, False)
-    return _reply(200, origin, True) if verification.confirm(token) else _reply(400, origin, False)
+    return _reply(200, origin, True) if verification.confirm(token, artifact) else _reply(400, origin, False)
 
 
 _verification = None

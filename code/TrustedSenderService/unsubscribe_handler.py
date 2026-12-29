@@ -4,7 +4,7 @@
     GET  <base>/one-click?token=...    A person opened the link in a browser. Changes nothing: goes to the general page, with the token filled in.
     POST <base>/general                The general page's JSON.
     POST <base>/universal              The universal page's JSON: ask for the link.
-    POST <base>/universal/confirm      {"token": "..."} from the button behind the link.
+    POST <base>/universal/confirm      {"token": "...", "artifactId": "..."} from the button behind the link.
 
 The pages get {"ok": true}, {"ok": false} with 400, or 429 when there were too many. The answer never shows whether an address is known.
 Not deployed yet: handle() is what a Lambda will call."""
@@ -57,7 +57,7 @@ def handle(event, leave, origin: str, general_page: str, limits=None, log=lambda
     try:
         payload = _json(event)
         if route == "/universal/confirm":
-            done = leave.universal_confirm(payload.get("token", ""))
+            done = leave.universal_confirm(payload.get("token", ""), payload.get("artifactId"))
             return _reply(200 if done else 400, origin, done)
         if route == "/universal":
             if limits and not limits.total():                         # it can send an email

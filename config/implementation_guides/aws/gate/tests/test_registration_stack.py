@@ -152,7 +152,7 @@ class Package(unittest.TestCase):
         self.assertTrue(lines, p.stderr[-2500:])
         one, two, kinds, strays, to = json.loads(lines[0][7:])
         self.assertEqual((one, two, strays, to), (200, [400, 200, 400], [], payload["contactEmail"]))
-        self.assertEqual(kinds, ["EmailSent", "FormSubmitted", "RegistrationStatusChanged", "RegistrationStatusChanged", "VerificationConfirmed", "VerificationSent"])
+        self.assertEqual(kinds, ["EmailSent", "FormSubmitted", "FormSubmitted", "RegistrationStatusChanged", "RegistrationStatusChanged", "VerificationConfirmed", "VerificationSent"])
 
 
 class FakeAws:
