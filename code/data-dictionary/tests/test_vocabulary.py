@@ -1,6 +1,7 @@
 """What the linter does not check in the request, preference and address vocabulary, and who may log what."""
 import json
 import os
+import subprocess
 import sys
 import unittest
 
@@ -89,15 +90,19 @@ class NoCampaigns(unittest.TestCase):
 
     def test_no_form_page_template_or_manifest_has_any(self):
         root = os.path.join(HERE, "..", "..", "..")
-        seen = 0
-        for top in ("artifacts", os.path.join("code", "data-dictionary", "manifests")):
-            for folder, _, names in os.walk(os.path.join(root, top)):
-                for name in names:
-                    if name.endswith((".json", ".html", ".md", ".js", ".txt")):
-                        with open(os.path.join(folder, name), encoding="utf-8") as f:
-                            self.assertNotIn("campaign", f.read().lower(), name)
-                        seen += 1
-        self.assertGreater(seen, 20)
+        # what is in the repository or could be added to it; a folder that .gitignore leaves out is nobody else's business
+        names = subprocess.run(["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--",
+                                "artifacts", "code/data-dictionary/manifests"], cwd=root, capture_output=True, check=True).stdout
+        names = [n for n in names.decode("utf-8").split("\0") if n.endswith((".json", ".html", ".md", ".js", ".txt"))]
+        self.assertGreater(len(names), 20)
+        found = []
+        for name in names:
+            path = os.path.join(root, name)
+            if os.path.exists(path):                               # deleted, but not committed yet
+                with open(path, encoding="utf-8") as f:
+                    if "campaign" in f.read().lower():
+                        found.append(name)
+        self.assertEqual(found, [])
 
 
 class TakingOut(unittest.TestCase):
