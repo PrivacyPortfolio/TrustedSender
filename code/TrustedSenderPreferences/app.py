@@ -23,6 +23,7 @@ import time
 
 import carry_out
 import classify_routes
+import message_state
 import policy_routes
 import request_desk
 import request_routes
@@ -45,13 +46,16 @@ def _emit(line: dict) -> None:
 def build_deps(*, ddb, s3, events_table: str, state_table: str, bucket: str, dictionary: dict,
                kms_key_id: str | None = None, clock=None, log=_emit, sqs=None, classify_queue_url: str | None = None,
                requests_table: str | None = None, owner: str | None = None, system: str | None = None, decider=None, registry=None) -> Deps:
-    service = tss.TrustedSenderService(dictionary, DynamoDBStore(ddb, events_table), None,
+    events = DynamoDBStore(ddb, events_table)
+    service = tss.TrustedSenderService(dictionary, events, None,
                                        DynamoRepresentations(ddb, state_table), clock=clock)
     desk, specs, heads = None, S3SpecStore(s3, bucket, kms_key_id), DynamoPolicyHeads(ddb, state_table)
     if requests_table and owner and system:
+        items = DynamoItems(ddb, requests_table)                       # the classify step has to note its decisions in the same table
         lists = carry_out.AddressLists(service, heads, specs, owner, registry)
-        desk = request_desk.RequestDesk(service, DynamoItems(ddb, requests_table), owner, system, dictionary["requests"]["statuses"],
-                                        decider=decider, registry=registry, carriers=dict.fromkeys(lists.ACTIONS, lists),
+        releases = carry_out.Releases(service, events, message_state.MessageStates(items), owner, system)
+        desk = request_desk.RequestDesk(service, items, owner, system, dictionary["requests"]["statuses"],
+                                        decider=decider, registry=registry, carriers={a: c for c in (lists, releases) for a in c.ACTIONS},
                                         clock_ms=clock or (lambda: time.time_ns() // 1_000_000))
     return Deps(service=service, desk=desk, specs=specs, heads=heads, log=log,
                 reclassify=classify_routes.sqs_requester(sqs, classify_queue_url) if sqs and classify_queue_url else None)

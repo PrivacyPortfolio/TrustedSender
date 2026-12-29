@@ -124,9 +124,10 @@ yours to do or decide. What future work should know, but nobody has to fix, is u
     - A message the step cannot read, or whose bytes no longer match the hash on its `EmailReceived` event, gets no
       `MessageClassified` event: the step raises and the message stays undecided. Log `MessageUndecided`, and wire it to a retry, a dead-letter queue
       and an alarm (70).
-    - Release a held message. The dictionary has the action (`ReleaseMessage`), the event (`MessageReleased`) and the decision
-      (`release-message`, which only the owner role holds; anyone else makes a request). Nothing carries it out yet. The Sender
-      Email Analysis notice promises a review, so build this before that notice is sent.
+    - Releasing a held message is built (`carry_out.Releases`, `message_state.py`; the example is `code/examples/release_a_message`), not deployed.
+      It covers one message, on request, decided by the owner or an authorized agent; not one whose virus check failed. Left: whatever
+      delivers a message or shows it to an agent has to ask `MessageStates.for_agents` first (neither is built, 74), and the classify step
+      needs `REQUESTS_TABLE` when it is deployed, or there is nothing to release.
 34. **Registry model: scenarios, and a lint check.** The dictionary is the authority where it and the registry disagree.
     - The maintainer has real scenarios for the registry model and offered to share them: share them.
     - Question: can `dictlint` catch a disagreement? It could for the enumerations the registry uses (identifier kinds,
@@ -340,10 +341,9 @@ the owner.
     answers. How they are deployed: `template.yaml` with `api_parameters.py` (two deploys: the second needs the first one's address and key),
     then `sign_ins.py` for the Host's own sign-in, then `first_request.py`, which sends one request and one response through the API
     and looks for them in the event log. The API was deployed on 2026-12-28 as stack `ts-api`; the Host's sign-in and the first request
-    passed there on 2026-12-29. They record and track. `AllowAddress` and `BlockAddress`
-    are also carried out (`carry_out.py`), and `done` is logged only after the address is on the list that the classifier reads. That is
-    not in the deployed stack yet. To build, in this order (maintainer): the three ways to unsubscribe (item 96); limit; release a held message; confirm an
-    address; then routes to read and set preferences and to read activity. Each comes with a folder in `code/examples`. Also: `answer_days`
+    passed there on 2026-12-29. They record and track. `AllowAddress`, `BlockAddress`
+    and `ReleaseMessage` are also carried out (`carry_out.py`), and `done` is logged only after that worked. That is not in the deployed
+    stack yet. The three ways to unsubscribe are built too (96). To build, in this order (maintainer): limit; confirm an address; then routes to read and set preferences and to read activity. Each comes with a folder in `code/examples`. Also: `answer_days`
     from the owner's settings, and a timer that logs `WorkflowTimedOut` and expires what is overdue; `Connected` or `Permissions` wired in `app.from_env` (it uses `Default`); the registry, without
     which the owner cannot ask a TrustedSender anything; a partner on a grant for actions about an address; an index for `list`,
     which reads every request of a party; and a generic response template. The two
@@ -400,8 +400,24 @@ the owner.
     - The universal page answers a little later when it has an email to send, which could show who is registered. Send from a queue.
     - A TrustedSender whose registration ended can still sign in to the API until the Host revokes the sign-in (`sign_ins.py`).
     - A registration made by hand, without a form, has no contact address on record, so its contact cannot use the universal page.
-    To decide (*maintainer*): a signed-in TrustedSender can also send the `Unsubscribe` action to the API. It waits for the Host to accept it, like any other
-    request. Carry it out at once, or take the action away.
+    - Take the `Unsubscribe` action out of the API, with the next batch of dictionary changes: it waits for the Host to accept it, and nobody
+      should need permission to leave (maintainer).
+    - A reply to a message that says "unsubscribe" is not read. Neither is the postal address that CAN-SPAM requires put into messages.
+97. **Channels that reach the System as notice emails** (maintainer). A Host's phone service can send an email for each call, voicemail, text, chat or
+    video meeting, with the transcript or attachment. Those notices are how the System can know about channels it does not run, so that a
+    request on one channel can be answered on another, and every channel a TrustedSender can choose or stop can be accounted for. To build,
+    for any provider, with one small adapter each that reads that provider's notices:
+    - Recognize a notice: on the allow list, DKIM valid for the provider's domain, and in the format the adapter knows. Anything else is ordinary mail.
+    - What a notice says about itself (channel, direction, time, number) can be used. What a caller or texter said in it is a stranger's text: it is
+      stored, and never an instruction.
+    - **Stop requests.** A text that is only STOP or another standard word stops that number at once, by `stops.py`, which already takes phone numbers. This is
+      the opposite of an emailed link, where opening does nothing: the text itself is the request. A request in other words, or in a
+      voicemail, goes to a person as a request with a due date: the FCC allows at most ten business days.
+    - **Before a call or a text**, the stop list has to be asked. Nothing does that today, because those are sent from the provider's own app. The
+      provider keeps its own opt-out list; compare the two regularly and report every difference.
+    - Consent: where and when a number agreed to texts, with the wording, to show for SMS registration. Nothing records it.
+    - An address and a number of the same contact are two separate stops today. To decide: does stopping one stop the other?
+    To decide with the dictionary: which event a call, text or chat is. `EmailReceived` records only that the notice came. The budget has room for two.
 
 ## API, authentication and policy
 

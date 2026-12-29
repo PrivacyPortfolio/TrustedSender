@@ -9,6 +9,7 @@ run() can be called again for the same request: after a crash it finishes what w
 """
 import time
 
+import message_state
 import policy_adapter as pa
 
 TRIES = 5
@@ -74,16 +75,66 @@ class AddressLists:
                 evidence["identifierChanges"] = [{"identifier": who, "list": name, "change": "removed"} for name, _ in was if name != want] + [
                     {"identifier": who, "list": want, "change": "added"}]
             before = head["event_id"] if head else None
-            agent = {"agent_protocol": "oauth2-private-key-jwt", "agent_id": principal.entity_id} if principal.actor_type == "agent" else {}
-            logged = self._svc.process_event({**agent,
-                "type": pa.CHANGED, "idempotency_key": f"request:{request_id}:after:{before or 'none'}:{attempt}", "actor_type": principal.actor_type,
-                "actor": principal.entity_id, "acted_for": self._owner, "evidence": evidence}, principal=principal)
+            logged = self._svc.process_event({
+                "type": pa.CHANGED, "idempotency_key": f"request:{request_id}:after:{before or 'none'}:{attempt}", **_signed(principal), "acted_for": self._owner, "evidence": evidence}, principal=principal)
             if self._heads.replace(self._owner, "addresses", logged["event_id"], sha, was=before):
                 return logged["event_id"]
             # Somebody else changed the lists in between: begin again from what is there now, so that neither change is lost.
             # Or their clock is ahead of ours, and our change looks older than theirs: waiting puts that right.
             self._sleep(WAIT * attempt)
         raise NotDone(503, "busy", "the address lists kept changing; the request is accepted but not carried out, so send 'done' to try again")
+
+
+class Releases:
+    """ReleaseMessage: let one held message through. The decision to hold it stays in the log, and MessageReleased points at it.
+
+    It covers that message only: the next one from the same sender is judged by the lists, as before. It does not deliver anything.
+    Only a message that is held can be released. For a blocked one, allow the address and have the message classified again."""
+    ACTIONS = ("ReleaseMessage",)
+    needs = "release-message"
+
+    def __init__(self, service, events, states, owner: str, system: str):
+        """events: the event store, to read the EmailReceived. states: a message_state.MessageStates."""
+        self._svc, self._events, self._states, self._ours = service, events, states, (owner, system)
+        self._owner = owner
+
+    def check(self, params: dict) -> None:
+        self._releasable(params["event_id"])
+
+    def _releasable(self, received_id):
+        """(the EmailReceived, the decision to override), or None if the message is through already."""
+        received = self._events.get(received_id)
+        if not received or received["type"] != "EmailReceived" or received["acted_for"] not in self._ours:
+            raise NotDone(404, "unknown_message", "event_id must be the EmailReceived event of a message that was sent here")
+        if self._states.for_agents(received_id):
+            return None
+        now = self._states.now(received_id)
+        if now == message_state.UNDECIDED:
+            raise NotDone(409, "undecided", "nothing was decided about this message yet; have it classified first")
+        if now != message_state.HOLD:
+            raise NotDone(409, "not_held", f"only a held message can be released, and the decision about this one is '{now}'")
+        if received["evidence"].get("virusVerdict") == "FAIL":
+            raise NotDone(409, "virus_found", "the virus check failed for this message, so it cannot be released")
+        return received, self._states.latest(received_id)
+
+    def run(self, action: str, params: dict, request_id: str, principal):
+        received_id = params["event_id"]
+        found = self._releasable(received_id)
+        if found is None:
+            return None
+        received, held = found
+        event_id = self._svc.process_event({
+            "type": "MessageReleased", "idempotency_key": f"request:{request_id}:release:{held['event_id']}", **_signed(principal), "acted_for": self._owner,
+            "evidence": {"emailReceivedEventId": received_id, "classifiedEventId": held["event_id"], "requestEventId": request_id},
+            **{k: received[k] for k in ("workflow", "program") if k in received}}, principal=principal)["event_id"]
+        self._states.released(received_id, event_id)
+        return event_id
+
+
+def _signed(principal) -> dict:
+    """Who did it, as an event says it."""
+    agent = {"agent_protocol": "oauth2-private-key-jwt", "agent_id": principal.entity_id} if principal.actor_type == "agent" else {}
+    return {"actor_type": principal.actor_type, "actor": principal.entity_id, **agent}
 
 
 def _where(policy, address):

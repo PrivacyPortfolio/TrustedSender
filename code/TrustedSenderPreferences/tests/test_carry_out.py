@@ -4,6 +4,7 @@ import unittest
 
 import support as s
 import carry_out
+import message_state
 import policy_adapter as pa
 import policy_stores as ps
 import registry as rg
@@ -205,6 +206,110 @@ class WhenItGoesWrong(unittest.TestCase):
         self.assertEqual(self.w.on(), {OTHER: "block"})
 
 
+class Releasing(unittest.TestCase):
+    """One held message, let through by a request."""
+
+    def setUp(self):
+        self.w = World()
+        self.states = message_state.MessageStates(self.w.items)
+        releases = carry_out.Releases(self.w.service, self.w.store, self.states, self.w.org, self.w.system)
+        self.w.desk._carriers["ReleaseMessage"] = releases
+
+    def arrives(self, action=None, entity=None, **evidence):
+        system = s.tss.Principal(entity or self.w.system, "system")
+        def log(kind, evidence):
+            self.w.n += 1
+            return self.w.service.process_event({"type": kind, "idempotency_key": f"m{self.w.n}", "actor_type": "system", "actor": system.entity_id,
+                                                 "acted_for": system.entity_id, "workflow": base.WORKFLOW, "evidence": evidence}, principal=system)["event_id"]
+        received = log("EmailReceived", evidence)
+        self.log = log
+        if action:
+            self.decide(received, action)
+        return received
+
+    def decide(self, received, action):
+        rules = f"rules-{self.w.n}"
+        event = self.log("MessageClassified", {"emailReceivedEventId": received, "action": action})
+        self.states.decided(received, self.states.round(received, rules), event, action, rules)
+        return event
+
+    def test_the_owner_releases_and_the_log_points_at_what_was_overridden(self):
+        received = self.arrives("hold")
+        self.assertFalse(self.states.for_agents(received))
+        r = self.w.ask("owner", "ReleaseMessage", event_id=received)
+        self.assertEqual((r.status, r.body["status"], self.states.now(received), self.states.for_agents(received)), (200, "done", "released", True))
+        [e] = self.w.events("MessageReleased")
+        self.assertEqual(e["evidence"], {"emailReceivedEventId": received, "classifiedEventId": self.states.latest(received)["event_id"],
+                                         "requestEventId": r.body["requestId"]})
+        self.assertEqual((e["actor"], e["acted_for"], e["workflow"]), (self.w.person, self.w.org, base.WORKFLOW))
+        self.assertIn(e["event_id"], r.body["events"])
+
+    def test_an_agent_asks_and_another_with_the_role_decides(self):
+        received = self.arrives("hold")
+        asked = self.w.ask("helper", "ReleaseMessage", event_id=received).body
+        self.assertEqual((asked["status"], self.states.now(received)), ("open", "hold"))
+        self.assertEqual(self.w.answer("helper", asked["requestId"], "accepted").status, 403)
+        another = (self.w.client("manager"), "agent", self.w.org)              # somebody else, without the authority
+        self.assertEqual(self.w.answer(another, asked["requestId"], "accepted").body["code"], "not_yours_to_answer")
+        self.assertEqual(self.w.get("owner", asked["requestId"]).body["status"], "open")
+        approver = (self.w.client("owner"), "agent", self.w.org)
+        self.assertEqual(self.w.answer(approver, asked["requestId"], "accepted").body["status"], "done")
+        [e] = self.w.events("MessageReleased")
+        self.assertEqual((e["actor"], e["agent_id"], self.states.now(received)), (approver[0], approver[0], "released"))
+        own = self.w.ask(approver, "ReleaseMessage", event_id=self.arrives("hold")).body
+        self.assertEqual((own["status"], self.w.answer(approver, own["requestId"], "accepted").status), ("open", 403))
+
+    def test_nobody_outside_the_owners_side_can_ask(self):
+        received = self.arrives("hold")
+        self.assertEqual([self.w.ask(who, "ReleaseMessage", event_id=received).status for who in ("sender", "recipient")], [403, 403])
+
+    def test_what_cannot_be_released_is_refused_and_not_recorded(self):
+        elsewhere = self.arrives("hold", entity=s.idmint.mint_entity_id())
+        not_mail = self.decide(self.arrives("hold"), "hold")
+        for event_id, want in ((self.arrives("block"), (409, "not_held")), (self.arrives("restrict"), (409, "not_held")), (self.arrives("new-word"), (409, "not_held")),
+                               (self.arrives(), (409, "undecided")), (self.arrives("hold", virusVerdict="FAIL"), (409, "virus_found")),
+                               (elsewhere, (404, "unknown_message")), (not_mail, (404, "unknown_message")), (base.WORKFLOW, (404, "unknown_message"))):
+            r = self.w.ask("owner", "ReleaseMessage", event_id=event_id)
+            self.assertEqual((r.status, r.body["code"]), want)
+            self.assertFalse(self.states.for_agents(event_id) and event_id != elsewhere)
+        self.assertEqual((self.w.events("RequestRecorded"), self.w.events("MessageReleased")), ([], []))
+
+    def test_what_is_through_already_is_done_without_a_second_release(self):
+        released, allowed = self.arrives("hold"), self.arrives("allow")
+        for event_id in (released, released, allowed):
+            self.assertEqual(self.w.ask("owner", "ReleaseMessage", event_id=event_id).body["status"], "done")
+        self.assertEqual(len(self.w.events("MessageReleased")), 1)
+
+    def test_a_release_outlives_a_new_hold_and_not_a_block(self):
+        received = self.arrives("hold")
+        self.w.ask("owner", "ReleaseMessage", event_id=received)
+        self.decide(received, "hold")
+        self.assertEqual(self.states.now(received), "released")
+        self.decide(received, "block")
+        self.assertEqual((self.states.now(received), self.states.for_agents(received)), ("block", False))
+
+    def test_blocked_while_the_request_was_waiting(self):
+        received = self.arrives("hold")
+        asked = self.w.ask("helper", "ReleaseMessage", event_id=received).body["requestId"]
+        self.decide(received, "block")
+        r = self.w.answer("owner", asked, "accepted")
+        self.assertEqual((r.status, r.body["code"], self.w.events("MessageReleased")), (409, "not_held", []))
+        self.assertEqual(self.w.get("owner", asked).body["status"], "accepted")          # agreed, and not said to be done
+
+    def test_a_crash_after_logging_is_finished_by_the_same_request(self):
+        received = self.arrives("hold")
+        real = self.states.released
+
+        def crash(*a):
+            self.states.released = real
+            raise ConnectionError
+        self.states.released = crash
+        self.assertEqual(self.w.ask("owner", "ReleaseMessage", key="k", event_id=received).status, 500)
+        self.assertEqual(self.states.now(received), "hold")
+        self.assertEqual(self.w.ask("owner", "ReleaseMessage", key="k", event_id=received).body["status"], "done")
+        self.assertEqual((self.states.now(received), len(self.w.events("MessageReleased"))), ("released", 1))
+
+
 class MovingTheHead(unittest.TestCase):
     """replace() on both stores: it moves only from where the caller looked."""
 
@@ -240,7 +345,7 @@ class Deployed(unittest.TestCase):
             ddb = boto3.client("dynamodb", region_name="us-east-1")
             deps = app.build_deps(ddb=ddb, s3=boto3.client("s3", region_name="us-east-1"), events_table="e", state_table="s", bucket="b",
                                   dictionary=s.DICTIONARY, requests_table="r", owner="ent_" + "0" * 26, system="ent_" + "1" * 26)
-        self.assertEqual(set(deps.desk._carriers), {"AllowAddress", "BlockAddress"})
+        self.assertEqual(set(deps.desk._carriers), {"AllowAddress", "BlockAddress", "ReleaseMessage"})
         self.assertIs(deps.desk._carriers["BlockAddress"]._heads, deps.heads)
 
 
