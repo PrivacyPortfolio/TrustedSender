@@ -6,6 +6,7 @@
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
 <title>Confirm universal unsubscribe</title>
+<meta name="x-artifact" content="01a2c3b7-7980-78b5-9159-3e2c73e09051">
 <style>
 :root{
   --bg:#ebf0f3; --surface:#fbfcfd; --ink:#13202a; --muted:#53636f;
@@ -55,6 +56,7 @@ button:disabled{opacity:.6;cursor:progress}
   var button = document.getElementById("go");
   var status = document.getElementById("status");
   var token = new URLSearchParams(location.hash.slice(1)).get("token");
+  var artifact = document.querySelector('meta[name="x-artifact"]').content;   // which page this is, for the log
   // keep the token out of the address bar and browser history
   if (token) history.replaceState(null, "", location.pathname);
 
@@ -70,7 +72,7 @@ button:disabled{opacity:.6;cursor:progress}
     if (!endpoint) return say("Confirmation is not available yet. Keep the email and try again later.", true);
     button.disabled = true;
     say("Confirming…");
-    fetch(endpoint, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({token: token})})
+    fetch(endpoint, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({token: token, artifactId: artifact})})
       .then(function (r) {
         if (r.ok) { button.hidden = true; return say("Done. Your registration has ended on every channel."); }
         if (r.status === 400) return say("This link has expired or was already used. Ask for a new link.", true);

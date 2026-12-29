@@ -1,5 +1,5 @@
 {
-  "$comment": "Draft. For registered TrustedSenders only: the page that asks for a link, the email with the link, the page behind it, and what ends the registration. The link works once and only its button does anything. The pages and the schema are not yet marked with their artifact id. The handler is not deployed.",
+  "$comment": "Draft. For registered TrustedSenders only: the page that asks for a link, the email with the link, the page behind it, and what ends the registration. The link works once and only its button does anything. The first page and the schema are not yet marked with their artifact id. The handler is not deployed.",
   "set": "universal-unsubscribe",
   "version": "1.0.0",
   "status": "draft",
@@ -27,8 +27,8 @@
       "version": "1.0.0",
       "path": "artifacts/pages/universal-unsubscribe-confirm.html",
       "servedAs": "universal-unsubscribe-confirm.html",
-      "sha256": "45ba11cba287f4e0b4a86cb98a73490136c2df7953f1d2544e8932f1cd25d56f",
-      "artifact_id": "01a2bef5-bba7-7e85-b08b-834a5c538a58"
+      "sha256": "ad93c1d7a5700ad5d888bda21b9c9ee4fc815561c97bcdcdae650783c303a055",
+      "artifact_id": "01a2c3b7-7980-78b5-9159-3e2c73e09051"
     },
     "submitScript": {
       "version": "1.0.0",
@@ -46,14 +46,14 @@
     "handler": {
       "version": "1.0.0",
       "path": "code/TrustedSenderService/unsubscribe_handler.py",
-      "artifact_id": "01a2c2e9-b53a-7e41-bea7-2986e4fc5fb1",
-      "sha256": "0354f065125c127aca8916828e41eeec0ca996295271038c8e849affe5984ca4"
+      "artifact_id": "01a2c3b7-7981-703f-8a4c-7a4ab0b73cda",
+      "sha256": "58d77c341b2c3214943595498209518c563921030aa3d4859b6238b1a3e19fb1"
     },
     "unsubscribe": {
       "version": "1.0.0",
       "path": "code/TrustedSenderService/unsubscribe.py",
-      "artifact_id": "01a2c2e9-b53a-7c27-b0f8-610876d6170b",
-      "sha256": "6cf8ac7f32cf4455cd69d377f27965ccaa4728ad32de8ae9e2408a4a02baee03"
+      "artifact_id": "01a2c3b7-7981-7fc3-9e56-b553c82fcca4",
+      "sha256": "ba96f880e1462f8816d7d9d94e9562ad779f7da2967ff4d6b4ea0f11569caafb"
     },
     "stops": {
       "version": "1.0.0",

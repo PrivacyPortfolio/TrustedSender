@@ -164,12 +164,15 @@ class Unsubscribe:
                        {"artifactId": payload["artifactId"]} if payload.get("artifactId") else {}, identifier=identifier)
         return True
 
-    def universal_confirm(self, token: str) -> bool:
-        """True or False only. Call it for a pressed button, never for an opened link: mail scanners open links."""
+    def universal_confirm(self, token: str, artifact_id: str | None = None) -> bool:
+        """True or False only. Call it for a pressed button, never for an opened link: mail scanners open links.
+        artifact_id: the page the button was on."""
         key = f"UNIV#{ut.token_hash(str(token))}"
         row = self.items.get(key, "-")
         if not row or self.items.get(key, "USED") or _text(self._clock()) >= row["expires_at"]:
             return False
+        page = tss.artifact_evidence(artifact_id)
+        self.stops.log("FormSubmitted", f"universal-confirm:{key}:{page.get('artifactId', '')}", page, identifier=row["identifier_id"])
         cause = self.stops.log("UnsubscribeTokenPosted", f"universal-token:{key}", {}, identifier=row["identifier_id"])
         for tsid in row["ends"].split():
             before = self.registry.status(tsid)

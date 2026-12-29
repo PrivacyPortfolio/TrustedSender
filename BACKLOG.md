@@ -344,7 +344,7 @@ the owner.
     and looks for them in the event log. The API was deployed on 2026-12-28 as stack `ts-api`; the Host's sign-in and the first request
     passed there on 2026-12-29. They record and track. `AllowAddress`, `BlockAddress`
     and `ReleaseMessage` are also carried out (`carry_out.py`), and `done` is logged only after that worked. That is not in the deployed
-    stack yet. The three ways to unsubscribe are built too (96). To build (maintainer): routes to read and set preferences and to read activity. Each comes with a folder in `code/examples`. Also: `answer_days`
+    stack yet. The three ways to unsubscribe are built too (96). Preferences are built as well (98). To build next (maintainer): a route to read activity. Each comes with a folder in `code/examples`. Also: `answer_days`
     from the owner's settings, and a timer that logs `WorkflowTimedOut` and expires what is overdue; `Connected` or `Permissions` wired in `app.from_env` (it uses `Default`); the registry, without
     which the owner cannot ask a TrustedSender anything; a partner on a grant for actions about an address; an index for `list`,
     which reads every request of a party; and a generic response template. The two
@@ -394,7 +394,7 @@ the owner.
     `unsubscribe_handler.py`, and `stops.py`, which is asked before a message is sent. The example is `code/examples/unsubscribe`. There is no
     Resubscribe: registering again and confirming the address is the way back, and lifts a stop that came from an unsubscribe. To build:
     - The deployment: a template, `package_lambda.py`, a limits table. The registry table and hash key are those of `ts-registration`.
-    - The pages: both universal pages and the general page need their `artifact-id`, and their schemas `artifactId` in place of `formVersion`.
+    - The pages: the first universal page and the general page need their `artifact-id`, and their schemas `artifactId` in place of `formVersion`.
       The general page needs a set of its own.
     - Everything that sends to others has to go through `Unsubscribe.send`. Today nothing does: `send_one.py` sends to own domains only.
     - Check with a real message that SES signs both List-Unsubscribe headers, as RFC 8058 requires.
@@ -408,6 +408,12 @@ the owner.
     opened link; what a caller or texter said is stored and never an instruction; `stops.py` already takes phone numbers, but nothing
     asks it before a call or a text; and nothing records when and how a number agreed to texts.
     More than one registered channel makes a TrustedSender harder to spoof: use that in the analysis of possible spoofs.
+98. **Preferences: read and set through the API.** Built, not deployed: `preferences.py`, `preference_routes.py`; the example is `code/examples/preferences`.
+    The names and values are those of `registration.preferences` in the dictionary. Only a person changes the owner's own. Left:
+    - Nothing asks them before it acts yet: whatever sends, forwards, or shows a message to an agent has to.
+    - "The stricter one applies" when a TrustedSender's choice and the owner's differ, but the dictionary does not say which value is stricter.
+    - To decide (*maintainer*): there is no preference for the channels that a TrustedSender wants to be reached on, although the forms offer channels.
+      Today a channel can only be asked to stop (`LimitProcessing`).
 
 ## API, authentication and policy
 

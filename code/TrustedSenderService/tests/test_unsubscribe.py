@@ -207,6 +207,10 @@ class Universal(Case):
         self.assertEqual(self.registry.status(tsid), "accepted")
         pressed = pages.browse(html=confirm, url=self.link(), click="#go", answer={"status": 200, "body": "{}"})["sent"][0]
         self.assertEqual((pressed["url"], self.http("POST", "/universal/confirm", pressed["body"])["statusCode"]), (API + "/universal/confirm", 200))
+        shown = re.search(r'name="x-artifact" content="([^"]+)"', confirm).group(1)
+        kinds = [e["type"] for e in self.store._events.values()]
+        self.assertEqual(self.events("FormSubmitted")[-1]["evidence"], {"artifactId": shown})              # the page they pressed it on
+        self.assertEqual(kinds[kinds.index("UnsubscribeTokenPosted") - 1], "FormSubmitted")                # and before what it led to
         self.assertEqual((self.registry.status(tsid), self.registry.lookup(PAT).sender_class), ("revoked", "VisitingSender"))
         self.assertEqual((self.mail(PAT), self.mail(PAT, program=True)), (None, None))
         self.assertEqual([e["evidence"]["reason"] for e in self.events("SendWithheld")], ["suppressed", "unregistered-address"])
@@ -223,6 +227,19 @@ class Universal(Case):
         self.now += timedelta(minutes=11)
         self.http("POST", "/universal", self.ASK)
         self.assertEqual(len(self.outbox), 2)
+
+    def test_a_missing_or_odd_page_id_stops_nobody_from_leaving(self):
+        for n, more in enumerate(({}, {"artifactId": "x"}, {"artifactId": ["a"]}, {"artifactId": None})):
+            address = f"p{n}@home.example"
+            self.__dict__.pop("same", None)
+            tsid = self.register(address)
+            self.leave.universal(dict(self.ASK, contactEmail=address))
+            self.assertEqual(self.http("POST", "/universal/confirm", {"token": self.link().split("=")[1], **more})["statusCode"], 200)
+            self.assertEqual((self.registry.status(tsid), self.events("FormSubmitted")[-1]["evidence"]), ("revoked", {}))
+
+    def test_a_refused_press_is_not_logged(self):
+        self.http("POST", "/universal/confirm", {"token": "x" * 43, "artifactId": idmint.mint_event_id()[0]})
+        self.assertEqual(self.store._events, {})
 
     def test_the_link_expires(self):
         tsid = self.register()

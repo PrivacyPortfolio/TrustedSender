@@ -25,6 +25,8 @@ import carry_out
 import classify_routes
 import message_state
 import policy_routes
+import preference_routes
+import preferences
 import request_desk
 import request_routes
 import trusted_sender_service as tss
@@ -34,7 +36,7 @@ from policy_stores import DynamoPolicyHeads, S3SpecStore
 from registry import Directory, DynamoItems
 from representation_store import DynamoRepresentations
 
-OPERATIONS: list[Operation] = [*policy_routes.OPERATIONS, *classify_routes.OPERATIONS, *request_routes.OPERATIONS]    # one list per module that owns operations
+OPERATIONS: list[Operation] = [*policy_routes.OPERATIONS, *classify_routes.OPERATIONS, *request_routes.OPERATIONS, *preference_routes.OPERATIONS]    # one list per module that owns operations
 _log = logging.getLogger("api")
 _router: Router | None = None
 
@@ -51,16 +53,18 @@ def build_deps(*, ddb, s3, events_table: str, state_table: str, bucket: str, dic
     events = DynamoDBStore(ddb, events_table)
     service = tss.TrustedSenderService(dictionary, events, None,
                                        DynamoRepresentations(ddb, state_table), clock=clock)
-    desk, specs, heads = None, S3SpecStore(s3, bucket, kms_key_id), DynamoPolicyHeads(ddb, state_table)
+    desk, kept, specs, heads = None, None, S3SpecStore(s3, bucket, kms_key_id), DynamoPolicyHeads(ddb, state_table)
     if requests_table and owner and system:
         items = DynamoItems(ddb, requests_table)                       # the classify step has to note its decisions in the same table
         lists = carry_out.AddressLists(service, heads, specs, owner, registry)
         releases = carry_out.Releases(service, events, message_state.MessageStates(items), owner, system)
+        directory = registry or (Directory(DynamoItems(ddb, registry_table)) if registry_table else None)
+        kept = preferences.Preferences(service, items, dictionary, owner, directory, **({"clock_ms": clock} if clock else {}))
         desk = request_desk.RequestDesk(service, items, owner, system, dictionary["requests"]["statuses"],
                                         decider=decider,
-                                        registry=registry or (Directory(DynamoItems(ddb, registry_table)) if registry_table else None), carriers={a: c for c in (lists, releases) for a in c.ACTIONS},
+                                        registry=directory, carriers={a: c for c in (lists, releases) for a in c.ACTIONS},
                                         clock_ms=clock or (lambda: time.time_ns() // 1_000_000))
-    return Deps(service=service, desk=desk, specs=specs, heads=heads, log=log,
+    return Deps(service=service, desk=desk, preferences=kept, specs=specs, heads=heads, log=log,
                 reclassify=classify_routes.sqs_requester(sqs, classify_queue_url) if sqs and classify_queue_url else None)
 
 

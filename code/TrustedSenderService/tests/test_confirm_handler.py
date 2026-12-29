@@ -11,8 +11,9 @@ class Only:
     """Accepts one token."""
     calls = 0
 
-    def confirm(self, token):
+    def confirm(self, token, artifact_id=None):
         self.calls += 1
+        self.page = artifact_id
         return token == "good"
 
 
@@ -29,6 +30,10 @@ class Endpoint(unittest.TestCase):
         r = self.call("POST", json.dumps({"token": "good"}))
         self.assertEqual((r["statusCode"], r["body"]), (200, '{"ok": true}'))
         self.assertEqual(r["headers"]["Access-Control-Allow-Origin"], "https://example.org")
+
+    def test_which_page_it_was_is_passed_on(self):
+        self.call("POST", json.dumps({"token": "good", "artifactId": "a"}))
+        self.assertEqual(self.v.page, "a")
 
     def test_refusals_and_bad_bodies(self):
         for body in (json.dumps({"token": "bad"}), "not json", "[]", json.dumps({"token": 5}), "x" * 2000):
