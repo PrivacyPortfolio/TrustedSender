@@ -1,6 +1,6 @@
 {
   "$comment": "Source of truth. Placeholder keys are GENERATED from this file by dictlint.py; never hand-edit a generated list. Semver: MINOR = additions, MAJOR = removal/rename/meaning change, PATCH = wording. Released keys are deprecated, never repurposed.",
-  "dictionaryVersion": "4.0.0",
+  "dictionaryVersion": "5.0.0",
   "budget": {
     "maxPlaceholderKeys": 96,
     "maxEventTypes": 32,
@@ -21,25 +21,49 @@
           "description": "Mailbox sent from (current Identifier: kind=email, use=sent-from)"
         },
         "sender_email_display_name": {
-          "description": "Display name sent from"
+          "description": "Display name sent from",
+          "roles": [
+            "CP",
+            "CTP"
+          ]
         },
         "caller_phone": {
-          "description": "Phone number called from (current Identifier: kind=phone, use=called-from)"
+          "description": "Phone number called from (current Identifier: kind=phone, use=called-from)",
+          "roles": [
+            "CP",
+            "CTP"
+          ]
         },
         "caller_phone_display_name": {
-          "description": "Phone display name called from"
+          "description": "Phone display name called from",
+          "roles": [
+            "CP",
+            "CTP"
+          ]
         },
         "contact_email": {
           "description": "Mailbox to contact (current Identifier: kind=email, use=contact)"
         },
         "contact_email_display_name": {
-          "description": "Display name to contact"
+          "description": "Display name to contact",
+          "roles": [
+            "CP",
+            "CTP"
+          ]
         },
         "contact_phone": {
-          "description": "Phone number to contact (current Identifier: kind=phone, use=contact)"
+          "description": "Phone number to contact (current Identifier: kind=phone, use=contact)",
+          "roles": [
+            "CP",
+            "CTP"
+          ]
         },
         "contact_phone_display_name": {
-          "description": "Phone display name to contact"
+          "description": "Phone display name to contact",
+          "roles": [
+            "CP",
+            "CTP"
+          ]
         },
         "sender_prior_email": {
           "description": "Prior mailbox sent from (expired Identifier)",
@@ -74,7 +98,11 @@
           "assumption": true
         },
         "location": {
-          "description": "Street address, city, state, postal code, country"
+          "description": "Street address, city, state, postal code, country",
+          "roles": [
+            "CP",
+            "CTP"
+          ]
         },
         "domain": {
           "description": "TLD affiliated with, or registered to"
@@ -90,10 +118,18 @@
           "values": [
             "Person",
             "Organization"
+          ],
+          "roles": [
+            "CP",
+            "CTP"
           ]
         },
         "trusted_sender_tag": {
-          "description": "Trust tag of the Identifier this Party used in the current Message. Tags belong to channel Identifiers, never to a Party."
+          "description": "Trust tag of the Identifier this Party used in the current Message. Tags belong to channel Identifiers, never to a Party.",
+          "roles": [
+            "CP",
+            "CTP"
+          ]
         },
         "channel_preferences": {
           "description": "Allowed/preferred channels",
@@ -106,6 +142,10 @@
             "social",
             "usps",
             "api"
+          ],
+          "roles": [
+            "CP",
+            "CTP"
           ]
         },
         "decision_factor_reciprocity": {
@@ -306,19 +346,16 @@
     "FormSubmitted": {
       "logType": "form.submitted",
       "evidence": [
+        "artifactId",
         "sponsorshipAck",
         "reasons",
         "reasonText",
-        "noticesAck",
-        "representativeSignature"
-      ]
+        "noticesAck"
+      ],
+      "meaning": "A form was submitted. artifactId = the artifact-id of the page it was filled in on, as the submission says it: it is recorded even if this Host never published that id."
     },
     "UnsubscribeTokenPosted": {
       "logType": "unsubscribe.token_posted",
-      "evidence": []
-    },
-    "UnsubscribeLinkOpened": {
-      "logType": "unsubscribe.link_opened",
       "evidence": []
     },
     "EmailReceived": {
@@ -383,14 +420,13 @@
     },
     "VerificationSent": {
       "logType": "verification.sent",
-      "evidence": []
+      "evidence": [
+        "rfcMessageId"
+      ],
+      "meaning": "A message asking the contact to confirm their address was sent. rfcMessageId = that message's Message-ID, matching its EmailSent."
     },
     "VerificationConfirmed": {
       "logType": "verification.confirmed",
-      "evidence": []
-    },
-    "ContactNotified": {
-      "logType": "contact.notified",
       "evidence": []
     },
     "ContactReacted": {
@@ -1331,60 +1367,32 @@
         "replace domainEvents",
         "add identifier.standing (moved from campaign.standing)"
       ]
+    },
+    {
+      "version": "5.0.0",
+      "changes": [
+        "Merged trim-and-artifact-ids.patch.json: 18 change(s).",
+        "remove domainEvents REMOVES it",
+        "remove events.UnsubscribeLinkOpened REMOVES it",
+        "remove events.ContactNotified REMOVES it",
+        "remove eventAuthorization.events.UnsubscribeLinkOpened REMOVES it",
+        "remove eventAuthorization.events.ContactNotified REMOVES it",
+        "replace events.FormSubmitted",
+        "replace events.VerificationSent",
+        "add idKinds.artifact-id",
+        "add placeholderEntities.Party.attributes.sender_email_display_name.roles",
+        "add placeholderEntities.Party.attributes.caller_phone.roles",
+        "add placeholderEntities.Party.attributes.caller_phone_display_name.roles",
+        "add placeholderEntities.Party.attributes.contact_email_display_name.roles",
+        "add placeholderEntities.Party.attributes.contact_phone.roles",
+        "add placeholderEntities.Party.attributes.contact_phone_display_name.roles",
+        "add placeholderEntities.Party.attributes.location.roles",
+        "add placeholderEntities.Party.attributes.type.roles",
+        "add placeholderEntities.Party.attributes.trusted_sender_tag.roles",
+        "add placeholderEntities.Party.attributes.channel_preferences.roles"
+      ]
     }
   ],
-  "domainEvents": {
-    "$comment": "Earlier trusted_sender.* event names crosswalked to this model. status: candidate = my guess, confirm; unmapped = no mapping yet.",
-    "trusted_sender.message_received": {
-      "from": "event:EmailReceived",
-      "status": "candidate"
-    },
-    "trusted_sender.registered": {
-      "from": "outcome:RegisterParty",
-      "status": "candidate"
-    },
-    "trusted_sender.invited": {
-      "from": "outcome:RequestAddressChange",
-      "status": "candidate",
-      "meaning": "Asked a Sender to change my email address or to start using my new email address. Any TrustedSender may do this."
-    },
-    "trusted_sender.subscribed": {
-      "from": null,
-      "status": "unmapped"
-    },
-    "trusted_sender.trust_changed": {
-      "from": "outcome:ProvisionSender",
-      "status": "candidate"
-    },
-    "trusted_sender.relationship_established": {
-      "from": "outcome:ProposeAgreement",
-      "status": "unmapped"
-    },
-    "trusted_sender.preference_changed": {
-      "from": "outcome:LimitProcessing",
-      "status": "candidate"
-    },
-    "trusted_sender.unsubscribed": {
-      "from": "outcome:Unsubscribe",
-      "status": "candidate"
-    },
-    "trusted_sender.relationship_terminated": {
-      "from": "outcome:BlockAddress",
-      "status": "candidate"
-    },
-    "trusted_sender.message_analyzed": {
-      "from": "outcome:AnalyzeMessage",
-      "status": "candidate"
-    },
-    "trusted_sender.accountability_changed": {
-      "from": null,
-      "status": "unmapped"
-    },
-    "trusted_sender.policy_changed": {
-      "from": null,
-      "status": "unmapped"
-    }
-  },
   "metaTags": {
     "$comment": "Not placeholders. x- <meta> tags tell AI agents and people who, what, and how to interact. The vocabulary is defined once here; each carrier uses a PROFILE. A tag with 'binds' carries one placeholder key and its source content is exactly {{KEY}}, resolved when the message or page is rendered. A tag without 'binds' is literal. A page is not a message, so the page profile never uses M_ or CTP_ keys. Adds no placeholder keys. The RFC Message-ID is a header written by the sending system; it is never duplicated as a meta tag.",
     "profiles": {
@@ -2070,6 +2078,19 @@
       ],
       "lifecycle": "immutable apart from expiry and use; a record is bound either to a Registration or to an (identifier-id, message-id) pair",
       "exposure": "never given to the token holder and never in a URL"
+    },
+    "artifact-id": {
+      "class": "primary",
+      "visibility": "public",
+      "locates": "One version of an artifact: a page, form, script, handler or template. It is the value of the x-artifact tag, and leads to the exact files through the Host's own records.",
+      "format": "UUIDv7 (RFC 9562)",
+      "mint": {
+        "module": "artifact-store",
+        "source": "uuidv7",
+        "idempotent": "a file that did not change keeps its ID; one that changed gets a new one"
+      },
+      "lifecycle": "immutable and never reused",
+      "exposure": "it says which version was used and grants nothing. Which organization or person used it is not in it."
     }
   },
   "idAliases": {
@@ -2353,9 +2374,6 @@
       "UnsubscribeTokenPosted": {
         "by": "system"
       },
-      "UnsubscribeLinkOpened": {
-        "by": "system"
-      },
       "EmailReceived": {
         "by": "system"
       },
@@ -2372,9 +2390,6 @@
         "by": "system"
       },
       "VerificationConfirmed": {
-        "by": "system"
-      },
-      "ContactNotified": {
         "by": "system"
       },
       "ContactReacted": {

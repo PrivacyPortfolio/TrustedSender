@@ -1,0 +1,81 @@
+{
+  "$comment": "Trimmed to what is used, and two things the log could not say (maintainer): which artifact a form was filled in on, and which message asked for a confirmation.",
+  "$remove": [
+    "domainEvents",
+    "events.UnsubscribeLinkOpened",
+    "events.ContactNotified",
+    "eventAuthorization.events.UnsubscribeLinkOpened",
+    "eventAuthorization.events.ContactNotified"
+  ],
+  "events.FormSubmitted": {
+    "logType": "form.submitted",
+    "evidence": [
+      "artifactId",
+      "sponsorshipAck",
+      "reasons",
+      "reasonText",
+      "noticesAck"
+    ],
+    "meaning": "A form was submitted. artifactId = the artifact-id of the page it was filled in on, as the submission says it: it is recorded even if this Host never published that id."
+  },
+  "events.VerificationSent": {
+    "logType": "verification.sent",
+    "evidence": [
+      "rfcMessageId"
+    ],
+    "meaning": "A message asking the contact to confirm their address was sent. rfcMessageId = that message's Message-ID, matching its EmailSent."
+  },
+  "idKinds.artifact-id": {
+    "class": "primary",
+    "visibility": "public",
+    "locates": "One version of an artifact: a page, form, script, handler or template. It is the value of the x-artifact tag, and leads to the exact files through the Host's own records.",
+    "format": "UUIDv7 (RFC 9562)",
+    "mint": {
+      "module": "artifact-store",
+      "source": "uuidv7",
+      "idempotent": "a file that did not change keeps its ID; one that changed gets a new one"
+    },
+    "lifecycle": "immutable and never reused",
+    "exposure": "it says which version was used and grants nothing. Which organization or person used it is not in it."
+  },
+  "placeholderEntities.Party.attributes.sender_email_display_name.roles": [
+    "CP",
+    "CTP"
+  ],
+  "placeholderEntities.Party.attributes.caller_phone.roles": [
+    "CP",
+    "CTP"
+  ],
+  "placeholderEntities.Party.attributes.caller_phone_display_name.roles": [
+    "CP",
+    "CTP"
+  ],
+  "placeholderEntities.Party.attributes.contact_email_display_name.roles": [
+    "CP",
+    "CTP"
+  ],
+  "placeholderEntities.Party.attributes.contact_phone.roles": [
+    "CP",
+    "CTP"
+  ],
+  "placeholderEntities.Party.attributes.contact_phone_display_name.roles": [
+    "CP",
+    "CTP"
+  ],
+  "placeholderEntities.Party.attributes.location.roles": [
+    "CP",
+    "CTP"
+  ],
+  "placeholderEntities.Party.attributes.type.roles": [
+    "CP",
+    "CTP"
+  ],
+  "placeholderEntities.Party.attributes.trusted_sender_tag.roles": [
+    "CP",
+    "CTP"
+  ],
+  "placeholderEntities.Party.attributes.channel_preferences.roles": [
+    "CP",
+    "CTP"
+  ]
+}

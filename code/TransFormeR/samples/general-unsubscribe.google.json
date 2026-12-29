@@ -80,25 +80,6 @@
             "index": 2
           }
         }
-      },
-      {
-        "createItem": {
-          "item": {
-            "title": "Organization representative's signature (optional)",
-            "questionItem": {
-              "question": {
-                "required": false,
-                "textQuestion": {
-                  "paragraph": false
-                }
-              }
-            },
-            "description": "Type your full name if you are answering for an organization. Not required."
-          },
-          "location": {
-            "index": 3
-          }
-        }
       }
     ]
   }

@@ -17,7 +17,7 @@ yours to do or decide. What future work should know, but nobody has to fix, is u
    a page or template, and reports a tag that differs. Not done: the linter does not require the tag.
 4. **Submissions carry the `artifact_id`; the outcome per channel is recorded.** The `artifact_id` of the page, form or
    template that produced a submission replaces `formVersion`. Done for registration: the page sends the id in its tag as `artifactId`,
-   and an id this Host did not publish is taken and logged, not refused. The rest of this item is about the other forms.
+   an id this Host did not publish is taken and logged, not refused, and `FormSubmitted` records it. The rest of this item is about the other forms.
    Today a stored submission has the form fields, `formType` and `formVersion` from the page, and `receivedAt` and
    `status` from `Code.gs`: no artifact id, set version, dictionary version or channel. `registration_intake.py` rejects
    a submission whose `formVersion` is not `1.0`; pages carry it as a hidden field; the form renderer, its JavaScript
@@ -72,7 +72,8 @@ yours to do or decide. What future work should know, but nobody has to fix, is u
     `--purge --yes`, empties it; it refuses a queue not named DeadLetter. The SES setup notice ends up there once.
 38. **`Code.gs` and the unsubscribe payloads.** `code/FormIntake/Code.gs` hashes token fields but would store a
     `registrationId` as sent; the dictionary marks `registration-id` as public. The new universal-unsubscribe pages send
-    `contactEmail` and `token`. Check what `Code.gs` does with them.
+    `contactEmail` and `token`. Check what `Code.gs` does with them. Its `representativeSignature` column stays, always empty: taking it out
+    would shift the columns of a file that already exists.
 43. **`TransFormeR` does not write `x-endpoint`, `x-schema-ref` or `x-agent-card`** (checked 2026-12-17: `form_render.py`
     has none of them). Let the caller pass them, and leave them out when not given.
 48. **The UI files still call the receipt settings `receiptPdf`**, though the receipt is an HTML page. Found in
@@ -85,9 +86,6 @@ yours to do or decide. What future work should know, but nobody has to fix, is u
 53. **Record what a submission was filled in on.** Add `code/FormIntake/Code.gs` to the set (checked 2026-12-17: it is not
     a member), and have each submission carry the artifact ID or set version. Low priority: `Code.gs` runs only when the other endpoints
     are down, to keep CAN-SPAM compliance. See 4.
-62. **`representativeSignature` is still in the dictionary and one form**, though the maintainer says it was cut. It is
-    in `FormSubmitted` evidence (private), `artifacts/forms/general-unsubscribe.ui.json`, the sample questions and a
-    generator test. Remove it everywhere (dictionary patch, UI, samples, tests), or keep it.
 
 84. **One id generator, with `artifact_id` as its first new kind.** `code/TrustedSenderService/idmint.py` has one function
     per kind (`mint_entity_id`, `mint_event_id`), while `registry.py` mints `idn_` and `trusted_sender_id` values itself
@@ -96,7 +94,7 @@ yours to do or decide. What future work should know, but nobody has to fix, is u
     if a kind has no format. Proposed: one `mint_id(kind)` that takes the format and source from that entry, so a new
     kind is a dictionary entry and not new code; `mint_entity_id` and `mint_event_id` stay as thin wrappers so existing
     code and tests do not change. `artifact_id` (3, 5) is the first new kind: a public UUIDv7, issued whenever an
-    artifact changes, which needs its own `artifact-id` entry in `idKinds` (a dictionary change, MINOR). To decide:
+    artifact changes, which has its `artifact-id` entry in `idKinds` since 5.0.0. To decide:
     whether the generator reads the dictionary when it runs or a table generated from it; moving the `idn_` and
     `trusted-sender-id` call sites onto it; a tool that issues an `artifact_id` and records it in the private manifest
     with the files, hashes and dictionary version.
@@ -257,8 +255,7 @@ yours to do or decide. What future work should know, but nobody has to fix, is u
 
 No dictionary change is made here. Each item needs a decision first; then it goes in as a pending patch in
 `code/data-dictionary/patches/` applied with `dictpatch.py` (AGENTS.md). The dictionary's own rule: MINOR = additions,
-MAJOR = removal, rename or meaning change, and released keys are never repurposed. Budgets today: 91 of 96 placeholder
-keys, 32 of 32 event types, 22 of 24 action types. The owner's principles, so changes are judged against them: there is
+MAJOR = removal, rename or meaning change, and released keys are never repurposed. Budgets: item 83. The owner's principles, so changes are judged against them: there is
 no absolute trust score; "Preferences" in the API's name means each owner configures their own; the owner negotiates
 with and cultivates senders and does not isolate them; the Mom Rule: some senders are never blocked, only restricted to
 the owner.
@@ -274,8 +271,8 @@ the owner.
     of Address template, by its `templateId`) and what records registration
     (`RegistrationStatusChanged` exists).
 76. **Evidence for sent mail: what is left.** `EmailSent` has the template's id, version and hash, `SentEmailArchived` points to the
-    saved copy, and the Message-ID ties a bounce or complaint to its send. Left: `ContactNotified` and `VerificationSent` carry
-    nothing, so neither says which message it was. Decide what they carry, or whether `EmailSent` with its `templateId` already says it.
+    saved copy, and the Message-ID ties a bounce, a complaint or a `VerificationSent` to its send. Left: a hand-sent message has no
+    `templateId`. A notice to a contact has no event of its own; the `templateId` says which it was.
 77. **Notice limits.** The owner wants a global cap and a per-recipient cap on notices, and one notice per sender per period, as cost
     controls. A notice that a cap stops is recorded as `SendWithheld` with the reason `limit`. Left: decide what the counters are
     keyed on, and whether the limits are configuration or dictionary content; then build them.
@@ -308,10 +305,9 @@ the owner.
 82. **Decision-Impacts has no concept.** The page says TrustedSenders can input and query the decision-impacts of named
     stakeholders and that both sides log the events. The dictionary has only the Stakeholder Party role (`SP`). Decide
     whether this becomes events and an API, or the page stops promising it.
-83. **The budgets: events are full, keys are not.** All 32 event types are defined, so a new one needs a higher `maxEventTypes` or one
-    taken out; 15 of the 32 have no code that logs them. 91 of 96 placeholder keys are defined, but the forms, pages, templates and
-    code use 22; none of the 30 `IP_` and `SP_` keys is used. Taking a key or an event out is MAJOR, so it is cheapest before
-    anything outside depends on it. Decide which go.
+83. **The budgets.** Defined today: 71 of 96 placeholder keys, 30 of 32 event types, 22 of 24 action types. Trimmed in 5.0.0 while nothing
+    outside depended on it. An intermediary (`IP_`) and a stakeholder (`SP_`) have five keys each. Most of the rest are still used by no form,
+    page or template; look again when the sets (95) are made.
 
 92. **Events for requests and mail operations: what is still to build.** In the dictionary since 3.7.0, all agreed with the
     maintainer: `RequestRecorded`, `RequestStatusChanged`, `MessageReleased`, `MessageDelivered`, `MessageUndecided`,
@@ -372,7 +368,7 @@ the owner.
     `registration_setup.py` for the parameters and the Host's own pages: a public API with two routes, two Lambdas, the registry's hash
     key in Secrets Manager, and two limits (posts an hour for a visitor, emails a day in all). Not deployed yet. The main API does not
     use the registry yet; when it does it needs this same key (output `AddressHashKeyArn`). Left: a receipt with the registration's id and an unsubscribe link, which the old page
-    promised and nothing sends. Universal unsubscribe has a set without its handler and send template. The dictionary has room for five more placeholder keys.
+    promised and nothing sends. Universal unsubscribe has a set without its handler and send template. The dictionary has room for 25 more placeholder keys.
     Decided (maintainer): only generic pages, forms and templates are in the repo, named by pattern (request, response, notice, report) and
     not by subject; a Host's own versions stay in its private folder, and it may publish them itself. `artifact_id` replaces
     `formVersion` in submissions (4). A form's address stays empty until the API has a route for it; `Code.gs` is the backup.
@@ -398,8 +394,6 @@ the owner.
     (decision `change-mail-policy`, owner only) and `MailPolicyApplied` (system). Built: `policy_adapter.py`, the AWS Mail
     Manager adapter, the router and `GET`/`PUT /trusted-sender/policy/{kind}`, and the DynamoDB and S3 stores. Nothing has
     run against AWS. To decide:
-    - `domainEvents.trusted_sender.policy_changed` is unmapped. If it means a change to a gateway policy, map it to
-      `event:MailPolicyChanged`; its source file is not in the repo.
     - Whether `toSha256` and `appliedSha256` should be public evidence, so a counterparty can check which rules were in force.
     - A separate read decision for policy; today reading needs `change-mail-policy` because `readDecisions` holds only
       `view-activity`.
@@ -419,7 +413,7 @@ the owner.
       Recipients and TrustedSenders, and removing one. No self-service path exists, on purpose.
     - Onboarding and authorization outcomes (client onboarded, key added or revoked, token issued or refused) are not
       dictionary events. `Onboarding` takes an `on_event` hook that emits plain names; `ClientChanged` covers a client that is
-      added, changed or removed (`sign_ins.py` logs it); tokens issued and refused have no event, and the event budget is full (83).
+      added, changed or removed (`sign_ins.py` logs it); tokens issued and refused have no event, and the event budget has room for two (83).
     - `KmsSigner` and `KmsSealer` have not run against real KMS. Package `cryptography` for the Lambda architecture.
 
 ## Event log and stand-up
@@ -450,7 +444,7 @@ the owner.
 63. **Question: what counts as activity?** For example page views, refused requests, reading the log, admin changes.
 64. **Question: how long are events kept, and how is an erasure request met in an append-only log?** `reasonText`
     (`FormSubmitted` evidence) is free text a person types, so it can hold their name, health details or anything about
-    others: treat it as personal data. It is private evidence. `representativeSignature` is the same (see 62).
+    others: treat it as personal data. It is private evidence.
 65. **Stand-up checklist (maintainer).** Create the events table (85), the registry table (40) and the state table
     (`oauth_clients.create_table`). Run `race_check.py` against the real events table. Turn on deletion protection and
     point-in-time recovery (`create_table` sets neither). Create the mail bucket with Object Lock (47). Set up the SES
@@ -519,7 +513,7 @@ Nothing here needs fixing. It is context, and decisions already made.
   `trustedsender-preferences-api.yaml`.
 - Tag definitions are `metaTags` in the dictionary. The 2.0.0-draft copy that used to be in this file is gone (`x-tag-profile`,
   `x-trusted-sender-tag` and `x-legacy-endpoint` were removed in 3.0.0).
-- State of the checks, 2026-12-17: `check.py` passes; the lint reports 0 errors and 14 warnings.
+- State of the checks, 2026-12-29: `check.py` passes; the lint reports 0 errors and 0 warnings.
 
 **TrustedSender has no domain of its own.** It runs under the Host's domain and AWS account, beside the Host's other systems, which are
 separate and interoperable.

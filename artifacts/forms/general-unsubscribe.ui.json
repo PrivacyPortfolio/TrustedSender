@@ -33,13 +33,6 @@
       ]
     },
     {
-      "id": "signature",
-      "title": "Organization representative (optional)",
-      "fields": [
-        "representativeSignature"
-      ]
-    },
-    {
       "id": "system",
       "title": "System",
       "hidden": true,
@@ -85,13 +78,6 @@
       "maps": {
         "event": "FormSubmitted",
         "evidence": "reasons"
-      }
-    },
-    "representativeSignature": {
-      "widget": "text",
-      "maps": {
-        "event": "FormSubmitted",
-        "evidence": "representativeSignature"
       }
     },
     "formVersion": {

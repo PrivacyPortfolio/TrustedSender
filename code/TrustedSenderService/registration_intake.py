@@ -20,7 +20,7 @@ import registry as rg
 import trusted_sender_service as tss
 
 
-ARTIFACT_ID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}")
+ARTIFACT_ID = re.compile(tss.FORMATS["artifact-id"])
 
 
 class Rejected(ValueError):
@@ -78,7 +78,7 @@ class Intake:
         identifier = self.registry.find(payload["contactEmail"])
         if not (identifier and self.registry.bound(identifier, entity)):
             self.registry.bind(payload["contactEmail"], tsid, added_by="registration-form")
-        self._log("FormSubmitted", tsid, key, {})
+        self._log("FormSubmitted", tsid, key, {"artifactId": payload["artifactId"]})
         self._log("RegistrationStatusChanged", tsid, key + ":pending", {"toStatus": "pending", "policy": "open"})
         return tsid
 

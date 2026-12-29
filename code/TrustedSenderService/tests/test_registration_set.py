@@ -210,6 +210,10 @@ class Registration(unittest.TestCase):
         self.assertRegex(event["evidence"]["templateSha256"], r"^[0-9a-f]{64}$")
         self.assertEqual(event["evidence"]["rfcMessageId"], "<0100abc-000000@email.amazonses.com>")
         self.assertNotIn("lee@", json.dumps(event, default=str))
+        [asked] = [e for e in self.store._events.values() if e["type"] == "VerificationSent"]
+        self.assertEqual(asked["evidence"], {"rfcMessageId": event["evidence"]["rfcMessageId"]})      # so the two can be put together
+        [form] = [e for e in self.store._events.values() if e["type"] == "FormSubmitted"]
+        self.assertEqual(form["evidence"], {"artifactId": self.artifact})                             # which page, and nothing typed into it
 
     def test_the_deployed_parts_are_put_together_from_the_environment(self):
         """With DynamoDB and SES mocked: the registration is stored, its mail goes out with the capture copy, and the send is remembered."""

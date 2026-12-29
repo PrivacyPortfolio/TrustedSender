@@ -340,7 +340,7 @@ class Importing(Base):
         self.capture()
         made, _, notes = self.draft()
         schema, ui = (json.loads(self.data(made, f"{part}:join/join")) for part in ("schema", "ui"))
-        manifest = {"message_type": "form:join@1", "requires": {"dictionary": "^4.0.0"}}
+        manifest = {"message_type": "form:join@1", "requires": {"dictionary": "^5.0.0"}}
         page = form_render.render_form({"manifest": manifest, "schema": schema, "ui": ui}, "html", {}, {}, DICTIONARY, DICTIONARY["dictionaryVersion"]).output
         self.assertEqual([f["name"] for f in page_parts.read(page).forms[0]["fields"] if f["type"] == "hidden"], ["list"])
         self.assertEqual({f["name"] for f in page_parts.read(page).forms[0]["fields"]}, {"list", "email", "zip", "topics", "size", "note"})

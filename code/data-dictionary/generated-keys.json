@@ -1,5 +1,5 @@
 {
- "dictionaryVersion": "4.0.0",
+ "dictionaryVersion": "5.0.0",
  "keys": [
   "CP_OBO",
   "CP_caller_phone",
@@ -50,20 +50,10 @@
   "CTP_trusted_sender_tag",
   "CTP_type",
   "IP_OBO",
-  "IP_caller_phone",
-  "IP_caller_phone_display_name",
-  "IP_channel_preferences",
   "IP_contact_email",
-  "IP_contact_email_display_name",
-  "IP_contact_phone",
-  "IP_contact_phone_display_name",
   "IP_domain",
-  "IP_location",
   "IP_org_name",
   "IP_sender_email",
-  "IP_sender_email_display_name",
-  "IP_trusted_sender_tag",
-  "IP_type",
   "M_correlation_id",
   "M_event_date",
   "M_message_content",
@@ -78,19 +68,9 @@
   "R_resource_url",
   "R_resource_uuid",
   "SP_OBO",
-  "SP_caller_phone",
-  "SP_caller_phone_display_name",
-  "SP_channel_preferences",
   "SP_contact_email",
-  "SP_contact_email_display_name",
-  "SP_contact_phone",
-  "SP_contact_phone_display_name",
   "SP_domain",
-  "SP_location",
   "SP_org_name",
-  "SP_sender_email",
-  "SP_sender_email_display_name",
-  "SP_trusted_sender_tag",
-  "SP_type"
+  "SP_sender_email"
  ]
 }

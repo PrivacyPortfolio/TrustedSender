@@ -37,7 +37,7 @@ Server steps (default `open` admission policy):
 3. Create the registrant Entity, bind the contact Identifier, mint `trusted-sender-id`.
 4. Log `FormSubmitted` (actor system, no evidence fields apply), then `RegistrationStatusChanged` ∅→pending and pending→accepted.
 5. Respond `{ok:true}` and nothing else. The page shows no IDs.
-6. Run the verification checks (`VerificationSent`, `VerificationConfirmed`). Then mint the root `registration-id` and a token (with its `token-id` and `expires_at`) and email both to the contact Identifier, logging `ContactNotified`. Nothing sensitive is minted for an unverified filler.
+6. Run the verification checks (`VerificationSent`, `VerificationConfirmed`). Then mint the root `registration-id` and a token (with its `token-id` and `expires_at`) and email both to the contact Identifier, logging `EmailSent` with its template. Nothing sensitive is minted for an unverified filler.
 
 Later forms add or change preferences by creating nested Registrations, each with its own receipt and token. Their `PreferencesChanged` events are logged by the system on a valid token.
 

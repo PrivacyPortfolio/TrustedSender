@@ -4,7 +4,8 @@ request(tsid)   sends a single-use link that expires. Only a hash of its token i
 confirm(token)  accepts the registration. Call it only when a person or agent presses a button (an HTTP POST):
                 mail scanners open links, and opening one must not confirm anything.
 
-Nothing is sent from here. Pass in send(message): {"to","message_id","subject","html","text","template"}. The words are the
+Nothing is sent from here. Pass in send(message): {"to","message_id","subject","html","text","template"}. It returns the Message-ID the
+recipient will see, or None if it cannot know. The words are the
 versioned template registration-confirm-request.html; host is what it says about the Host.
 The token travels after '#', so it is not sent to the web server or written to its access log.
 """
@@ -68,9 +69,9 @@ class Verification:
         message = self._message(token)                      # before anything is stored: a template that cannot be filled in changes nothing
         self.items.put((f"VERIFY#{_hash(token)}", "-",
                         {"trusted_sender_id": tsid, "expires_at": _text(now + LIFETIME)}), new=True)
-        self.send({"to": rg.normalize_email(address), **message})
+        rfc_message_id = self.send({"to": rg.normalize_email(address), **message})
         self.items.put((pk, "VSENT", {"at": _text(now)}))
-        self.intake._log("VerificationSent", tsid, _hash(token), {})
+        self.intake._log("VerificationSent", tsid, _hash(token), {"rfcMessageId": rfc_message_id} if rfc_message_id else {})
         return True
 
     def confirm(self, token):
