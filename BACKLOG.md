@@ -306,7 +306,7 @@ the owner.
 82. **Decision-Impacts has no concept.** The page says TrustedSenders can input and query the decision-impacts of named
     stakeholders and that both sides log the events. The dictionary has only the Stakeholder Party role (`SP`). Decide
     whether this becomes events and an API, or the page stops promising it.
-83. **The budgets.** Defined today: 71 of 96 placeholder keys, 30 of 32 event types, 22 of 24 action types. Trimmed in 5.0.0 while nothing
+83. **The budgets.** Defined today: 71 of 96 placeholder keys, 30 of 32 event types, 21 of 24 action types. Trimmed in 5.0.0 while nothing
     outside depended on it. An intermediary (`IP_`) and a stakeholder (`SP_`) have five keys each. Most of the rest are still used by no form,
     page or template; look again when the sets (95) are made.
 
@@ -334,7 +334,7 @@ the owner.
     - Filtered event feeds: today one Kafka topic carries everything (9).
 
 93. **One schema for every request and response** (maintainer). `artifacts/forms/trustedsender-request-response.schema.json`: one of
-    the dictionary's 22 actions, that action's parameters, and the answer. No version in the message, and no due date: the system
+    the dictionary's 21 actions, that action's parameters, and the answer. No version in the message, and no due date: the system
     works out `dueAt`. A test keeps the schema and the dictionary equal. The routes are built, tested
     and deployed: `request_routes.py` and `code/TrustedSenderService/request_desk.py`, which has the rules for who may ask and who
     answers. How they are deployed: `template.yaml` with `api_parameters.py` (two deploys: the second needs the first one's address and key),
@@ -342,7 +342,7 @@ the owner.
     and looks for them in the event log. The API was deployed on 2026-12-28 as stack `ts-api`; the Host's sign-in and the first request
     passed there on 2026-12-29. They record and track. `AllowAddress` and `BlockAddress`
     are also carried out (`carry_out.py`), and `done` is logged only after the address is on the list that the classifier reads. That is
-    not in the deployed stack yet. To build, in this order (maintainer): unsubscribe, limit and resubscribe; release a held message; confirm an
+    not in the deployed stack yet. To build, in this order (maintainer): the three ways to unsubscribe (item 96); limit; release a held message; confirm an
     address; then routes to read and set preferences and to read activity. Each comes with a folder in `code/examples`. Also: `answer_days`
     from the owner's settings, and a timer that logs `WorkflowTimedOut` and expires what is overdue; `Connected` or `Permissions` wired in `app.from_env` (it uses `Default`); the registry, without
     which the owner cannot ask a TrustedSender anything; a partner on a grant for actions about an address; an index for `list`,

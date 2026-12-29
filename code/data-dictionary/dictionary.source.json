@@ -1,6 +1,6 @@
 {
   "$comment": "Source of truth. Placeholder keys are GENERATED from this file by dictlint.py; never hand-edit a generated list. Semver: MINOR = additions, MAJOR = removal/rename/meaning change, PATCH = wording. Released keys are deprecated, never repurposed.",
-  "dictionaryVersion": "5.0.0",
+  "dictionaryVersion": "6.0.0",
   "budget": {
     "maxPlaceholderKeys": 96,
     "maxEventTypes": 32,
@@ -656,7 +656,7 @@
         "reason",
         "causeEventId"
       ],
-      "meaning": "The owner's own mail to an address was stopped or resumed. identifier = the address, by internal id. change = stopped | resumed. scope = all | the channel. reason = owner | bounce | complaint | unsubscribe | unconfirmed-address. causeEventId = the event that led to it. When a person or agent asks for the change, the API first checks that they hold change-mail-policy."
+      "meaning": "The owner's own mail to an address was stopped or resumed. After an unsubscribe it is resumed only when the contact registers again and confirms the address. identifier = the address, by internal id. change = stopped | resumed. scope = all | the channel. reason = owner | bounce | complaint | unsubscribe | unconfirmed-address. causeEventId = the event that led to it. When a person or agent asks for the change, the API first checks that they hold change-mail-policy."
     },
     "ClientChanged": {
       "logType": "client.changed",
@@ -825,19 +825,6 @@
         "path": "/trusted-sender/action",
         "discriminator": {
           "action": "ProposeAgreement"
-        }
-      }
-    },
-    "Resubscribe": {
-      "params": [
-        "scope"
-      ],
-      "api": {
-        "operationId": "submitAction",
-        "method": "POST",
-        "path": "/trusted-sender/action",
-        "discriminator": {
-          "action": "Resubscribe"
         }
       }
     },
@@ -1036,10 +1023,10 @@
   },
   "principles": [
     "STANDARDS: Where a standard defines a wire interface (e.g. RFC 8058 one-click unsubscribe), the wire behavior is exactly what the standard requires and nothing more. No enhancements, no side uses of the request. Outcomes and evidence are recorded only in the event log, where they can be retrieved on request.",
-    "ONE-CLICK SCOPE: an UnsubscribeTokenPosted event produces one Unsubscribe action limited to the Registration the token is bound to. No scope extension.",
+    "ONE-CLICK SCOPE: an UnsubscribeTokenPosted event stops the owner's mail to the one address the token was issued for. No scope extension: it does not end a registration.",
     "RELATIONS: a relation type is stored on a Relationship between parties, never as an attribute of a single Party.",
     "IDENTIFIER: trust tags, subscriptions and standing attach to the channel Identifier (an email address or phone number), never to a Party. An email is Trusted or UnTrusted, not the person.",
-    "TRUSTEDSENDER GUARD: a Trusted Identifier can leave the TrustedSender Program only through the TrustedSender Universal Unsubscribe. The same request on any other form is not accepted: the response redirects to that form and the log records Outcome 'redirected'. Messages about the Program carry no RFC 8058 one-click headers.",
+    "TRUSTEDSENDER GUARD: a TrustedSender can leave the TrustedSender Program only through the TrustedSender Universal Unsubscribe. A one-click or general unsubscribe by a registered contact stops the owner's other mail to that address and leaves the registration as it is. The answer is the same for everybody, so that it does not show who is registered, and it says where a registration is ended. Messages about the Program carry no RFC 8058 one-click headers.",
     "NO CASCADE: standing is per Identifier. An unsubscribe or limit by one Identifier never unsubscribes or limits another (a TrustedSender's unsubscribe does not unsubscribe its ESP or other intermediaries) unless that Identifier's holder acts separately or a recorded delegation exists.",
     "CHAIN LIMIT: any Identifier in a Message's route may limit its own processing of any message it handles, for any reason, with no justification required. The log records it and the affected TrustedSender's contact is notified; notification only, nothing is enforced on the intermediary.",
     "RECEIVED BASIS: standing on the 'received' basis requires that the Identifier appears in the Message's route or holds a token bound to that Message.",
@@ -1390,6 +1377,15 @@
         "add placeholderEntities.Party.attributes.type.roles",
         "add placeholderEntities.Party.attributes.trusted_sender_tag.roles",
         "add placeholderEntities.Party.attributes.channel_preferences.roles"
+      ]
+    },
+    {
+      "version": "6.0.0",
+      "changes": [
+        "Merged no-resubscribe.patch.json: 3 change(s).",
+        "remove actions.Resubscribe REMOVES it",
+        "replace principles REMOVES ['ONE-CLICK SCOPE: an UnsubscribeTokenPosted event produces...', 'TRUSTEDSENDER GUARD: a Trusted Identifier can leave the T...']",
+        "replace events.SuppressionChanged.meaning"
       ]
     }
   ],

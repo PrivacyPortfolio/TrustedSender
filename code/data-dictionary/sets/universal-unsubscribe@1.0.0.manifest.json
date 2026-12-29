@@ -38,9 +38,9 @@
       "artifact_id": "01a2beff-dff6-7fb0-a331-8e79cde6f20b"
     },
     "dictionary": {
-      "version": "5.0.0",
+      "version": "6.0.0",
       "path": "code/data-dictionary/dictionary.source.json",
-      "sha256": "35c0b3b01deb20a698b6cdfc8a52fc8f692c1d12b55499bbcc8bb0835bb02cbd",
+      "sha256": "d18410d0cef0f88417de73d4f6d35abeaead2fff695968783ca1c7e7777c3b3f",
       "artifact_id": "01a2bef5-bb74-787e-89d2-74bb40907a9c"
     }
   }

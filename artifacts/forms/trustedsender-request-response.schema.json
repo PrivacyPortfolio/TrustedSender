@@ -24,7 +24,6 @@
         "SendMessage",
         "RegisterParty",
         "ProposeAgreement",
-        "Resubscribe",
         "AnalyzeMessage",
         "QuarantineMessage",
         "RequestAddressChange",
@@ -397,18 +396,6 @@
       "required": [
         "terms"
       ]
-    },
-    "Resubscribe": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "scope": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 200
-        }
-      },
-      "minProperties": 1
     },
     "AnalyzeMessage": {
       "type": "object",
@@ -933,28 +920,6 @@
             "properties": {
               "parameters": {
                 "$ref": "#/$defs/ProposeAgreement"
-              }
-            },
-            "required": [
-              "parameters"
-            ]
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "action": {
-                "const": "Resubscribe"
-              }
-            },
-            "required": [
-              "action"
-            ]
-          },
-          "then": {
-            "properties": {
-              "parameters": {
-                "$ref": "#/$defs/Resubscribe"
               }
             },
             "required": [

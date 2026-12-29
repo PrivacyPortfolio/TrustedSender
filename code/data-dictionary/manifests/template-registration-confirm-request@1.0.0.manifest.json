@@ -2,7 +2,7 @@
   "message_type": "template:registration-confirm-request@1.0.0",
   "kind": "template",
   "requires": {
-    "dictionary": "^5.0.0"
+    "dictionary": "^6.0.0"
   },
   "files": {
     "template": "../../../artifacts/templates/registration-confirm-request.html"
