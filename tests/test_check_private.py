@@ -28,11 +28,33 @@ class Look(unittest.TestCase):
             self.assertEqual(cp.look(name, text.encode(), []), [], name)
 
     def test_private_words_are_found_whole_in_any_case_and_across_lines_and_never_repeated(self):
-        words = [(3, "Blue Heron Clinic"), (5, "me@home.test")]
-        self.assertEqual(cp.look("a.md", b"at the blue HERON\n  clinic today", words), ["your private word on line 3 of words.txt"])
+        words = [(3, "Blue Heron Clinic", True), (5, "me@home.test", True)]
+        self.assertEqual(cp.look("a.md", b"at the blue HERON\n  clinic today", words), ["your private word on line 3 of words.txt, at line 1"])
         self.assertEqual(len(cp.look("a.md", b"<me@home.test>", words)), 1)
-        self.assertEqual(cp.look("a.md", b"blue heron clinical, some@home.test", words), [])
+        self.assertEqual(cp.look("a.md", b"blue heron clinical, some@home.test, blue clinic heron", words), [])
         self.assertEqual(len(cp.look("blue heron clinic/a.md", b"", words)), 1)
+
+    def test_a_short_word_is_found_only_as_it_was_typed(self):
+        for text in ("seen by QZ today", "QZ", "(QZ)", "QZ-12", "a\nQZ\nb"):
+            self.assertEqual(len(cp.look("a.md", text.encode(), [(4, "QZ", True)])), 1, text)
+        for text in ("qz", "Qz", "QZX", "aQZ", "k+QZ/9=", "x=QZ", "QZ+1", "qz.look()", "import qz.path"):
+            self.assertEqual(cp.look("a.md", text.encode(), [(4, "QZ", True)]), [], text)
+
+    def test_a_short_word_is_found_in_any_domain(self):
+        for text in ("https://qz.org/a", "me@qz.org", "my.qz.org", "mail.qz.example.com", "qz-health.net", "my-qz.com.", "QZ.ORG"):
+            self.assertEqual(len(cp.look("a.md", text.encode(), [(4, "QZ", True)])), 1, text)
+        for text in ("xqz.org", "qzx.org", "qz.organize()", "qz.com_port"):
+            self.assertEqual(cp.look("a.md", text.encode(), [(4, "QZ", True)]), [], text)
+
+    def test_a_name_is_found_however_it_is_joined(self):
+        for text in ("Blue Heron", "blue-heron.org", "BlueHeron", "BLUE_HERON", "test_blue_heron_x", "blue\n  heron", "my.blueheron.org"):
+            self.assertEqual(len(cp.look("a.md", text.encode(), [(4, "Blue Heron", True)])), 1, text)
+        self.assertEqual(cp.look("a.md", b"blue herons, a blue sky, heron", [(4, "Blue Heron", True)]), [])
+
+    def test_the_place_is_given_and_what_is_public_on_purpose_is_told_apart(self):
+        [found] = cp.look("a.md", b"x\nme@home.test\ny\n<me@home.test>", [(2, "me@home.test", False)])
+        self.assertEqual(found, cp.NOTE + " on line 2 of words.txt, at line 2, 4")
+        self.assertIn("in the file name", cp.look("me@home.test.md", b"", [(2, "me@home.test", True)])[0])
 
 
 class Repository(unittest.TestCase):
@@ -52,7 +74,7 @@ class Repository(unittest.TestCase):
         self.git("push", "-q", "-u", "origin", "main")
         self.quiet(cp.make_folder, os.path.join(self.dir, "private"), root=self.root)
         with open(os.path.join(self.dir, "private", "words.txt"), "a", encoding="utf-8") as f:
-            f.write("Blue Heron\nabc\n")
+            f.write("Blue Heron\nQz\nx\n")
 
     def git(self, *args, check=True):
         return subprocess.run(["git", *args], cwd=self.root, check=check, capture_output=True, text=True)
@@ -78,7 +100,7 @@ class Repository(unittest.TestCase):
         self.assertLessEqual(set(cp.PLACES), set(os.listdir(folder)))
         self.assertEqual(os.listdir(os.path.join(folder, "store")), [])                     # the store starts empty
         self.assertEqual(os.path.realpath(cp.private_folder(self.root)), folder)
-        self.assertEqual([w for _, w in cp.words(self.root)], ["Blue Heron"])               # three letters would be found everywhere
+        self.assertEqual([w for _, w, _ in cp.words(self.root)], ["Blue Heron", "Qz"])         # a single letter would be found everywhere
         self.assertNotIn("private", self.git("ls-files").stdout.replace("check_private.py", ""))
         with self.assertRaises(SystemExit):
             cp.make_folder(os.path.join(self.root, "inside"), root=self.root)
@@ -100,9 +122,20 @@ class Repository(unittest.TestCase):
         self.commit("b.md", "a visit to Blue Heron")
         code, out = self.push()
         self.assertNotEqual(code, 0)
-        self.assertIn("b.md: your private word on line 2", out)
+        self.assertIn("b.md: your private word on line", out)
         self.assertNotIn("Blue Heron", out)
         self.assertEqual(self.push("--no-verify")[0], 0)                                    # the last word is the person's
+
+    def test_a_note_is_shown_and_does_not_stop_a_push(self):
+        with open(os.path.join(self.dir, "private", "words.txt"), "a", encoding="utf-8") as f:
+            f.write("note: me@home.test\n")
+        self.quiet(cp.install_hook, self.root)
+        self.commit("n.md", "write to me@home.test")
+        code, out = self.push()
+        self.assertEqual(code, 0, out)
+        self.assertIn("n.md: something you publish on purpose", out)
+        self.commit("o.md", "me@home.test saw Blue Heron")
+        self.assertNotEqual(self.push()[0], 0)
 
     def test_a_file_that_was_added_and_then_deleted_is_still_found(self):
         self.quiet(cp.install_hook, self.root)

@@ -8,7 +8,8 @@
 
 What it looks for: mail, cookies, keys, office documents and captured pages, by name and by content; AWS account numbers; and
 your own private words, one per line in words.txt in the private folder: your address, a provider's name, a project's name. That list is never in
-the repository, and a finding gives the number of the line, not the word.
+the repository, and a finding gives the number of the line, not the word. Put "note:" before something you publish on purpose,
+such as your own address: you see each place it is in, and no push is stopped for it.
 
 The hook reads the content of every new commit, not only the last one: a file added and then deleted is still published. It
 stops the push. If the finding is wrong, `git push --no-verify` goes ahead: you decide, not the tool.
@@ -44,6 +45,9 @@ BY_CONTENT = [
     ("a record of the artifact store", rb'"(?:in_use_from|captured_at)": "\d{4}-'),
 ]
 ACCOUNT = re.compile(rb"arn:aws[\w-]*:[\w-]*:[\w-]*:(\d{12}):|\b(\d{12})\.dkr\.ecr\.")
+SHORT = 4
+NOTE = "something you publish on purpose,"
+DOMAIN_ENDS = "com|org|net|edu|gov|mil|int|info|biz|health|care|clinic|hospital|med|io|ai|co|us|uk|ca|eu|de"
 MADE_UP = {b"123456789012", b"210987654321"}
 
 
@@ -60,13 +64,30 @@ def private_folder(root=ROOT) -> str | None:
 
 
 def words(root=ROOT) -> list:
-    """[(line number, word)] from words.txt. A word shorter than four letters would be found everywhere, so it is left out."""
+    """[(line number, word, whether it stops a push)] from words.txt. A line that starts with "note:" is something the person
+    publishes on purpose: it is pointed out and never stops a push. A single letter would be found everywhere, so it is left out."""
     folder = private_folder(root)
     if not folder or not os.path.isfile(os.path.join(folder, "words.txt")):
         return []
+    out = []
     with open(os.path.join(folder, "words.txt"), encoding="utf-8-sig") as f:
-        lines = [(n, line.strip()) for n, line in enumerate(f, 1)]
-    return [(n, w) for n, w in lines if len(w) >= 4 and not w.startswith("#")]
+        for n, line in enumerate(f, 1):
+            word = line.strip()
+            note = word.lower().startswith("note:")
+            word = " ".join((word[5:] if note else word).split())
+            if len(word) >= 2 and not word.startswith("#"):
+                out.append((n, word, not note))
+    return out
+
+
+def pattern(word: str) -> re.Pattern:
+    """How a word is looked for. A name of several words is found however it is joined: First Last, first-last, FirstLast.
+    A word of two or three letters is found as it was typed, and in any case as a part of a web or mail domain."""
+    if len(word) >= SHORT:
+        parts = [re.escape(p) for p in word.split()]
+        return re.compile(r"(?<![^\W_])" + r"[\s\-_.]*".join(parts) + r"(?![^\W_])", re.I)
+    w = re.escape(word)
+    return re.compile(rf"(?<![\w+/=]){w}(?![\w+/=])|(?i:(?<![a-z0-9]){w}(?![a-z0-9])[a-z0-9.-]*\.(?:{DOMAIN_ENDS})(?![\w-]))")
 
 
 def look(name: str, data: bytes, private_words: list) -> list:
@@ -76,9 +97,13 @@ def look(name: str, data: bytes, private_words: list) -> list:
     accounts = {a or b for a, b in ACCOUNT.findall(data)} - MADE_UP
     if any(len(set(a)) > 1 for a in accounts):               # 000000000000 and the like are made up
         out.append("an AWS account number")
-    text = " ".join((name + "\n" + data.decode("utf-8", errors="ignore")).casefold().split())
-    out += [f"your private word on line {n} of words.txt" for n, w in private_words
-            if re.search(r"(?<!\w)" + re.escape(" ".join(w.casefold().split())) + r"(?!\w)", text)]
+    text = data.decode("utf-8", errors="ignore")
+    for n, word, stops in private_words:
+        p = pattern(word)
+        where = sorted({text.count("\n", 0, m.start()) + 1 for m in p.finditer(text)})
+        if where or p.search(name):
+            place = f", at line {', '.join(map(str, where[:8]))}{' and more' if len(where) > 8 else ''}" if where else ", in the file name"
+            out.append(f"{'your private word' if stops else NOTE} on line {n} of words.txt{place}")
     return out
 
 
@@ -125,7 +150,10 @@ def make_folder(folder: str, root=ROOT) -> None:
     path = os.path.join(folder, "words.txt")
     if not os.path.exists(path):
         with open(path, "w", encoding="utf-8") as f:
-            f.write("# One private word or phrase per line, at least 4 letters: an address, a name, a provider, a project.\n")
+            f.write("# One private word or phrase per line: an address, a name, a provider, a project.\n"
+                    "# A name of several words is found however it is joined: First Last, first-last, firstlast.\n"
+                    "# A word of 2 or 3 letters is found as you type it, capitals included, and in any case inside a domain.\n"
+                    "# note: before a word means you publish it on purpose. You are shown where, and no push is stopped.\n")
     git("config", SETTING, folder.replace("\\", "/"), root=root)
     print(f"Ready: {folder}\nPut your private words in {path}, one per line.")
     if re.search(r"onedrive|dropbox|google drive|icloud", folder, re.I):
@@ -177,11 +205,12 @@ def main(argv=None) -> int:
         found = in_push(sys.stdin.read().splitlines()) if a.pre_push else in_repository()
         for where, what in found:
             print(f"  {where}: {what}")
-        if a.pre_push and found:
+        stopped = [what for _, what in found if not what.startswith(NOTE)]
+        if a.pre_push and stopped:
             print("\nNothing was pushed. Take these out of the commits, or if this is wrong: git push --no-verify")
         elif not a.pre_push:
             print(f"{len(found)} finding(s)" + ("" if words() else "; there are no private words to look for yet"))
-        return 1 if a.pre_push and found else 0
+        return 1 if a.pre_push and stopped else 0
     return 0
 
 
