@@ -74,7 +74,8 @@ class AddressLists:
                 evidence["identifierChanges"] = [{"identifier": who, "list": name, "change": "removed"} for name, _ in was if name != want] + [
                     {"identifier": who, "list": want, "change": "added"}]
             before = head["event_id"] if head else None
-            logged = self._svc.process_event({
+            agent = {"agent_protocol": "oauth2-private-key-jwt", "agent_id": principal.entity_id} if principal.actor_type == "agent" else {}
+            logged = self._svc.process_event({**agent,
                 "type": pa.CHANGED, "idempotency_key": f"request:{request_id}:after:{before or 'none'}:{attempt}", "actor_type": principal.actor_type,
                 "actor": principal.entity_id, "acted_for": self._owner, "evidence": evidence}, principal=principal)
             if self._heads.replace(self._owner, "addresses", logged["event_id"], sha, was=before):

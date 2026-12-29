@@ -47,7 +47,7 @@ class FullStackTests(unittest.TestCase):
 
     def put(self, client, spec, key, **headers):
         return self.call("PUT", "/trusted-sender/policy/addresses", client, headers={"Idempotency-Key": key, **headers},
-                         body={"acted_for": self.org, "policy": spec})
+                         actor_type="human", body={"acted_for": self.org, "policy": spec})
 
     def get(self, client):
         return self.call("GET", "/trusted-sender/policy/addresses", client, query={"acted_for": self.org})

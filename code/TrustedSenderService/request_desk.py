@@ -10,7 +10,10 @@ Who is calling (Caller, worked out from the token and the roles held, never from
                 What it may do unasked is decided by permissions.py; for the rest, the owner is asked.
   recipient     a mailbox user of the installation. Asks the owner, for themselves.
   counterparty  a TrustedSender, or its agent. Asks the owner, for itself.
-Who answers: the side that was asked. The side that asked can only withdraw. No agent answers for the owner.
+Who answers: the side that was asked. The side that asked can only withdraw. No agent answers for the owner, with one exception:
+an action with a carrier can be decided by an agent to which the owner gave the role that holds the decision (carrier.needs), and
+which did not make the request itself. How that agent decides, and when it checks with the owner, is the Host's business. What is
+checked here is the proof: its own sign-in, the role on record, and that somebody else asked.
 
 The event log decides. Every step is logged before it is stored, under a key made from the request and the step's number,
 so two answers to one request cannot both be logged. A step that was logged and not stored (a crash) is stored the next
@@ -169,6 +172,12 @@ class RequestDesk:
             return self._unless_it_needs_more(caller, action) or permissions.Default().decide(permissions.Ask(caller.principal.entity_id, self._owner, action, other, workflow_id))
         return self._unless_it_needs_more(caller, action) or self._decider.decide(permissions.Ask(caller.principal.entity_id, self._owner, action, other, workflow_id))
 
+    def _authorized(self, caller, row):
+        """May this agent decide this request for the owner?"""
+        carrier = self._carriers.get(row["action"])
+        return bool(carrier) and caller.side == "helper" and caller.principal.entity_id != row["asker"] and (
+            carrier.needs in self._svc.held_decisions(caller.principal, self._owner))
+
     def _unless_it_needs_more(self, caller, action):
         """A yes lets nobody do what their role does not allow, so an action that this caller could not carry out goes to the owner."""
         carrier = self._carriers.get(action)
@@ -219,7 +228,7 @@ class RequestDesk:
                 allowed = allowed or caller.side == "owner" or caller.party == row.get("other")
         else:                                                          # only the owner in person answers for the owner
             asked = "counterparty" if row["asked"] == "counterparty" and waiting != "owner" else "owner"
-            allowed = caller.side == "owner" if asked == "owner" else caller.party == row.get("other")
+            allowed = (caller.side == "owner" or self._authorized(caller, row)) if asked == "owner" else caller.party == row.get("other")
         if not allowed:
             raise Refused(403, "not_yours_to_answer", "the side that was asked decides; the side that asked can only withdraw")
         if status not in self._statuses[now]["next"] or status == "expired":
@@ -241,7 +250,7 @@ class RequestDesk:
         elif status != "acknowledged":
             waiting = "nobody"
         self._step(request_id, row, status, waiting, "owner" if caller.party == self._owner else "counterparty", None, reason, valid_until,
-                   by_agent=caller.principal.actor_type == "agent" and caller.side == "counterparty")
+                   by_agent=caller.principal.actor_type == "agent")
         if status == "accepted":
             self._finish(request_id, row, caller.principal)
         return self._view(caller, request_id)

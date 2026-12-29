@@ -28,7 +28,7 @@ YES, NO, ASK = "yes", "no", "ask-owner"
 
 # What an agent may do for its owner unasked: it protects the owner, or commits them to nothing. Any action that is not
 # listed, a new one included, has to be asked for.
-FREE = frozenset({"BlockAddress", "QuarantineMessage", "AnalyzeMessage", "SendMessage", "NotifyContact", "Unsubscribe",
+FREE = frozenset({"QuarantineMessage", "AnalyzeMessage", "SendMessage", "NotifyContact", "Unsubscribe",
                   "LimitProcessing", "ConfirmReceipt", "CorrectRecord", "FileComplaint", "RequestTask"})
 MAX_WORKFLOW_MS = 24 * 60 * 60 * 1000
 

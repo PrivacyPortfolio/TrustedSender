@@ -357,9 +357,13 @@ the owner.
     implementer's own decision-maker. What stands behind `Connected` is out of scope here (AGENTS.md, "Where the TrustedSender System ends").
     The request routes call it. Left: call it from the sender and the expected-code check; let a deployment name the function that
     reaches its decision-maker (`app.from_env`); and a table for `Permissions`.
-    To decide (*maintainer*): may a helper (the manager role, which an agent has) block an address without asking? `permissions.py` says yes, but
-    changing the lists needs `change-mail-policy`, which only the owner role holds, so today the owner is asked. A decision of its own for
-    blocking, held by both roles, would settle it (a dictionary change).
+    **Rule for allowing and blocking an address** (maintainer): an agent makes a request, always. Somebody else decides: the owner, or an
+    agent to which the owner gave a role that holds `change-mail-policy`. An agent cannot decide its own request, and cannot replace the
+    lists with `PUT /policy/addresses`. The proof is the deciding agent's own sign-in and its role on record; `MailPolicyChanged` names it.
+    How that agent decides is out of scope. It cannot be seen here if one agent was given two sign-ins.
+    To consider, once there is a better way than a dictionary change for each new permission (maintainer): narrower authority. The only role that
+    holds `change-mail-policy` is `owner`, so an agent that decides these requests can sign in with all the owner role allows an agent. The
+    dictionary already lets a deployment supply its own role-to-decisions policy; that may be the way.
 
 95. **Artifacts: one pass over the forms, pages and templates, with TransFormeR** (maintainer: set aside until just before the first end-to-end
     test, which may be only a request and a response). To bring in line with the dictionary's `glossary`:

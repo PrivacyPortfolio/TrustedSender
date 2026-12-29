@@ -108,10 +108,12 @@ class Asking(unittest.TestCase):
         self.assertEqual((e["evidence"]["fromStatus"], e["evidence"]["toStatus"], e["evidence"]["decidedBy"]), ("open", "accepted", "owner"))
 
     def test_an_agent_does_the_safe_things_and_asks_for_the_rest(self):
-        self.assertEqual(self.w.ask("helper", "BlockAddress", address=SECRET).body["status"], "accepted")
+        self.assertEqual(self.w.ask("helper", "QuarantineMessage", reason="x").body["status"], "accepted")
+        for action in ("BlockAddress", "ReleaseMessage"):
+            self.assertEqual(self.w.ask("helper", action, **({"address": SECRET} if action == "BlockAddress" else {"event_id": WORKFLOW})).body["status"], "open")
         r = self.w.ask("helper", "AllowAddress", address=SECRET)
         self.assertEqual(r.body["status"], "open")
-        self.assertEqual(self.w.list("owner", waiting_on="owner"), [r.body["requestId"]])
+        self.assertEqual(self.w.list("owner", waiting_on="owner")[0], r.body["requestId"])
 
     def test_an_agent_with_the_owner_role_is_still_an_agent(self):
         boss_agent = (self.w.client("owner"), "agent", self.w.org)
@@ -135,7 +137,7 @@ class Asking(unittest.TestCase):
         w.ask("owner", "AllowAddress", address=SECRET)
         w.ask("sender", "RequestTask", task="x")
         assistant = (w.client("manager"), "human", w.org)              # a person with a lesser role: the simple default applies
-        self.assertEqual([w.ask(assistant, a, address=SECRET).body["status"] for a in ("BlockAddress", "AllowAddress")], ["accepted", "open"])
+        self.assertEqual([w.ask(assistant, a, address=SECRET).body["status"] for a in ("BlockAddress", "AllowAddress")], ["open", "open"])
         self.assertEqual(len(seen), 2, "only an agent's requests go to it")
 
     def test_permission_for_a_workflow(self):

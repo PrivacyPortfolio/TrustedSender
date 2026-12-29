@@ -83,7 +83,7 @@ class AppliedWorld:
 
     def put(self, block, key, **headers):
         self.clock.ms += 10
-        out = api.handler(s.api_event("PUT", "/trusted-sender/policy/addresses", entity=self.owner,
+        out = api.handler(s.api_event("PUT", "/trusted-sender/policy/addresses", entity=self.owner, actor_type="human",
                                       headers={"Idempotency-Key": key, **headers}, body={"acted_for": self.org, "policy": {"block": block}}),
                           router=self.router)
         self.assertEqual(out["statusCode"], 202, out["body"])

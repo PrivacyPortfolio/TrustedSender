@@ -3,7 +3,7 @@
 
     python example.py
 
-A message arrives from an address on no list: held. The Host's agent asks to allow the address, and the Host is asked. The Host
+A message arrives from an address on no list: held. An agent of the Host asks to allow the address. The Host
 accepts: the next message is allowed. The Host blocks the address: the next one is blocked. Then the event log is printed.
 
 Real code from the repo: the API's router and routes, the request desk, what carries a request out, the event service and the

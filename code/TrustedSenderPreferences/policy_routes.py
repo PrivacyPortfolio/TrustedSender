@@ -15,6 +15,8 @@ Rules, in the order they are checked:
     'change-mail-policy' for the Entity (the owner role by default). A viewer or manager gets 403, and reading needs the
     same decision, because the dictionary has no separate read decision for policy yet (readDecisions holds only
     view-activity).
+  * An agent never replaces the `addresses` policy, whatever its role: it makes a request to allow or block an address
+    (POST /trusted-sender/action), which somebody else decides. 403 request_needed.
   * Lost updates are refused. A PUT must say what it replaces: If-Match: "<sha256>" for a change, If-None-Match: * for
     the first policy. Neither: 428. A stale value: 412 with the current ETag, so the client can read and retry. This is
     best effort against two simultaneous requests; if both pass, the log orders them and the later one wins, and the
@@ -97,6 +99,8 @@ def put_policy(req: Request, deps: Deps) -> Response:
     if not _KEY.match(key):
         raise ApiError(400, "invalid_idempotency_key", "send Idempotency-Key: 1 to 200 printable ASCII characters")
     _require_decision(deps, req, entity)                                   # before anything is revealed
+    if kind == "addresses" and req.principal.actor_type == "agent":
+        raise ApiError(403, "request_needed", "an agent asks to allow or block an address with POST /trusted-sender/action")
 
     try:
         policy = pa.policy_from_spec(kind, body["policy"])

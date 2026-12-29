@@ -86,6 +86,42 @@ class CarriedOut(unittest.TestCase):
         r = self.w.answer("owner", r.body["requestId"], "accepted")
         self.assertEqual((r.body["status"], self.w.on()), ("done", {WHO: "allow"}))
 
+    def test_an_authorized_agent_decides_for_the_owner_but_never_its_own_request(self):
+        approver, other = ((self.w.client("owner"), "agent", self.w.org) for _ in range(2))
+        own = self.w.ask(approver, "BlockAddress", address=WHO)
+        self.assertEqual(own.body["status"], "open")
+        for status in ("accepted", "done", "refused"):
+            self.assertEqual(self.w.answer(approver, own.body["requestId"], status, reason="r").body["code"], "not_yours_to_answer")
+        self.assertEqual(self.w.on(), {})
+        self.assertEqual(self.w.answer(other, own.body["requestId"], "accepted").body["status"], "done")
+        asked = self.w.ask("helper", "AllowAddress", address=WHO).body["requestId"]
+        r = self.w.answer(approver, asked, "accepted")
+        self.assertEqual((r.status, r.body["status"], self.w.on()), (200, "done", {WHO: "allow"}))
+        change = self.w.events("MailPolicyChanged")[-1]              # the proof: who decided, as an agent, for whom
+        self.assertEqual((change["actor"], change["actor_type"], change["agent_id"], change["acted_for"]), (approver[0], "agent", approver[0], self.w.org))
+        steps = [e["evidence"] for e in self.w.events("RequestStatusChanged") if e["evidence"]["requestEventId"] == asked]
+        self.assertEqual({e["toStatus"]: e["decidedBy"] for e in steps}, {"accepted": "agent", "done": "rule"})
+
+    def test_an_agent_without_the_role_cannot_decide(self):
+        asked = self.w.ask("helper", "BlockAddress", address=WHO).body["requestId"]
+        for role in ("manager", "viewer", "recipient"):
+            who = (self.w.client(role), "agent", self.w.org)
+            for status in ("accepted", "refused", "done"):
+                self.assertIn(self.w.answer(who, asked, status, reason="r").status, (403, 404))
+            self.assertEqual(self.w.get("owner", asked).body["status"], "open")
+        self.assertEqual(self.w.on(), {})
+
+    def test_that_authority_covers_only_what_it_is_for(self):
+        approver = (self.w.client("owner"), "agent", self.w.org)
+        task = self.w.ask("sender", "RequestTask", task="x").body["requestId"]
+        self.assertEqual(self.w.answer(approver, task, "accepted").status, 403)
+
+    def test_an_agent_that_the_decision_maker_approves_still_leaves_a_request(self):
+        self.w.desk._decider = base.permissions.Connected(lambda q: {"ask_id": q["ask_id"], "decision": "yes"})
+        self.assertEqual(self.w.ask("helper", "BlockAddress", address=WHO).body["status"], "open")       # its role does not allow it
+        r = self.w.ask((self.w.client("owner"), "agent", self.w.org), "BlockAddress", address=WHO)
+        self.assertEqual((r.body["status"], len(r.body["events"])), ("done", 4))
+
     def test_a_refusal_changes_nothing(self):
         rid = self.w.ask("helper", "BlockAddress", address=WHO).body["requestId"]
         self.assertEqual(self.w.answer("owner", rid, "refused", reason="no").body["status"], "refused")

@@ -50,7 +50,8 @@ paths:
         never in force. Needs the decision change-mail-policy for the Entity. Say what you replace: If-Match with the
         current ETag, or If-None-Match: * for the first policy (428 if neither, 412 if stale). Idempotency-Key is
         required; a retry with the same key returns the same event. Putting what is already current answers 200
-        unchanged and logs nothing.
+        unchanged and logs nothing. An agent cannot replace the addresses policy (403 request_needed): it asks to allow or
+        block an address with POST /trusted-sender/action, and somebody else decides.
       security:
         - clientAssertionOAuth: ["policy:write"]
       parameters:
