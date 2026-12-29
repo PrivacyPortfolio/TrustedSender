@@ -94,7 +94,7 @@
       "type": "string",
       "maxLength": 1000,
       "title": "Preferences",
-      "description": "Free text. Channels, campaigns and other preferences are set during onboarding after your registration is confirmed."
+      "description": "Free text. Channels and other preferences are set during onboarding after your registration is confirmed."
     },
     "website": {
       "type": "string",

@@ -5,7 +5,8 @@ import sys
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(HERE, "..", "..", "TrustedSenderService"))
+sys.path[:0] = [os.path.join(HERE, "..", "..", "TrustedSenderService"), os.path.join(HERE, "..")]
+import dictpatch  # noqa: E402
 import idmint  # noqa: E402
 import trusted_sender_service as tss  # noqa: E402
 
@@ -76,8 +77,40 @@ class Glossary(unittest.TestCase):
                 node = node[step]
             self.assertTrue(node)
 
-    def test_the_word_that_goes_wrong_most_has_its_three_nouns(self):
-        self.assertEqual(set(D["glossary"]["names"]), {"TrustedSender", *(f"TrustedSender {n}" for n in ("System", "Program", "Campaign"))})
+    def test_the_word_that_goes_wrong_most_has_its_two_nouns(self):
+        self.assertEqual(set(D["glossary"]["names"]), {"TrustedSender", *(f"TrustedSender {n}" for n in ("System", "Program"))})
+
+
+class NoCampaigns(unittest.TestCase):
+    """How one Host reaches out is that Host's business: no form offers it and no vocabulary names it."""
+
+    def test_the_dictionary_has_none_outside_its_history(self):
+        self.assertNotIn("campaign", json.dumps({k: v for k, v in D.items() if k != "changelog"}).lower())
+
+    def test_no_form_page_template_or_manifest_has_any(self):
+        root = os.path.join(HERE, "..", "..", "..")
+        seen = 0
+        for top in ("artifacts", os.path.join("code", "data-dictionary", "manifests")):
+            for folder, _, names in os.walk(os.path.join(root, top)):
+                for name in names:
+                    if name.endswith((".json", ".html", ".md", ".js", ".txt")):
+                        with open(os.path.join(folder, name), encoding="utf-8") as f:
+                            self.assertNotIn("campaign", f.read().lower(), name)
+                        seen += 1
+        self.assertGreater(seen, 20)
+
+
+class TakingOut(unittest.TestCase):
+    def test_a_path_is_removed_and_reported_as_a_removal(self):
+        d = {"a": {"b": 1, "c": 2}, "top": {}}
+        changes = dictpatch.merge(d, {"$comment": "x", "$remove": ["a.b", "top"], "a.c": 3})
+        self.assertEqual(d, {"a": {"c": 3}})
+        self.assertEqual(len([c for c in changes if "REMOVES" in c]), 2)      # what makes --major necessary
+
+    def test_what_is_not_there_cannot_be_removed(self):
+        for path in ("nope", "a.nope", "nope.b", "a.b.c"):
+            with self.assertRaises(SystemExit, msg=path):
+                dictpatch.merge({"a": {"b": 1}}, {"$remove": [path]})
 
 
 class WhoMayLog(unittest.TestCase):

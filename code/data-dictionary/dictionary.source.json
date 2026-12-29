@@ -1,6 +1,6 @@
 {
   "$comment": "Source of truth. Placeholder keys are GENERATED from this file by dictlint.py; never hand-edit a generated list. Semver: MINOR = additions, MAJOR = removal/rename/meaning change, PATCH = wording. Released keys are deprecated, never repurposed.",
-  "dictionaryVersion": "3.10.0",
+  "dictionaryVersion": "4.0.0",
   "budget": {
     "maxPlaceholderKeys": 96,
     "maxEventTypes": 32,
@@ -107,9 +107,6 @@
             "usps",
             "api"
           ]
-        },
-        "campaign_preferences": {
-          "description": "Notify, Report"
         },
         "decision_factor_reciprocity": {
           "description": "yes|no|maybe (tri-state). DRAFT CHANGE from true|false; if released, treat as MAJOR.",
@@ -279,7 +276,8 @@
       "personal": "one person reads it",
       "shared": "several people read it, or it is passed on; a block or a stop affects everyone who uses it",
       "unmonitored": "nobody is known to read it"
-    }
+    },
+    "standing": "An Identifier has standing if it (a) subscribed, (b) consented to a purpose, or (c) received messages without consent. Standing belongs to the channel Identifier, not the Party. Basis (subscribed|consented|received) is recorded on the subscription."
   },
   "logEnvelope": {
     "$comment": "Every Event is one append-only platform log entry with these fields. decided_by, decision_factors, outcome and impact record who or what made a decision, what it used, what resulted, and its effect.",
@@ -622,7 +620,7 @@
         "reason",
         "causeEventId"
       ],
-      "meaning": "The owner's own mail to an address was stopped or resumed. identifier = the address, by internal id. change = stopped | resumed. scope = all | the campaign-id. reason = owner | bounce | complaint | unsubscribe | unconfirmed-address. causeEventId = the event that led to it. When a person or agent asks for the change, the API first checks that they hold change-mail-policy."
+      "meaning": "The owner's own mail to an address was stopped or resumed. identifier = the address, by internal id. change = stopped | resumed. scope = all | the channel. reason = owner | bounce | complaint | unsubscribe | unconfirmed-address. causeEventId = the event that led to it. When a person or agent asks for the change, the API first checks that they hold change-mail-policy."
     },
     "ClientChanged": {
       "logType": "client.changed",
@@ -664,8 +662,7 @@
     "Unsubscribe": {
       "params": [
         "everything",
-        "channels",
-        "campaigns"
+        "channels"
       ],
       "api": {
         "operationId": "submitAction",
@@ -782,19 +779,6 @@
         }
       }
     },
-    "SubscribeCampaigns": {
-      "params": [
-        "campaigns"
-      ],
-      "api": {
-        "operationId": "submitAction",
-        "method": "POST",
-        "path": "/trusted-sender/action",
-        "discriminator": {
-          "action": "SubscribeCampaigns"
-        }
-      }
-    },
     "ProposeAgreement": {
       "params": [
         "terms"
@@ -810,8 +794,7 @@
     },
     "Resubscribe": {
       "params": [
-        "scope",
-        "campaigns"
+        "scope"
       ],
       "api": {
         "operationId": "submitAction",
@@ -1017,16 +1000,15 @@
   },
   "principles": [
     "STANDARDS: Where a standard defines a wire interface (e.g. RFC 8058 one-click unsubscribe), the wire behavior is exactly what the standard requires and nothing more. No enhancements, no side uses of the request. Outcomes and evidence are recorded only in the event log, where they can be retrieved on request.",
-    "ONE-CLICK SCOPE: an UnsubscribeTokenPosted event produces one Unsubscribe action limited to the campaign of the Message the token is bound to. No scope extension.",
+    "ONE-CLICK SCOPE: an UnsubscribeTokenPosted event produces one Unsubscribe action limited to the Registration the token is bound to. No scope extension.",
     "RELATIONS: a relation type is stored on a Relationship between parties, never as an attribute of a single Party.",
-    "CAMPAIGNS: one catalog (common.defs campaignList). Every campaign can be subscribed to or unsubscribed from by any party with standing, on every form. A campaign is a project with tasks, not a tactic; a Message belongs to a Campaign and carries a Task-ID.",
     "IDENTIFIER: trust tags, subscriptions and standing attach to the channel Identifier (an email address or phone number), never to a Party. An email is Trusted or UnTrusted, not the person.",
-    "TRUSTEDSENDER GUARD: a Trusted Identifier can leave the trusted-sender campaign only through the TrustedSender Universal Unsubscribe. The same request on any other form is not accepted: the response redirects to that form and the log records Outcome 'redirected'. Messages in the trusted-sender campaign carry no RFC 8058 one-click headers.",
+    "TRUSTEDSENDER GUARD: a Trusted Identifier can leave the TrustedSender Program only through the TrustedSender Universal Unsubscribe. The same request on any other form is not accepted: the response redirects to that form and the log records Outcome 'redirected'. Messages about the Program carry no RFC 8058 one-click headers.",
     "NO CASCADE: standing is per Identifier. An unsubscribe or limit by one Identifier never unsubscribes or limits another (a TrustedSender's unsubscribe does not unsubscribe its ESP or other intermediaries) unless that Identifier's holder acts separately or a recorded delegation exists.",
     "CHAIN LIMIT: any Identifier in a Message's route may limit its own processing of any message it handles, for any reason, with no justification required. The log records it and the affected TrustedSender's contact is notified; notification only, nothing is enforced on the intermediary.",
     "RECEIVED BASIS: standing on the 'received' basis requires that the Identifier appears in the Message's route or holds a token bound to that Message.",
-    "CHANNEL SUCCESSION: when an Identifier unsubscribes, the campaign may continue through other Identifiers that have their own standing (for example an intermediary or counsel). It never continues by re-adding the unsubscribed Identifier or by cascade.",
-    "SEND-TIME SUPPRESSION: before any message is sent, every To, CC and BCC Identifier is checked against its subscription for the Message's campaign. A suppressed Identifier is removed from the recipient list (the message still goes to the others) and the log records the removal.",
+    "CHANNEL SUCCESSION: when an Identifier unsubscribes, mail may continue through other Identifiers that have their own standing (for example an intermediary or counsel). It never continues by re-adding the unsubscribed Identifier or by cascade.",
+    "SEND-TIME SUPPRESSION: before any message is sent, every To, CC and BCC Identifier is checked against what it has unsubscribed from or limited. A suppressed Identifier is removed from the recipient list (the message still goes to the others) and the log records the removal.",
     "RELATIVE ROLES: CP, CTP, IP and SP are roles within a Message or Action. Whoever initiates an Action takes the CP role in it, so a TrustedSender asking others to use their new address is the CP of that request.",
     "ADDRESS CHANGE: (a) any Trusted Identifier may request a change for its own Party's identifiers; (b) the request must come from an authenticated current Identifier (SPF/DKIM/DMARC aligned) and the new Identifier must separately prove control; (c) the new Identifier gets only the tag Provisioning assigns until both proofs exist; (d) the recipient may decline and nothing is enforced on them; (e) the old Identifier stays valid until its valid_to; (f) the organization's contact is notified. The old and new Identifiers are linked by supersedes/superseded_by.",
     "META TAGS: a page is not a message. Tags that describe one message (M_ and CTP_ keys) belong only to the message profile. The page profile describes the operator and the resource using CP_ and R_ keys, so a fork changes one site config and every tag follows.",
@@ -1328,27 +1310,31 @@
         "Merged glossary.patch.json: 1 change(s).",
         "add glossary"
       ]
+    },
+    {
+      "version": "4.0.0",
+      "changes": [
+        "Campaigns removed (maintainer): one Host's way of working, not part of the System.",
+        "Merged campaigns-out.patch.json: 14 change(s).",
+        "remove campaign REMOVES it",
+        "remove actions.SubscribeCampaigns REMOVES it",
+        "remove placeholderEntities.Party.attributes.campaign_preferences REMOVES it",
+        "remove glossary.names.TrustedSender Campaign REMOVES it",
+        "replace principles REMOVES ['ONE-CLICK SCOPE: an UnsubscribeTokenPosted event produces...', 'CAMPAIGNS: one catalog (common.defs campaignList). Every ...', 'TRUSTEDSENDER GUARD: a Trusted Identifier can leave the t...', 'CHANNEL SUCCESSION: when an Identifier unsubscribes, the ...', 'SEND-TIME SUPPRESSION: before any message is sent, every ...']",
+        "replace actions.Unsubscribe.params REMOVES ['campaigns']",
+        "replace actions.Resubscribe.params REMOVES ['campaigns']",
+        "replace events.SuppressionChanged.meaning",
+        "replace idKinds.message-id.stores",
+        "replace scopes.$comment",
+        "replace registration.unsubscribeScope",
+        "replace controlTerms.$comment",
+        "replace domainEvents",
+        "add identifier.standing (moved from campaign.standing)"
+      ]
     }
   ],
-  "campaign": {
-    "$comment": "Not placeholders. Source of the catalog is artifacts/forms/common.defs.schema.json#/$defs/campaignList.",
-    "fields": [
-      "campaign_id",
-      "title",
-      "owner_party",
-      "status"
-    ],
-    "subscription": [
-      "identifier",
-      "campaign_id",
-      "basis",
-      "valid_from",
-      "valid_to"
-    ],
-    "standing": "An Identifier has standing for a campaign if it (a) subscribed, (b) consented to a purpose, or (c) received campaign messages without consent. Standing belongs to the channel Identifier, not the Party. Basis (subscribed|consented|received) is recorded on the subscription."
-  },
   "domainEvents": {
-    "$comment": "Your existing trusted_sender.* event names (config/conversion_guides/paubox/map-TS-to-Paubox.txt) crosswalked to this model. status: candidate = my guess, confirm; unmapped = no mapping yet.",
+    "$comment": "Earlier trusted_sender.* event names crosswalked to this model. status: candidate = my guess, confirm; unmapped = no mapping yet.",
     "trusted_sender.message_received": {
       "from": "event:EmailReceived",
       "status": "candidate"
@@ -1363,8 +1349,8 @@
       "meaning": "Asked a Sender to change my email address or to start using my new email address. Any TrustedSender may do this."
     },
     "trusted_sender.subscribed": {
-      "from": "outcome:SubscribeCampaigns",
-      "status": "candidate"
+      "from": null,
+      "status": "unmapped"
     },
     "trusted_sender.trust_changed": {
       "from": "outcome:ProvisionSender",
@@ -1520,7 +1506,7 @@
     }
   },
   "scopes": {
-    "$comment": "Not placeholders. Layers a rule or setting can attach to, outermost first. A control attaches where it governs; its evidence attaches where it was observed. A Sender Identifier is not a layer: rules use it, with campaign and template, to select what a control applies to. parent = the layer that contains it. Outbound messages are scoped through the sending mailbox/account.",
+    "$comment": "Not placeholders. Layers a rule or setting can attach to, outermost first. A control attaches where it governs; its evidence attaches where it was observed. A Sender Identifier is not a layer: rules use it, with template, to select what a control applies to. parent = the layer that contains it. Outbound messages are scoped through the sending mailbox/account.",
     "domain": {
       "keyedBy": "domain name",
       "parent": null,
@@ -1553,7 +1539,7 @@
     }
   },
   "controlTerms": {
-    "$comment": "Not placeholders. Vocabulary for controls. The catalog never says who can change a control or whether they will: each party's POSITION is recorded as evidence (positionFields). Example: yo-ai.ai on inbound-tls-minimum = capability observe, flexibility fixed, controller provider, because the MX is Google's. A control marked negotiable is a candidate clause in a digital-exchange-agreement. Absent 'backstop' = not yet reviewed; null = deliberately none.",
+    "$comment": "Not placeholders. Vocabulary for controls. The catalog never says who can change a control or whether they will: each party's POSITION is recorded as evidence (positionFields). Example: a Host on inbound-tls-minimum = capability observe, flexibility fixed, controller provider, because the MX belongs to its mail provider. A control marked negotiable is a candidate clause in a digital-exchange-agreement. Absent 'backstop' = not yet reviewed; null = deliberately none.",
     "directions": {
       "inbound": "governs mail to me",
       "outbound": "governs mail from me",
@@ -1986,7 +1972,7 @@
           "optional": true
         }
       ],
-      "stores": "campaign-id and template-id (vocabulary IDs), so a per-send campaign is recorded on the message; the trusted-sender-id accountable at send time, because bindings change over time",
+      "stores": "template-id (a vocabulary ID); the trusted-sender-id accountable at send time, because bindings change over time",
       "lifecycle": "immutable. The platform does not write or depend on the RFC Message-ID header: the sending system writes it and may rewrite it, and whatever is observed is kept as an alias (see idAliases) for audit and troubleshooting."
     },
     "correlation-id": {
@@ -2199,7 +2185,7 @@
     },
     "eligibility": "A Sender Identifier may hold the TrustedSender classification only while the Registration is accepted and the proofs required by its admission policy are present on the binding. The open policy requires none, so classification there follows monitored behavior. Suspending or revoking the Registration withdraws the classification from every linked Identifier at once.",
     "senders": "Each Sender Identifier the registrant vouches for is an identifier-id bound to the registrant's Entity with use sent-from and OBO set.",
-    "unsubscribeScope": "program = (identifier-id, trusted-sender-id): stops all mail from Sender Identifiers bound to the Registration, whatever the campaign.",
+    "unsubscribeScope": "program = (identifier-id, trusted-sender-id): stops all mail from Sender Identifiers bound to the Registration.",
     "admission": {
       "$comment": "Admission is configuration: each deployment of the TrustedSender Program picks its own policy. A Registration records the policy it was admitted under. Under a policy that requires nothing, a Registration is created pending and accepted in the same step, so both transitions are logged. Admission is not trust: classification is a separate decision.",
       "default": "open",
@@ -2595,8 +2581,7 @@
     "names": {
       "TrustedSender": "Alone, only ever a registrant. If 'a' fits in front of it, it stands alone; otherwise it needs one of the nouns below.",
       "TrustedSender System": "The software in this repository.",
-      "TrustedSender Program": "What registrants join: the rules, and what each side commits to.",
-      "TrustedSender Campaign": "A Host's outreach that invites senders to join and builds the relationship. It may cover more of the Host's business than its installation does."
+      "TrustedSender Program": "What registrants join: the rules, and what each side commits to."
     },
     "things": {
       "Host mailbox": "Any mailbox an installation protects.",

@@ -48,7 +48,6 @@ Paste into `<head>`:
 | `{{CP_type}}` | Entity type: Person\|Organization (same meaning for every role) |  |
 | `{{CP_trusted_sender_tag}}` | Trust tag of the Identifier this Party used in the current Message. Tags belong to channel Identifiers, never to a Party. |  |
 | `{{CP_channel_preferences}}` | Allowed/preferred channels (email\|sms\|voice\|video\|chat\|social\|usps\|api) |  |
-| `{{CP_campaign_preferences}}` | Notify, Report |  |
 | `{{CP_decision_factor_reciprocity}}` | yes\|no\|maybe (tri-state). DRAFT CHANGE from true\|false; if released, treat as MAJOR. |  |
 | `{{CP_decision_factor_friction}}` | yes\|no\|maybe (tri-state). DRAFT CHANGE from true\|false; if released, treat as MAJOR. |  |
 | `{{CP_decision_factor_dpa}}` | yes\|no\|maybe (tri-state). DRAFT CHANGE from true\|false; if released, treat as MAJOR. |  |

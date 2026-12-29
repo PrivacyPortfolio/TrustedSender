@@ -13,8 +13,8 @@
     "ui": {
       "version": "1.0.0",
       "path": "artifacts/forms/trustedsender-universal-unsubscribe.ui.json",
-      "sha256": "a2927437cec4c6288f87db7cc792d03b6585c5cf164fd2e5fea444d19b4dafa2",
-      "artifact_id": "01a2bef5-bba6-7101-9f48-75c58ee5c6c4"
+      "sha256": "a38da44877111e488c30c2d1588f472468161cdbd7b1dcdf0930a7973e4f8ac4",
+      "artifact_id": "01a2c20e-da18-75b9-a393-cc7eda525b04"
     },
     "page": {
       "version": "1.0.0",
@@ -38,9 +38,9 @@
       "artifact_id": "01a2beff-dff6-7fb0-a331-8e79cde6f20b"
     },
     "dictionary": {
-      "version": "3.10.0",
+      "version": "4.0.0",
       "path": "code/data-dictionary/dictionary.source.json",
-      "sha256": "b3954f952406b48f9e469b9e40eda543e651e08645e2d6c16401b242a6f7c95d",
+      "sha256": "990c903da36518e4ea1ba41c4b64da9fae54cafb7637843de8428fdb36ebdba1",
       "artifact_id": "01a2bef5-bb74-787e-89d2-74bb40907a9c"
     }
   }

@@ -16,11 +16,11 @@ def page_text(page):
 class Dictionary(unittest.TestCase):
     def test_keys_match_generated_file(self):
         gen = json.load(open(os.path.join(ROOT, "code", "data-dictionary", "generated-keys.json")))["keys"]
-        self.assertEqual(sorted(R.generate_keys(D)), sorted(gen)); self.assertEqual(len(gen), 95)
+        self.assertEqual(sorted(R.generate_keys(D)), sorted(gen)); self.assertEqual(len(gen), 91)
     def test_pin_mismatch(self):
         with self.assertRaises(R.DictionaryMismatch): render("html", pin="2.0.1")
     def test_manifest_requirement(self):
-        f = copy.deepcopy(FORM); f["manifest"]["requires"]["dictionary"] = "^4.0.0"
+        f = copy.deepcopy(FORM); f["manifest"]["requires"]["dictionary"] = "^99.0.0"
         with self.assertRaises(R.DictionaryMismatch): render("html", form=f)
 
 class Placeholders(unittest.TestCase):

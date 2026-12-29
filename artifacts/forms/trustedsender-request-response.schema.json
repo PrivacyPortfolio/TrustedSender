@@ -23,7 +23,6 @@
         "NotifyContact",
         "SendMessage",
         "RegisterParty",
-        "SubscribeCampaigns",
         "ProposeAgreement",
         "Resubscribe",
         "AnalyzeMessage",
@@ -108,48 +107,6 @@
               {
                 "const": "api",
                 "title": "API"
-              }
-            ]
-          },
-          "minItems": 1
-        },
-        "campaigns": {
-          "type": "array",
-          "uniqueItems": true,
-          "items": {
-            "oneOf": [
-              {
-                "const": "trusted-sender",
-                "title": "TrustedSender",
-                "description": "Includes email analysis notices, notifications about registration changes, and changes to your TrustedSender score."
-              },
-              {
-                "const": "registeredagent-onboarding",
-                "title": "RegisteredAgent Onboarding"
-              },
-              {
-                "const": "rewards-passport",
-                "title": "Rewards Passport"
-              },
-              {
-                "const": "am-i-a-threat",
-                "title": "Am-I-A-Threat"
-              },
-              {
-                "const": "logs-dont-lie",
-                "title": "Logs-Don't-Lie"
-              },
-              {
-                "const": "request-to-limit-processing",
-                "title": "Request to LIMIT Processing"
-              },
-              {
-                "const": "mutual-agreement",
-                "title": "Mutual Agreement"
-              },
-              {
-                "const": "termination-protection",
-                "title": "TerminationProtection"
               }
             ]
           },
@@ -427,57 +384,6 @@
         "contact"
       ]
     },
-    "SubscribeCampaigns": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "campaigns": {
-          "type": "array",
-          "uniqueItems": true,
-          "items": {
-            "oneOf": [
-              {
-                "const": "trusted-sender",
-                "title": "TrustedSender",
-                "description": "Includes email analysis notices, notifications about registration changes, and changes to your TrustedSender score."
-              },
-              {
-                "const": "registeredagent-onboarding",
-                "title": "RegisteredAgent Onboarding"
-              },
-              {
-                "const": "rewards-passport",
-                "title": "Rewards Passport"
-              },
-              {
-                "const": "am-i-a-threat",
-                "title": "Am-I-A-Threat"
-              },
-              {
-                "const": "logs-dont-lie",
-                "title": "Logs-Don't-Lie"
-              },
-              {
-                "const": "request-to-limit-processing",
-                "title": "Request to LIMIT Processing"
-              },
-              {
-                "const": "mutual-agreement",
-                "title": "Mutual Agreement"
-              },
-              {
-                "const": "termination-protection",
-                "title": "TerminationProtection"
-              }
-            ]
-          },
-          "minItems": 1
-        }
-      },
-      "required": [
-        "campaigns"
-      ]
-    },
     "ProposeAgreement": {
       "type": "object",
       "additionalProperties": false,
@@ -500,48 +406,6 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 200
-        },
-        "campaigns": {
-          "type": "array",
-          "uniqueItems": true,
-          "items": {
-            "oneOf": [
-              {
-                "const": "trusted-sender",
-                "title": "TrustedSender",
-                "description": "Includes email analysis notices, notifications about registration changes, and changes to your TrustedSender score."
-              },
-              {
-                "const": "registeredagent-onboarding",
-                "title": "RegisteredAgent Onboarding"
-              },
-              {
-                "const": "rewards-passport",
-                "title": "Rewards Passport"
-              },
-              {
-                "const": "am-i-a-threat",
-                "title": "Am-I-A-Threat"
-              },
-              {
-                "const": "logs-dont-lie",
-                "title": "Logs-Don't-Lie"
-              },
-              {
-                "const": "request-to-limit-processing",
-                "title": "Request to LIMIT Processing"
-              },
-              {
-                "const": "mutual-agreement",
-                "title": "Mutual Agreement"
-              },
-              {
-                "const": "termination-protection",
-                "title": "TerminationProtection"
-              }
-            ]
-          },
-          "minItems": 1
         }
       },
       "minProperties": 1
@@ -1047,28 +911,6 @@
             "properties": {
               "parameters": {
                 "$ref": "#/$defs/RegisterParty"
-              }
-            },
-            "required": [
-              "parameters"
-            ]
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "action": {
-                "const": "SubscribeCampaigns"
-              }
-            },
-            "required": [
-              "action"
-            ]
-          },
-          "then": {
-            "properties": {
-              "parameters": {
-                "$ref": "#/$defs/SubscribeCampaigns"
               }
             },
             "required": [

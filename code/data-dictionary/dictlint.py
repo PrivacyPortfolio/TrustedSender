@@ -63,7 +63,6 @@ def walk(o):
 
 used = set()
 MT = {json.load(open(m, encoding="utf-8"))["message_type"] for m in glob.glob(os.path.join(HERE, "manifests", "*.manifest.json"))}
-CAMP = {o["const"] for o in json.load(open(os.path.join(HERE, "..", "..", "artifacts", "forms", "common.defs.schema.json"), encoding="utf-8"))["$defs"]["campaignList"]["items"]["oneOf"]}
 PH = re.compile(r"\{\{\s*([A-Za-z0-9_]+)\s*\}\}")
 
 def check_key(k, where):
@@ -131,11 +130,6 @@ for mf in sorted(glob.glob(os.path.join(HERE, "manifests", "*.manifest.json"))):
     req = M["requires"]["dictionary"]
     if not satisfies(D["dictionaryVersion"], req):
         E(f"{mt}: requires dictionary {req} but current is {D['dictionaryVersion']}")
-    if M["kind"] == "template":
-        if not M.get("campaign"): W(f"NO CAMPAIGN: {mt} has no campaign; send-time suppression cannot be applied")
-        elif M["campaign"] != "per-send":
-            for c in ([M["campaign"]] if isinstance(M["campaign"], str) else M["campaign"]):
-                if c not in CAMP: E(f"{mt}: unknown campaign '{c}'")
     for kind, rel in M.get("files", {}).items():
         path = os.path.normpath(os.path.join(base, rel))
         if not os.path.exists(path): E(f"{mt}: file missing: {rel}"); continue
@@ -164,7 +158,6 @@ for mf in sorted(glob.glob(os.path.join(HERE, "manifests", "*.manifest.json"))):
                         E(f"{mt} maps: unknown identifier kind '{m['identifier']['kind']}'")
                 for k in node.get("serverSets", {}): check_key(k, f"{mt} serverSets")
                 for g in node.get("guards", []):
-                    if g["when"]["campaign"] not in CAMP: E(f"{mt} guard: unknown campaign '{g['when']['campaign']}'")
                     if g["redirectTo"] not in MT: E(f"{mt} guard: redirectTo '{g['redirectTo']}' is not a known form/template")
                     if g["outcome"] not in D["outcomes"]: E(f"{mt} guard: unknown outcome '{g['outcome']}'")
                 for ia in node.get("impliedActions", []):

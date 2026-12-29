@@ -8,14 +8,14 @@
       "version": "1.0.0",
       "path": "artifacts/pages/registration.html",
       "servedAs": "registration.html",
-      "artifact_id": "01a2bef5-bb72-7673-8387-b2eabe5c99c0",
-      "sha256": "a9276dff1701111b57148fa0fbafdb7e68bf7c148d374052da22f63ad70635fb"
+      "artifact_id": "01a2c20e-d9ef-74fa-8ed7-0b44ddb6fd28",
+      "sha256": "d4fe8696975cea553e65d3f1f7fb0c371b2a989b824a99574f3503629a44ec61"
     },
     "schema": {
       "version": "1.0.0",
       "path": "artifacts/forms/trustedsender-registration.schema.json",
-      "artifact_id": "01a2bef5-bb72-7741-bbfb-8793b752753a",
-      "sha256": "6540225f78ee345f897f57b333f5f62acaa2127772032ef04d138c432f6eda59"
+      "artifact_id": "01a2c20e-d9f0-7c82-931e-2c9c40edf85e",
+      "sha256": "d55b77ff8a1ef3ef3fcf0058ddddf1133383208c46e99a33c814c8a6d7d0afb7"
     },
     "ui": {
       "version": "1.0.0",
@@ -45,8 +45,8 @@
     "sendTemplate": {
       "version": "1.0.0",
       "path": "artifacts/templates/registration-confirm-request.html",
-      "artifact_id": "01a2bef5-bb73-73bf-9eb3-7b888a8d41fc",
-      "sha256": "d8b7c8ac39d0bb3b17b877a560dfbd913ef2ec1dc48e56d0bd236a6516a03025"
+      "artifact_id": "01a2c20e-d9f1-7fe9-9df2-5e853552969f",
+      "sha256": "0aa0ff56a455124e3d10f440684edd5c963927dbb025685381746d101a59219d"
     },
     "verification": {
       "version": "1.0.0",
@@ -58,8 +58,8 @@
       "version": "1.0.0",
       "path": "artifacts/pages/registration-confirm.html",
       "servedAs": "registration-confirm.html",
-      "artifact_id": "01a2bef5-bb73-7937-aca3-0a77bc5e1afa",
-      "sha256": "2a919e86d61314c6d675dfa8f27aa74b5ff7be00ba08535438427a1e1db07016"
+      "artifact_id": "01a2c20e-d9f1-7ffe-a89f-8966490d396f",
+      "sha256": "27ff7f60dce85db9ef5283727ef68cb30b7b82c947862d69d5481dffa52520e2"
     },
     "confirmHandler": {
       "version": "1.0.0",
@@ -74,10 +74,10 @@
       "sha256": "078aba64f448e49ed457953a66568f2156217b9d1ce3684b73bef9f9b16b2141"
     },
     "dictionary": {
-      "version": "3.10.0",
+      "version": "4.0.0",
       "path": "code/data-dictionary/dictionary.source.json",
       "artifact_id": "01a2bef5-bb74-787e-89d2-74bb40907a9c",
-      "sha256": "b3954f952406b48f9e469b9e40eda543e651e08645e2d6c16401b242a6f7c95d"
+      "sha256": "990c903da36518e4ea1ba41c4b64da9fae54cafb7637843de8428fdb36ebdba1"
     }
   }
 }

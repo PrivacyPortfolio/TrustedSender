@@ -248,6 +248,10 @@ yours to do or decide. What future work should know, but nobody has to fix, is u
     signature in place of CAPTCHAs and codes, for named actions and limits; either side can cancel at any time, and both keep a
     log. The onboarding form's `providesFrictionlessControls` question is where it starts. It needs the partner to agree and to
     configure its side. Web Bot Auth (HTTP Message Signatures, RFC 9421), still a draft, is the likely format for web traffic.
+    **Campaigns** are decided here, and may be cut completely (maintainer). A Host's own outreach was offered as a list to
+    subscribe to on the forms. It was taken out of the forms and the dictionary (4.0.0), because it would only confuse a new
+    registrant and few other Hosts will work that way. If anything returns, it is as a Host's own choice during onboarding, with
+    no campaign names in the repository.
 91. **Delete: placeholder** (maintainer). Not one operation but a workflow that starts with a request, from a Sender, the owner, an
     agent or anyone else, and carries legal obligations. Do not build a delete operation until the workflow is designed. It
     has to be reconciled with Object Lock (47), the append-only log (59) and erasure (64).
@@ -256,15 +260,15 @@ yours to do or decide. What future work should know, but nobody has to fix, is u
 
 No dictionary change is made here. Each item needs a decision first; then it goes in as a pending patch in
 `code/data-dictionary/patches/` applied with `dictpatch.py` (AGENTS.md). The dictionary's own rule: MINOR = additions,
-MAJOR = removal, rename or meaning change, and released keys are never repurposed. Budgets today: 95 of 96 placeholder
-keys, 32 of 32 event types, 23 of 24 action types. The owner's principles, so changes are judged against them: there is
+MAJOR = removal, rename or meaning change, and released keys are never repurposed. Budgets today: 91 of 96 placeholder
+keys, 32 of 32 event types, 22 of 24 action types. The owner's principles, so changes are judged against them: there is
 no absolute trust score; "Preferences" in the API's name means each owner configures their own; the owner negotiates
 with and cultivates senders and does not isolate them; the Mom Rule: some senders are never blocked, only restricted to
 the owner.
 
 74. **Fourth outcome: delivered, restricted to the owner (the Mom Rule).** Decided: `MessageClassified.action` gains the value
     `restrict`. A pending proposal, `message-classified-restrict.patch.json`, adds the value (MINOR: the three existing
-    values keep their meanings; a MAJOR bump would break nine released manifests that require `^3.0.0`). A reader that
+    values keep their meanings; a MAJOR bump would break every released manifest, because each requires `^4.0.0`). A reader that
     does not know an action value must treat the message as not for agents. The trust levels that incremented and
     decremented are dropped: there is no absolute trust score, and a move between sender classes (75) is the logged
     event instead. Open: nothing produces `restrict` (the classifier returns allow, hold and block), and nothing
@@ -377,7 +381,7 @@ the owner.
     - The contact address: `{{CP_contact_email}}` in templates, never a fixed one. By convention `trustedsender@` the Host's own domain.
     - Names of the Host's own agents, out of the pages and templates. The links to an
       `agent.json` become the `x-agent-card` tag.
-    - "TrustedSender" alone where the System, the Program or the Campaign is meant.
+    - "TrustedSender" alone where the System or the Program is meant.
     - The out-of-date statements in the request-response pages (93), and the form vendor's embed (18).
     Sets to make, each with a landing page, form, script, handler and send template: registration, universal unsubscribe, general
     unsubscribe, request and response. Registration is made: `sets/registration@1.0.0`, the generic pages

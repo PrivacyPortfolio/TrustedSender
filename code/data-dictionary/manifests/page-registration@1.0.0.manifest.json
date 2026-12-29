@@ -2,7 +2,7 @@
   "message_type": "page:registration@1.0.0",
   "kind": "page",
   "requires": {
-    "dictionary": "^3.0.0"
+    "dictionary": "^4.0.0"
   },
   "files": {
     "page": "../../../artifacts/pages/registration.html"
