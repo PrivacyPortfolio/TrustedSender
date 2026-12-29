@@ -248,10 +248,7 @@ yours to do or decide. What future work should know, but nobody has to fix, is u
     signature in place of CAPTCHAs and codes, for named actions and limits; either side can cancel at any time, and both keep a
     log. The onboarding form's `providesFrictionlessControls` question is where it starts. It needs the partner to agree and to
     configure its side. Web Bot Auth (HTTP Message Signatures, RFC 9421), still a draft, is the likely format for web traffic.
-    **Campaigns** are decided here, and may be cut completely (maintainer). A Host's own outreach was offered as a list to
-    subscribe to on the forms. It was taken out of the forms and the dictionary (4.0.0), because it would only confuse a new
-    registrant and few other Hosts will work that way. If anything returns, it is as a Host's own choice during onboarding, with
-    no campaign names in the repository.
+    A Host's campaign is an artifact set in its private store; the System has no campaign concept (maintainer).
 91. **Delete: placeholder** (maintainer). Not one operation but a workflow that starts with a request, from a Sender, the owner, an
     agent or anyone else, and carries legal obligations. Do not build a delete operation until the workflow is designed. It
     has to be reconciled with Object Lock (47), the append-only log (59) and erasure (64).
