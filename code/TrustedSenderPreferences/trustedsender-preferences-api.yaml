@@ -212,6 +212,76 @@ paths:
         "415": {$ref: "#/components/responses/Error"}
         "503": {$ref: "#/components/responses/Error"}
 
+  /trusted-sender/preferences:
+    get:
+      operationId: getPreferences
+      summary: Read what was chosen
+      description: >
+        Every preference in the dictionary's registration.preferences, for the Entity you act for. Needs the decision
+        view-activity. set is false while nothing was chosen: value is then what applies until then, and never a yes. The
+        owner's side can read what one TrustedSender chose with trusted_sender; nobody else can.
+      security:
+        - clientAssertionOAuth: ["preferences:read"]
+      parameters:
+        - {name: trusted_sender, in: query, schema: {type: string}, description: A trusted-sender-id.}
+      responses:
+        "200":
+          description: The preferences, by name.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [preferences]
+                properties:
+                  preferences: {type: object, additionalProperties: {$ref: "#/components/schemas/Preference"}}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+        "503": {$ref: "#/components/responses/Error"}
+
+  /trusted-sender/preferences/{preference}:
+    put:
+      operationId: setPreference
+      summary: Choose one preference
+      description: >
+        For the Entity you act for. Needs the decision set-preferences. A change is logged as PreferencesChanged; a value that
+        is already set changes nothing, so a retry is safe. Only a person can change the owner's own (403 person_needed).
+        phi-to-baa-holders is never enough by itself: the agreement has to be in force as well.
+      security:
+        - clientAssertionOAuth: ["preferences:write"]
+      parameters:
+        - {name: preference, in: path, required: true, schema: {type: string}, description: A name in registration.preferences.}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [value]
+              properties:
+                value: {$ref: "#/components/schemas/PreferenceValue"}
+      responses:
+        "200":
+          description: What is chosen now. changed is false if it was so already.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: "#/components/schemas/Preference"}
+                  - type: object
+                    required: [preference, changed]
+                    properties:
+                      preference: {type: string}
+                      changed: {type: boolean}
+                      eventId: {type: string, description: The PreferencesChanged event. Only if it changed.}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+        "503": {$ref: "#/components/responses/Error"}
+
   /trusted-sender/requests:
     get:
       operationId: listRequests
@@ -348,6 +418,18 @@ components:
             "policy:write": Decide mail-handling policy. Granted by the operator, never self-service.
             "classify:run": Ask for a received message to be classified again. Granted by the operator, never self-service.
   schemas:
+    PreferenceValue:
+      description: One of the preference's values in the dictionary, or for event-feed a list of event types.
+      oneOf:
+        - {type: string}
+        - {type: array, uniqueItems: true, items: {type: string}}
+    Preference:
+      type: object
+      required: [value, set]
+      properties:
+        value: {$ref: "#/components/schemas/PreferenceValue"}
+        set: {type: boolean, description: false while nothing was chosen}
+        changedAt: {type: string, format: date-time}
     RequestSummary:
       type: object
       required: [requestId, action, status, waitingOn, askedBy, recordedAt]
