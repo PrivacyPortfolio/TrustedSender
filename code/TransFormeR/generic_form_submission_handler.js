@@ -26,7 +26,9 @@ form.addEventListener('submit', function (event) {
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
     body: JSON.stringify(collectFormData(form))
   })
-    .then(function (r) { return r.json(); })
-    .then(function (j) { status.textContent = j.ok ? 'Submitted.' : 'Could not submit. Check your entry and try again.'; })
+    .then(function (r) {
+      if (r.status === 429) { status.textContent = 'Too many tries. Please try again later.'; return; }
+      return r.json().then(function (j) { status.textContent = j.ok ? 'Submitted.' : 'Could not submit. Check your entry and try again.'; });
+    })
     .catch(function () { status.textContent = 'Could not submit. Please try again.'; });
 });

@@ -1,7 +1,7 @@
 """Tests for classify_step.py. S3 is mocked with moto; the EmailReceived events come from the real intake and the
 MessageClassified events go through the REAL TrustedSenderService (validated against the dictionary, authorized as the
 system, written to an in-memory store). Messages are really DKIM-signed with a throwaway key and verified against a fake
-DNS function, as in test_trust_classifier.py. Needs boto3, moto, dkimpy and the `openssl` command; the tests skip if
+DNS function, as in test_trust_classifier.py. Needs boto3, moto, dkimpy and cryptography; the tests skip if
 one is missing."""
 import hashlib
 import json
@@ -25,7 +25,7 @@ try:
     import test_trust_classifier as ttc
     import trust_classifier as tc
     import trusted_sender_service as tss
-    ttc._key()  # needs the openssl command
+    ttc._key()  # needs cryptography
 except (ImportError, OSError, FileNotFoundError):  # pragma: no cover
     boto3 = None
 
@@ -34,7 +34,7 @@ ALLOWED, UNKNOWN = "a@example.org", "z@unknown.test"
 SECRETS = (ALLOWED, UNKNOWN, "example.org", "unknown.test", "Records", "hello", "craig-erickson@yo-ai.ai")
 
 
-@unittest.skipIf(boto3 is None, "boto3, moto, dkimpy or openssl is not available")
+@unittest.skipIf(boto3 is None, "boto3, moto, dkimpy or cryptography is not available")
 class StepBase(unittest.TestCase):
     def setUp(self):
         self.mock = mock_aws(); self.mock.start()

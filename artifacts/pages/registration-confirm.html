@@ -5,7 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
-<title>Confirm your TrustedSender registration · yo-ai.ai</title>
+<title>Confirm your registration with {{CP_org_name}}</title>
+<meta name="x-dictionary-version" content="3.10.0">
+<meta name="x-artifact" content="01a2bef5-bb73-7937-aca3-0a77bc5e1afa">
+<meta name="x-origin-domain" content="{{CP_domain}}">
+<meta name="x-operator" content="{{CP_org_name}}">
+<meta name="x-contact" content="{{CP_contact_email}}">
 <style>
 :root{
   --bg:#ebf0f3; --surface:#fbfcfd; --ink:#13202a; --muted:#53636f;
@@ -40,7 +45,7 @@ button:disabled{opacity:.6;cursor:progress}
 <!-- data-endpoint: URL of confirm_handler.py once it is deployed. Empty until then. -->
 <main id="confirm" data-endpoint="">
   <h1>Confirm your registration</h1>
-  <p class="lede">Someone registered your email address with TrustedSender. Confirm only if it was you.</p>
+  <p class="lede">Someone registered your email address with the TrustedSender Program of {{CP_org_name}}. Confirm only if it was you.</p>
   <div class="panel">
     <p><button type="button" id="go" disabled>Confirm registration</button></p>
     <p id="status" role="status"></p>

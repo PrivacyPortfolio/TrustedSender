@@ -3,8 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>TrustedSender Registration Form · yo-ai.ai</title>
-<meta name="description" content="A secure, optional way to explore agent-compatible communication with yo-ai.ai. Register as a TrustedSender, as a person, organization or AI agent.">
+<title>Register as a TrustedSender with {{CP_org_name}}</title>
+<meta name="description" content="Register as a TrustedSender with {{CP_org_name}}, for yourself or for an organization.">
+<meta name="x-dictionary-version" content="3.10.0">
+<meta name="x-artifact" content="01a2bef5-bb72-7673-8387-b2eabe5c99c0">
+<meta name="x-origin-domain" content="{{CP_domain}}">
+<meta name="x-operator" content="{{CP_org_name}}">
+<meta name="x-contact" content="{{CP_contact_email}}">
 <style>
 :root{
   --bg:#ebf0f3; --surface:#fbfcfd; --ink:#13202a; --muted:#53636f;
@@ -55,11 +60,10 @@ pre{background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:
 </head>
 <body>
 <main>
-  <h1>TrustedSender Registration Form</h1>
-  <p class="lede">A secure, optional way to explore agent-compatible communication. This form gives you or your organization a simple, secure way to share information that our agents need to interact with your automated processes.</p>
+  <h1>Register as a TrustedSender</h1>
+  <p class="lede">{{CP_org_name}} invites you to its TrustedSender Program. It is optional. This form gives you or your organization a simple, secure way to share information that our agents need to interact with your automated processes.</p>
 
-  <form id="trusted-sender-registration-form" method="post" data-form="trusted-sender-registration" data-version="1.0">
-    <input type="hidden" name="formVersion" value="1.0">
+  <form id="trusted-sender-registration-form" method="post" data-form="trusted-sender-registration" data-endpoint="">
     <div class="hp" aria-hidden="true"><label>Leave this field empty <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
 
     <fieldset class="field">
@@ -80,7 +84,7 @@ pre{background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:
 
     <fieldset class="field">
       <label class="l req" for="contactName">Contact name</label>
-      <input type="text" id="contactName" name="contactName" autocomplete="name" required>
+      <input type="text" id="contactName" name="contactName" maxlength="200" autocomplete="name" required>
     </fieldset>
 
     <fieldset class="field">
@@ -96,7 +100,7 @@ pre{background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:
       <fieldset id="f-agent" hidden>
         <label class="l opt" for="agentIdentifier">Agent name or identifier</label>
         <span class="hint">For example, the agent’s name, model, or operator.</span>
-        <input type="text" id="agentIdentifier" name="agentIdentifier">
+        <input type="text" id="agentIdentifier" name="agentIdentifier" maxlength="200">
       </fieldset>
       <fieldset class="field">
         <label class="l opt" for="senderDomains">Sending domains</label>
@@ -115,14 +119,15 @@ pre{background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:
       </fieldset>
     </div>
 
-    <button type="submit" id="submit">Register as TrustedSender</button>
+    <button type="submit" id="submit">Register</button>
     <p class="fine" id="trusted-sender-registration-status" role="status" aria-live="polite"></p>
-    <p class="fine">After we verify your contact email, we’ll email you a receipt for this registration.</p>
+    <p class="fine">We’ll email a link to the contact address. Nothing takes effect until someone there presses Confirm.</p>
+    <p class="fine">You are not asked to sign anything here. If either side needs an agreement, that is a separate step, later. Please do not enter health information. Questions: {{CP_contact_email}}</p>
   </form>
 
   <section id="receipt" hidden aria-live="polite" tabindex="-1">
     <h2>Registration received</h2>
-    <p class="fine" style="margin:0">Thank you. We’ll check your contact email, then email you a receipt for this registration.</p>
+    <p class="fine" style="margin:0">Thank you. Look for an email from {{CP_org_name}}, open its link and press Confirm. Until then, your registration is not accepted.</p>
   </section>
 </main>
 
@@ -130,26 +135,108 @@ pre{background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:
 <script type="application/schema+json" id="form-schema">
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.com/schemas/trustedsender-registration/1.0.0.json",
   "title": "TrustedSender Registration Form",
-  "description": "A secure, optional way to explore agent-compatible communication. This form gives you or your organization a simple, secure way to share information that our agents need to interact with your automated processes.",
+  "description": "A secure, optional way to explore agent-compatible communication. This form gives you or your organization a simple, secure way to share the information our agents need to interact with your automated processes. We verify your contact email before anything takes effect. Do not enter health information in any field.",
   "type": "object",
-  "required": ["formVersion", "contactName", "contactEmail", "respondentType", "entityRepresented"],
+  "additionalProperties": false,
+  "required": [
+    "formType",
+    "artifactId",
+    "contactName",
+    "contactEmail",
+    "respondentType",
+    "entityRepresented"
+  ],
   "properties": {
-    "formVersion": {"type": "string", "const": "1.0"},
-    "contactName": {"type": "string", "minLength": 1},
-    "contactEmail": {"type": "string", "format": "email", "maxLength": 254},
-    "respondentType": {"type": "string", "enum": ["human", "agent"]},
-    "entityRepresented": {"type": "string", "enum": ["person", "organization"]},
-    "organizationName": {"type": "string"},
-    "agentIdentifier": {"type": "string"},
-    "senderDomains": {"type": "array", "items": {"type": "string"}},
-    "agentEndpoint": {"type": "string", "format": "uri", "pattern": "^https://\\S+$"},
-    "preferences": {"description": "Free text; links allowed. A string or an array of strings, 1000 characters in total.", "oneOf": [{"type": "string", "maxLength": 1000}, {"type": "array", "items": {"type": "string"}}]}
-  },
-  "x-serverAssigned": {
-    "messageId": "UUIDv7 minted by the server for this submission",
-    "receivedAt": "ISO 8601 UTC datetime from the server clock",
-    "receipt": "registrationId and unsubscribe token are emailed to contactEmail after verification"
+    "formType": {
+      "const": "trusted-sender-registration",
+      "readOnly": true
+    },
+    "artifactId": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+      "readOnly": true,
+      "title": "The form this was filled in on",
+      "description": "The x-artifact tag of the page. It leads to the exact form and wording that was shown."
+    },
+    "contactName": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "title": "Contact name"
+    },
+    "contactEmail": {
+      "type": "string",
+      "format": "email",
+      "maxLength": 254,
+      "title": "Contact's direct email address"
+    },
+    "respondentType": {
+      "title": "Who is filling in this form?",
+      "oneOf": [
+        {
+          "const": "human",
+          "title": "Human"
+        },
+        {
+          "const": "agent",
+          "title": "AI agent"
+        }
+      ]
+    },
+    "entityRepresented": {
+      "title": "Who is registering?",
+      "oneOf": [
+        {
+          "const": "person",
+          "title": "A person"
+        },
+        {
+          "const": "organization",
+          "title": "An organization"
+        }
+      ]
+    },
+    "organizationName": {
+      "type": "string",
+      "maxLength": 200,
+      "title": "Organization name"
+    },
+    "agentIdentifier": {
+      "type": "string",
+      "maxLength": 200,
+      "title": "Agent identifier"
+    },
+    "senderDomains": {
+      "type": "array",
+      "maxItems": 20,
+      "uniqueItems": true,
+      "title": "Sending domain(s)",
+      "description": "Used to recognize your organization's mail. These are associations only and never create a domain-wide allow or block.",
+      "items": {
+        "type": "string",
+        "maxLength": 253,
+        "pattern": "^(?=.{1,253}$)([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?\\.)+[A-Za-z]{2,63}$"
+      }
+    },
+    "agentEndpoint": {
+      "type": "string",
+      "format": "uri",
+      "pattern": "^https://\\S+$",
+      "title": "Agent endpoint"
+    },
+    "preferences": {
+      "type": "string",
+      "maxLength": 1000,
+      "title": "Preferences",
+      "description": "Free text. Channels, campaigns and other preferences are set during onboarding after your registration is confirmed."
+    },
+    "website": {
+      "type": "string",
+      "description": "Honeypot. Real submissions leave it out; the server discards a record that carries it."
+    }
   }
 }
 </script>
@@ -164,7 +251,7 @@ function collectFormData(f) {
   // No IDs or timestamps: the server mints and records those.
   const rec = {
     formType: f.dataset.form,
-    formVersion: v('formVersion'),
+    artifactId: document.querySelector('meta[name="x-artifact"]').content,
     contactName: v('contactName'),
     contactEmail: v('contactEmail'),
     respondentType: c('respondentType'),

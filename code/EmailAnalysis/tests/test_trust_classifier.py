@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Offline tests for trust_classifier.py. Needs: pip install dkimpy dnspython, and the `openssl` command.
+Offline tests for trust_classifier.py. Needs: pip install dkimpy dnspython cryptography.
 Run:  python test_trust_classifier.py      (or: pytest test_trust_classifier.py)
 
 Messages are really DKIM-signed with a throwaway key and verified against a fake DNS function,
@@ -10,11 +10,12 @@ import os
 import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # the code under test
 import base64
-import subprocess
 import tempfile
 from datetime import datetime, timedelta, timezone
 
 import dkim
+from cryptography.hazmat.primitives import serialization as ser
+from cryptography.hazmat.primitives.asymmetric import rsa
 
 import trust_classifier as tc
 
@@ -23,10 +24,9 @@ _KEYS = {}
 
 def _key():
     if "k" not in _KEYS:
-        priv = subprocess.run(["openssl", "genrsa", "2048"], capture_output=True, check=True).stdout
-        priv = priv.replace(b"\r\n", b"\n")   # openssl.exe on Windows writes CRLF; dkimpy's PEM parser needs LF
-        der = subprocess.run(["openssl", "rsa", "-pubout", "-outform", "DER"], input=priv,
-                             capture_output=True, check=True).stdout
+        key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        priv = key.private_bytes(ser.Encoding.PEM, ser.PrivateFormat.TraditionalOpenSSL, ser.NoEncryption())
+        der = key.public_key().public_bytes(ser.Encoding.DER, ser.PublicFormat.SubjectPublicKeyInfo)
         _KEYS["k"] = (priv, base64.b64encode(der).decode())
     return _KEYS["k"]
 

@@ -1,3 +1,4 @@
+import hashlib
 import os
 import re
 import sys
@@ -14,11 +15,11 @@ class Verifying(unittest.TestCase):
     def setUp(self):
         base.Registrations.setUp(self)
         self.outbox, self.now = [], datetime(2026, 12, 12, tzinfo=timezone.utc)
-        self.v = vf.Verification(self.intake, vf.stub_send(self.outbox), clock=lambda: self.now)
+        self.v = vf.Verification(self.intake, self.outbox.append, clock=lambda: self.now)
         self.tsid = self.intake.submit(payload("marketing"))
 
     def token(self):
-        return re.search(r"#token=([\w-]+)", self.outbox[-1]["body"]).group(1)
+        return re.search(r"#token=([\w-]+)", self.outbox[-1]["text"]).group(1)
 
     def status(self):
         return self.registry.status(self.tsid)
@@ -34,7 +35,28 @@ class Verifying(unittest.TestCase):
     def test_token_is_not_stored_and_form_text_is_not_mailed(self):
         self.v.request(self.tsid)
         self.assertNotIn(self.token(), repr(self.registry.items.items))
-        self.assertNotIn("Morgan", self.outbox[0]["body"])
+        for part in ("subject", "html", "text"):
+            self.assertNotIn("Morgan", self.outbox[0][part])
+
+    def test_the_message_is_the_versioned_template(self):
+        self.v.request(self.tsid)
+        m = self.outbox[0]
+        self.assertEqual(m["subject"], "Confirm your registration with Example Host")
+        for part in ("html", "text"):
+            self.assertIn(f"{vf.PLACEHOLDER_URL}#token={self.token()}", m[part])
+            self.assertIn(f"within {int(vf.LIFETIME.total_seconds() // 3600)} hours", m[part])
+            self.assertNotIn("{{", m[part])
+        self.assertNotIn("<", m["text"])
+        path = os.path.join(vf.HERE, "..", "..", "artifacts", "templates", "registration-confirm-request.html")
+        with open(path, "rb") as f:
+            self.assertEqual(m["template"]["templateSha256"], hashlib.sha256(f.read()).hexdigest())
+
+    def test_a_host_that_is_not_filled_in_sends_nothing_and_stores_no_link(self):
+        before = dict(self.registry.items.items)
+        self.v.host = {"CP_org_name": "Example Host"}
+        with self.assertRaises(vf.template_render.Refused):
+            self.v.request(self.tsid)
+        self.assertEqual((self.outbox, self.registry.items.items), ([], before))
 
     def test_expired_or_wrong_token_does_nothing(self):
         self.v.request(self.tsid)

@@ -29,7 +29,7 @@ except (ImportError, OSError):  # pragma: no cover
     boto3 = None
 
 
-@unittest.skipIf(boto3 is None, "boto3, moto, dkimpy or openssl is not available")
+@unittest.skipIf(boto3 is None, "boto3, moto, dkimpy or cryptography is not available")
 class Runner(unittest.TestCase):
     def setUp(self):
         self.mock = mock_aws(); self.mock.start()
@@ -140,7 +140,7 @@ class Runner(unittest.TestCase):
         self.assertRegex(out.getvalue().strip(), tss.FORMATS["entity-id"])
 
 
-@unittest.skipIf(boto3 is None, "boto3, moto, dkimpy or openssl is not available")
+@unittest.skipIf(boto3 is None, "boto3, moto, dkimpy or cryptography is not available")
 class LoggingStarts(unittest.TestCase):
     """The point of the runner: a captured copy goes in, events come out of a real DynamoDB table."""
 

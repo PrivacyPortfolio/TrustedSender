@@ -7,35 +7,41 @@
     "schema": {
       "version": "1.0.0",
       "path": "artifacts/forms/trustedsender-universal-unsubscribe.schema.json",
-      "sha256": "12480dd07f7c27e3a4f615ee0b1b5facb58cdb61a1910793099179ab988878d4"
+      "sha256": "12480dd07f7c27e3a4f615ee0b1b5facb58cdb61a1910793099179ab988878d4",
+      "artifact_id": "01a2bef5-bba6-7578-87ca-782727b21d04"
     },
     "ui": {
       "version": "1.0.0",
       "path": "artifacts/forms/trustedsender-universal-unsubscribe.ui.json",
-      "sha256": "a2927437cec4c6288f87db7cc792d03b6585c5cf164fd2e5fea444d19b4dafa2"
+      "sha256": "a2927437cec4c6288f87db7cc792d03b6585c5cf164fd2e5fea444d19b4dafa2",
+      "artifact_id": "01a2bef5-bba6-7101-9f48-75c58ee5c6c4"
     },
     "page": {
       "version": "1.0.0",
       "path": "artifacts/landing_pages/privacyportfolio.com/trusted_sender/universal_unsubscribe/trustedsender-universal-unsubscribe.html",
       "servedAs": "trustedsender-universal-unsubscribe.html",
-      "sha256": "34ddeb74a8c5e5e1a09ed04037677c216285c0c50f5cd1934b23c539e41d824e"
+      "sha256": "34ddeb74a8c5e5e1a09ed04037677c216285c0c50f5cd1934b23c539e41d824e",
+      "artifact_id": "01a2bef5-bba6-7f7e-a42c-00de76918ce7"
     },
     "confirmPage": {
       "version": "1.0.0",
       "path": "artifacts/landing_pages/privacyportfolio.com/trusted_sender/universal_unsubscribe/trustedsender-universal-unsubscribe-confirm.html",
       "servedAs": "trustedsender-universal-unsubscribe-confirm.html",
-      "sha256": "45ba11cba287f4e0b4a86cb98a73490136c2df7953f1d2544e8932f1cd25d56f"
+      "sha256": "45ba11cba287f4e0b4a86cb98a73490136c2df7953f1d2544e8932f1cd25d56f",
+      "artifact_id": "01a2bef5-bba7-7e85-b08b-834a5c538a58"
     },
     "submitScript": {
       "version": "1.0.0",
       "path": "code/TransFormeR/generic_form_submission_handler.js",
       "servedAs": "generic_form_submission_handler.js",
-      "sha256": "93ff783c4839e74af2c73aca3a644285b4b29f140f0970c3cbb2eac8996d1e2d"
+      "sha256": "39d3ec83eb1ecc584251d4b2abab1e892179efa5aa90984e9ed518fdd616295e",
+      "artifact_id": "01a2beff-dff6-7fb0-a331-8e79cde6f20b"
     },
     "dictionary": {
       "version": "3.10.0",
       "path": "code/data-dictionary/dictionary.source.json",
-      "sha256": "b3954f952406b48f9e469b9e40eda543e651e08645e2d6c16401b242a6f7c95d"
+      "sha256": "b3954f952406b48f9e469b9e40eda543e651e08645e2d6c16401b242a6f7c95d",
+      "artifact_id": "01a2bef5-bb74-787e-89d2-74bb40907a9c"
     }
   }
 }

@@ -1,0 +1,19 @@
+{
+  "message_type": "template:registration-confirm-request@1.0.0",
+  "kind": "template",
+  "requires": {
+    "dictionary": "^3.0.0"
+  },
+  "files": {
+    "template": "../../../artifacts/templates/registration-confirm-request.html"
+  },
+  "campaign": "trusted-sender",
+  "keys": {
+    "CP_org_name": "host",
+    "CP_domain": "host",
+    "CP_contact_email": "host",
+    "R_resource_url": "system",
+    "M_message_uuid": "system",
+    "M_message_type": "system"
+  }
+}

@@ -1,5 +1,5 @@
 """auth-spf and auth-dkim through the verifier, with a fake resolver. DKIM tests sign with a throwaway key and need
-dkimpy and the openssl command; they skip if either is missing."""
+dkimpy and cryptography; they skip if either is missing."""
 import os
 import sys
 import unittest
@@ -127,7 +127,7 @@ class Verdicts(unittest.TestCase):
         self.assertEqual(out["auth-spf"]["status"], "UNVERIFIABLE")
 
 
-@unittest.skipIf(dkim is None, "dkimpy or openssl is not available")
+@unittest.skipIf(dkim is None, "dkimpy or cryptography is not available")
 class Dkim(unittest.TestCase):
     def signed(self, signer="sender.example", frm="news@sender.example", tamper=False):
         raw = mail(GOOD, frm=frm)

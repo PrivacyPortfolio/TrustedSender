@@ -14,11 +14,15 @@ to test something. One form script, `generic_form_submission_handler.js`, holds 
 
 ## Start here
 
-    pip install -r code/TrustedSenderService/requirements-dev.txt
-    pip install -r code/TransFormeR/requirements.txt
+    python check.py --setup      # once: installs what the checks need
     python check.py
 
-Some tests skip when a dependency is missing, so read the output for skips before reporting a pass.
+A missing dependency or a skipped test is a failure, so "All checks passed" means that everything ran.
+
+The repository is public. `check_private.py` looks for mail, cookies, keys, documents and the Maintainer's own private words, in
+the files (`check.py` runs it, as advice) and, once its hook is installed, in every commit before a push. Private material has
+its own folder outside the repository: `python check_private.py --make-folder FOLDER`. Never write a private word into the
+repository to explain a finding.
 
 The dictionary lint reports 0 errors. Keep it that way, and do not silence the linter to get a pass.
 
@@ -28,7 +32,7 @@ The dictionary lint reports 0 errors. Keep it that way, and do not silence the l
 |---|---|---|
 | `code/data-dictionary/` | Vocabulary, linter, manifests | Under review; change it only with a patch and `dictpatch.py`. No `-draft` versions |
 | `code/TrustedSenderService/` | Event processor, store, forwarder, publisher | Tested against mocks only |
-| `code/TransFormeR/` | Renders forms from schemas | Tested |
+| `code/TransFormeR/` | Renders forms from schemas; keeps versions of pages, forms and templates; drafts TrustedSender versions of them | Tested |
 | `code/EmailAnalysis/` | Mail intake, comparison, TLS audit | Partly tested; see `README.md`, Status |
 | `docs/acceptance-standards.md` | Ten checks the system must pass, each with a test and a status | Keep the status current when a test lands |
 | `code/TrustedSenderPreferences/` | OpenAPI contract and a handler | Contract only; the handler does not run |
@@ -72,6 +76,8 @@ parties have the same boundary on their side.
   parent folder to `sys.path`. A new test folder also needs a line in `check.py`.
 - Released set manifests (`code/data-dictionary/sets/`) and their `set/...` git tags never change.
   See "Sets" in `code/data-dictionary/README.md`.
+- After changing a file that is in a draft set, run `python setcheck.py hash <set>@<version>` in `code/data-dictionary`: it gives the
+  file a new `artifact_id`. The check fails until you do.
 - The dictionary defines; everything else consumes. See "Rules that hold it together" in `README.md`.
 - Do not hand-edit generated files: `contract/trusted-sender-event.schema.json`,
   `data-dictionary/generated-keys.json`, and the bundled `artifacts/forms/*.schema.json` that have a

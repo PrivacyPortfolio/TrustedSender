@@ -1,0 +1,145 @@
+"""check_private: every private thing here is made up, and put together from pieces so that this file is not a finding itself."""
+import contextlib
+import io
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import check_private as cp
+
+KEY = "-----BEGIN " + "PRIVATE KEY-----\n" + "MIIEvQIBADANBgkqhkiG9w0BAQEF" + "\n"
+ACCOUNT = "arn:aws:sqs:us-east-1:" + "482910" + "375516" + ":queue"
+
+
+class Look(unittest.TestCase):
+    def test_what_is_found_by_name_and_by_content(self):
+        for name in ("a/mail.mbox", "x.EML", "site.har", "www_cookies.txt", "cookies-1.json", "host.pem", ".env", "a/.env.local", "id_ed25519",
+                     "trustedsender-host.json", "agreement.docx", "lab.pdf"):
+            self.assertTrue(cp.look(name, b"", []), name)
+        for text in (KEY, "AKIA" + "ABCDEFGHIJ234567", "# Netscape HTTP " + "Cookie File\n", '"in_use_from"' + ': "2027-01', ACCOUNT):
+            self.assertTrue(cp.look("a.txt", text.encode(), []), text)
+
+    def test_ordinary_files_are_left_alone(self):
+        for name, text in (("cookie_report.py", ""), ("keys.py", ""), ("a.md", "-----BEGIN PRIVATE KEY----- is how a key starts"), ("environment.txt", ""),
+                           ("t.yaml", "arn:aws:sqs:us-east-1:123456789012:q arn:aws:sqs:us-east-1:000000000000:q 482910375516")):
+            self.assertEqual(cp.look(name, text.encode(), []), [], name)
+
+    def test_private_words_are_found_whole_in_any_case_and_across_lines_and_never_repeated(self):
+        words = [(3, "Blue Heron Clinic"), (5, "me@home.test")]
+        self.assertEqual(cp.look("a.md", b"at the blue HERON\n  clinic today", words), ["your private word on line 3 of words.txt"])
+        self.assertEqual(len(cp.look("a.md", b"<me@home.test>", words)), 1)
+        self.assertEqual(cp.look("a.md", b"blue heron clinical, some@home.test", words), [])
+        self.assertEqual(len(cp.look("blue heron clinic/a.md", b"", words)), 1)
+
+
+class Repository(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        self.addCleanup(tmp.cleanup)
+        self.dir = os.path.realpath(tmp.name)
+        self.root, self.remote = os.path.join(self.dir, "repo"), os.path.join(self.dir, "remote.git")
+        os.makedirs(self.root)
+        subprocess.run(["git", "init", "-q", "--bare", self.remote], check=True)
+        self.git("init", "-q", "-b", "main")
+        for k, v in (("user.name", "t"), ("user.email", "t@example.com"), ("core.autocrlf", "false")):
+            self.git("config", k, v)
+        self.git("remote", "add", "origin", self.remote)
+        with open(cp.__file__, encoding="utf-8") as f:
+            self.commit("check_private.py", f.read())
+        self.git("push", "-q", "-u", "origin", "main")
+        self.quiet(cp.make_folder, os.path.join(self.dir, "private"), root=self.root)
+        with open(os.path.join(self.dir, "private", "words.txt"), "a", encoding="utf-8") as f:
+            f.write("Blue Heron\nabc\n")
+
+    def git(self, *args, check=True):
+        return subprocess.run(["git", *args], cwd=self.root, check=check, capture_output=True, text=True)
+
+    def quiet(self, f, *args, **kw):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            f(*args, **kw)
+        return out.getvalue()
+
+    def commit(self, name, text, message="change"):
+        with open(os.path.join(self.root, name), "w", encoding="utf-8", newline="") as f:
+            f.write(text)
+        self.git("add", "-A")
+        self.git("commit", "-qm", message)
+
+    def push(self, *args):
+        p = self.git("push", *args, "origin", "main", check=False)
+        return p.returncode, p.stdout + p.stderr
+
+    def test_the_folder_has_a_place_for_each_thing_and_git_remembers_it_only_here(self):
+        folder = os.path.join(self.dir, "private")
+        self.assertLessEqual(set(cp.PLACES), set(os.listdir(folder)))
+        self.assertEqual(os.listdir(os.path.join(folder, "store")), [])                     # the store starts empty
+        self.assertEqual(os.path.realpath(cp.private_folder(self.root)), folder)
+        self.assertEqual([w for _, w in cp.words(self.root)], ["Blue Heron"])               # three letters would be found everywhere
+        self.assertNotIn("private", self.git("ls-files").stdout.replace("check_private.py", ""))
+        with self.assertRaises(SystemExit):
+            cp.make_folder(os.path.join(self.root, "inside"), root=self.root)
+
+    def test_the_tree_gives_counts_and_no_names(self):
+        for name in ("agreements/Blue Heron NDA.docx", "Heron/x"):
+            path = os.path.join(self.dir, "private", *name.split("/"))
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            open(path, "w").close()
+        out = self.quiet(cp.tree, self.root)
+        self.assertRegex(out, r"agreements/ +1 files")
+        self.assertRegex(out, r"mappings/ +0 files")
+        self.assertNotIn("Heron", out)
+
+    def test_a_push_with_something_private_is_stopped_and_an_ordinary_one_is_not(self):
+        self.quiet(cp.install_hook, self.root)
+        self.commit("a.md", "fine")
+        self.assertEqual(self.push()[0], 0, self.push())
+        self.commit("b.md", "a visit to Blue Heron")
+        code, out = self.push()
+        self.assertNotEqual(code, 0)
+        self.assertIn("b.md: your private word on line 2", out)
+        self.assertNotIn("Blue Heron", out)
+        self.assertEqual(self.push("--no-verify")[0], 0)                                    # the last word is the person's
+
+    def test_a_file_that_was_added_and_then_deleted_is_still_found(self):
+        self.quiet(cp.install_hook, self.root)
+        self.commit("k.txt", KEY)
+        self.git("rm", "-q", "k.txt")
+        self.git("commit", "-qm", "gone")
+        self.assertEqual(cp.in_repository(self.root), [])
+        code, out = self.push()
+        self.assertNotEqual(code, 0)
+        self.assertIn("k.txt: a private key", out)
+
+    def test_a_commit_message_is_read_too(self):
+        self.quiet(cp.install_hook, self.root)
+        self.commit("c.md", "fine", message="after Blue Heron called")
+        code, out = self.push()
+        self.assertNotEqual(code, 0)
+        self.assertIn("the message of commit", out)
+
+    def test_what_is_already_public_is_not_reported_again(self):
+        self.commit("d.md", "Blue Heron")
+        self.git("push", "-q", "--no-verify", "origin", "main")
+        self.quiet(cp.install_hook, self.root)
+        self.commit("e.md", "fine")
+        self.assertEqual(self.push()[0], 0)
+        self.git("switch", "-qc", "another-branch")                                         # the remote knows the commits, not the branch
+        self.assertEqual(self.git("push", "origin", "another-branch", check=False).returncode, 0)
+        self.assertEqual([where for where, _ in cp.in_repository(self.root)], ["d.md"])
+
+    def test_deleting_a_branch_and_another_hook(self):
+        self.assertEqual(cp.in_push(["(delete) " + "0" * 40 + " refs/heads/x " + "1" * 40], self.root), [])
+        path = os.path.join(self.root, ".git", "hooks", "pre-push")
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w") as f:
+            f.write("#!/bin/sh\n")
+        with self.assertRaisesRegex(SystemExit, "another"):
+            cp.install_hook(self.root)
+
+
+if __name__ == "__main__":
+    unittest.main()
