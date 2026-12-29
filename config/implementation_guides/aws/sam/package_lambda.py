@@ -24,7 +24,7 @@ GATE = os.path.join(REPO, "config", "implementation_guides", "aws", "gate")
 DICTIONARY = os.path.join(REPO, "code", "data-dictionary", "dictionary.source.json")
 REQUEST_SCHEMA = os.path.join(REPO, "artifacts", "forms", "trustedsender-request-response.schema.json")   # request_routes reads it
 # What app, authorizer, oauth_tokens and applier_app import, found by importing them.
-MODULES = {SERVICE: ["authorizer", "dynamodb_store", "idmint", "oauth_clients", "oauth_tokens", "onboarding",
+MODULES = {SERVICE: ["authorizer", "carry_out", "dynamodb_store", "idmint", "oauth_clients", "oauth_tokens", "onboarding",
                      "permissions", "policy_adapter", "policy_stores", "registry", "representation_store", "request_desk", "schema_check", "totp", "trusted_sender_service"],
            PREFS: ["api_router", "app", "classify_routes", "policy_routes", "request_routes"],
            GATE: ["applier_app", "mailmanager_policy_adapter"]}

@@ -21,6 +21,7 @@ import logging
 import os
 import time
 
+import carry_out
 import classify_routes
 import policy_routes
 import request_desk
@@ -46,12 +47,13 @@ def build_deps(*, ddb, s3, events_table: str, state_table: str, bucket: str, dic
                requests_table: str | None = None, owner: str | None = None, system: str | None = None, decider=None, registry=None) -> Deps:
     service = tss.TrustedSenderService(dictionary, DynamoDBStore(ddb, events_table), None,
                                        DynamoRepresentations(ddb, state_table), clock=clock)
-    desk = None
+    desk, specs, heads = None, S3SpecStore(s3, bucket, kms_key_id), DynamoPolicyHeads(ddb, state_table)
     if requests_table and owner and system:
+        lists = carry_out.AddressLists(service, heads, specs, owner, registry)
         desk = request_desk.RequestDesk(service, DynamoItems(ddb, requests_table), owner, system, dictionary["requests"]["statuses"],
-                                        decider=decider, registry=registry, clock_ms=clock or (lambda: time.time_ns() // 1_000_000))
-    return Deps(service=service, desk=desk, specs=S3SpecStore(s3, bucket, kms_key_id),
-                heads=DynamoPolicyHeads(ddb, state_table), log=log,
+                                        decider=decider, registry=registry, carriers=dict.fromkeys(lists.ACTIONS, lists),
+                                        clock_ms=clock or (lambda: time.time_ns() // 1_000_000))
+    return Deps(service=service, desk=desk, specs=specs, heads=heads, log=log,
                 reclassify=classify_routes.sqs_requester(sqs, classify_queue_url) if sqs and classify_queue_url else None)
 
 

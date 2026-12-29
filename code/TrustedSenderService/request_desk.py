@@ -1,6 +1,8 @@
 """The request desk: who may ask for what, who has to answer, and where each request stands.
 
-It records and tracks. It does not carry an action out: "accepted" means agreed, and `done` is reported afterwards.
+It records and tracks. "accepted" means agreed. An action with a carrier (carry_out.py) is then carried out at once, and `done` is
+logged only after that worked; if it did not, the request stays accepted, and sending `done` tries again. For any other action
+`done` is what somebody reports.
 
 Who is calling (Caller, worked out from the token and the roles held, never from the request):
   owner         a person with the owner role for the installation's owner. Their own decisions are accepted at once.
@@ -21,6 +23,7 @@ import hashlib
 import json
 from dataclasses import dataclass
 
+import carry_out
 import permissions
 import trusted_sender_service as tss
 from registry import Exists
@@ -57,14 +60,16 @@ def _iso(ms: int) -> str:
 
 class RequestDesk:
     def __init__(self, service, items, owner: str, system: str, statuses: dict, *, decider=None, registry=None,
-                 answer_days: dict | None = None, clock_ms):
+                 answer_days: dict | None = None, carriers: dict | None = None, clock_ms):
         """owner, system: entity-ids. statuses: the dictionary's requests.statuses. decider: a permissions.Default, Permissions or
         Connected. registry: turns a trusted-sender-id into an entity; without it the owner's side cannot ask a TrustedSender.
-        answer_days: {action: days} the owner allows for an answer; an action that is not named has no due date."""
+        answer_days: {action: days} the owner allows for an answer; an action that is not named has no due date.
+        carriers: {action: a carrier from carry_out.py}."""
         self._svc, self._items, self._owner = service, items, owner
         self._system = tss.Principal(system, "system")
         self._statuses, self._decider = statuses, decider or permissions.Default()
         self._registry, self._days, self._clock = registry, answer_days or {}, clock_ms
+        self._carriers = carriers or {}
 
     # ------------------------------------------------------------------ who is calling
     def caller(self, principal: tss.Principal, acted_for: str | None) -> Caller:
@@ -90,6 +95,8 @@ class RequestDesk:
         if not caller.may_write:
             raise Refused(403, "forbidden", "this role can read requests, not make them")
         other = self._other_side(caller, action, to)
+        if action in self._carriers:
+            self._carried(self._carriers[action].check, params)
         digest = hashlib.sha256(json.dumps([body, workflow_id], sort_keys=True, ensure_ascii=False).encode()).hexdigest()
         log_key = "request:" + hashlib.sha256(f"{caller.principal.entity_id}|{caller.party}|{key}".encode()).hexdigest()
         logged = self._svc.find_logged(log_key, principal=self._system)
@@ -98,6 +105,8 @@ class RequestDesk:
             if stored:
                 if stored["digest"] != digest:
                     raise Refused(409, "idempotency_conflict", "this Idempotency-Key was already used for a different request")
+                if caller.side == "owner" and self._now(stored, self._steps(logged["event_id"]))[0] == "accepted":
+                    self._finish(logged["event_id"], stored, caller.principal)      # begun, and stopped before it was done
                 return self._view(caller, logged["event_id"])
             self._store(logged, caller, body, digest, other)
             return self._view(caller, logged["event_id"])
@@ -125,6 +134,7 @@ class RequestDesk:
             elif answer.decision == permissions.YES and asked == "owner":
                 self._step(request_id, row, "accepted", "nobody", by,       # decided; the system has to do it, not a person
                            None if caller.side == "owner" else "permission-" + answer.reason.split(":")[0])
+                self._finish(request_id, row, caller.principal)
         return self._view(caller, request_id)
 
     def _other_side(self, caller, action, to):
@@ -156,8 +166,30 @@ class RequestDesk:
         if caller.side in ("recipient", "counterparty"):
             return permissions.Answer(permissions.ASK, "asks-the-owner")
         if caller.principal.actor_type != "agent":                     # a person with a lesser role
-            return permissions.Default().decide(permissions.Ask(caller.principal.entity_id, self._owner, action, other, workflow_id))
-        return self._decider.decide(permissions.Ask(caller.principal.entity_id, self._owner, action, other, workflow_id))
+            return self._unless_it_needs_more(caller, action) or permissions.Default().decide(permissions.Ask(caller.principal.entity_id, self._owner, action, other, workflow_id))
+        return self._unless_it_needs_more(caller, action) or self._decider.decide(permissions.Ask(caller.principal.entity_id, self._owner, action, other, workflow_id))
+
+    def _unless_it_needs_more(self, caller, action):
+        """A yes lets nobody do what their role does not allow, so an action that this caller could not carry out goes to the owner."""
+        carrier = self._carriers.get(action)
+        if carrier and carrier.needs not in self._svc.held_decisions(caller.principal, self._owner):
+            return permissions.Answer(permissions.ASK, "needs-the-owner")
+        return None
+
+    # ------------------------------------------------------------------ carrying out
+    @staticmethod
+    def _carried(do, *args):
+        try:
+            return do(*args)
+        except carry_out.NotDone as e:
+            raise Refused(e.status, e.code, e.message) from None
+
+    def _finish(self, request_id, row, principal):
+        """Does it, and only then says so. Nothing to do for an action without a carrier."""
+        carrier = self._carriers.get(row["action"])
+        if carrier:
+            source = self._carried(carrier.run, row["action"], json.loads(row["parameters"]), request_id, principal)
+            self._step(request_id, row, "done", "nobody", "rule", source=source)
 
     def _store(self, logged, caller, body, digest, other):
         request_id, ev = logged["event_id"], logged["evidence"]
@@ -198,6 +230,9 @@ class RequestDesk:
             raise Refused(409, "not_built", "deletion has no workflow yet, so nobody can agree to it here")
         if valid_until is not None and not (status == "accepted" and row["action"] == "ProposeAgreement"):
             raise Refused(400, "invalid_request", "validUntil belongs to an accepted agreement")
+        if status == "done" and row["action"] in self._carriers:       # it is done when it has been done, not when somebody says so
+            self._finish(request_id, row, caller.principal)
+            return self._view(caller, request_id)
         passes_on = status == "accepted" and row["asked"] == "counterparty" and waiting == "owner"
         if passes_on:                                                  # the owner let a helper's request go out
             status, waiting = "acknowledged", "counterparty"
@@ -207,9 +242,11 @@ class RequestDesk:
             waiting = "nobody"
         self._step(request_id, row, status, waiting, "owner" if caller.party == self._owner else "counterparty", None, reason, valid_until,
                    by_agent=caller.principal.actor_type == "agent" and caller.side == "counterparty")
+        if status == "accepted":
+            self._finish(request_id, row, caller.principal)
         return self._view(caller, request_id)
 
-    def _step(self, request_id, row, status, waiting, by, code=None, reason=None, valid_until=None, by_agent=False):
+    def _step(self, request_id, row, status, waiting, by, code=None, reason=None, valid_until=None, by_agent=False, source=None):
         steps = self._steps(request_id)
         before, _ = self._now(row, steps)
         evidence = {"requestEventId": request_id, "fromStatus": before, "toStatus": status, "waitingOn": waiting,
@@ -218,6 +255,8 @@ class RequestDesk:
             evidence["reason"] = code or "see-request"
         if valid_until:
             evidence["validUntil"] = valid_until
+        if source:
+            evidence["sourceEventId"] = source                         # the event of the change itself
         step = f"{len(steps) + 1:04d}"
         try:
             self._svc.process_event({"type": "RequestStatusChanged", "idempotency_key": f"request:{request_id}:{step}", "actor_type": "system",
@@ -235,7 +274,8 @@ class RequestDesk:
         try:
             self._items.put((f"REQ#{request_id}", f"STEP#{step}", {
                 "status": ev["toStatus"], "waiting_on": ev["waitingOn"], "by": ev["decidedBy"], "reason": reason or ev.get("reason"),
-                "valid_until": ev.get("validUntil"), "at": logged["recorded_at"], "event_id": logged["event_id"]}), new=True)
+                "valid_until": ev.get("validUntil"), "at": logged["recorded_at"], "event_id": logged["event_id"],
+                "source": ev.get("sourceEventId")}), new=True)
         except Exists:
             pass
 
@@ -273,7 +313,7 @@ class RequestDesk:
         last = steps[-1] if steps else {}
         out = {"requestId": request_id, "action": row["action"], "status": status, "waitingOn": waiting,
                "parameters": json.loads(row["parameters"]), "askedBy": "owner" if row["side"] in ("owner", "helper") else row["side"],
-               "recordedAt": row["recorded_at"], "events": [request_id] + [s["event_id"] for s in steps],
+               "recordedAt": row["recorded_at"], "events": [request_id] + [e for s in steps for e in (s.get("source"), s["event_id"]) if e],
                "history": [{"status": s["status"], "at": s["at"], "by": s["by"], **({"reason": s["reason"]} if s.get("reason") else {})} for s in steps]}
         outcome = {"accepted": "pending", "done": "applied", "refused": "rejected"}.get(status)
         if row["action"] == "ProposeAgreement" and status == "accepted":

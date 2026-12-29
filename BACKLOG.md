@@ -147,7 +147,8 @@ yours to do or decide. What future work should know, but nobody has to fix, is u
     Easy DKIM, MAIL FROM and required TLS; its `test-send` defaults to an address on our own domain, so set `RELEASE_TO` to
     an outside mailbox. It has not been run.
 37. **Examples** (`code/examples/`): where an implementer sets up a scenario and tests it. Each folder is one scenario, and `check.py` runs
-    the tests of every folder there. The first is `inbound_message/`: in memory, sends nothing. It becomes the working end-to-end
+    the tests of every folder there. `block_an_address/`: an address is held, then allowed, then blocked, by requests to the API.
+    `inbound_message/`: in memory, sends nothing. It becomes the working end-to-end
     example when the AWS resources are up. Stand-ins to replace: registry, S3, access
     broker, classifier, reply template. Not modeled: Kafka, preferences.
 40. **Registry: create its table, and finish it.** Built in `code/TrustedSenderService/registry.py`, tested in memory and
@@ -339,7 +340,10 @@ the owner.
     answers. How they are deployed: `template.yaml` with `api_parameters.py` (two deploys: the second needs the first one's address and key),
     then `sign_ins.py` for the Host's own sign-in, then `first_request.py`, which sends one request and one response through the API
     and looks for them in the event log. The API was deployed on 2026-12-28 as stack `ts-api`; the Host's sign-in and the first request
-    passed there on 2026-12-29. They record and track; nothing carries an action out yet. To build: that step, one action at a time; `answer_days`
+    passed there on 2026-12-29. They record and track. `AllowAddress` and `BlockAddress`
+    are also carried out (`carry_out.py`), and `done` is logged only after the address is on the list that the classifier reads. That is
+    not in the deployed stack yet. To build, in this order (maintainer): unsubscribe, limit and resubscribe; release a held message; confirm an
+    address; then routes to read and set preferences and to read activity. Each comes with a folder in `code/examples`. Also: `answer_days`
     from the owner's settings, and a timer that logs `WorkflowTimedOut` and expires what is overdue; `Connected` or `Permissions` wired in `app.from_env` (it uses `Default`); the registry, without
     which the owner cannot ask a TrustedSender anything; a partner on a grant for actions about an address; an index for `list`,
     which reads every request of a party; and a generic response template. The two
@@ -353,6 +357,9 @@ the owner.
     implementer's own decision-maker. What stands behind `Connected` is out of scope here (AGENTS.md, "Where the TrustedSender System ends").
     The request routes call it. Left: call it from the sender and the expected-code check; let a deployment name the function that
     reaches its decision-maker (`app.from_env`); and a table for `Permissions`.
+    To decide (*maintainer*): may a helper (the manager role, which an agent has) block an address without asking? `permissions.py` says yes, but
+    changing the lists needs `change-mail-policy`, which only the owner role holds, so today the owner is asked. A decision of its own for
+    blocking, held by both roles, would settle it (a dictionary change).
 
 95. **Artifacts: one pass over the forms, pages and templates, with TransFormeR** (maintainer: set aside until just before the first end-to-end
     test, which may be only a request and a response). To bring in line with the dictionary's `glossary`:
