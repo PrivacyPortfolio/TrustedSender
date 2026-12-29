@@ -36,7 +36,7 @@ class Placeholders(unittest.TestCase):
         with self.assertRaises(R.InvalidData): render("receipt_html", SUB, ctx={**CTX, "M_sent_date": "x"})
     def test_no_hardcoded_names(self):
         with open(os.path.join(HERE, "..", "form_render.py")) as fh: src = fh.read()
-        for n in ("PrivacyPortfolio", "TrustedSender", "Paubox", "Example Sender"): self.assertNotIn(n, src)
+        for n in ("TrustedSender", "Example Sender"): self.assertNotIn(n, src)
 
 class Html(unittest.TestCase):
     def setUp(self): self.r = render("html", action="https://api.example.invalid/u"); self.h = self.r.output

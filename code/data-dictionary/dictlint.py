@@ -131,7 +131,7 @@ for mf in sorted(glob.glob(os.path.join(HERE, "manifests", "*.manifest.json"))):
     req = M["requires"]["dictionary"]
     if not satisfies(D["dictionaryVersion"], req):
         E(f"{mt}: requires dictionary {req} but current is {D['dictionaryVersion']}")
-    if M["kind"] == "template" and "universal-unsubscribe-page" not in mt:
+    if M["kind"] == "template":
         if not M.get("campaign"): W(f"NO CAMPAIGN: {mt} has no campaign; send-time suppression cannot be applied")
         elif M["campaign"] != "per-send":
             for c in ([M["campaign"]] if isinstance(M["campaign"], str) else M["campaign"]):

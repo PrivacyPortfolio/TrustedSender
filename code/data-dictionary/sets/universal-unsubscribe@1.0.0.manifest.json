@@ -18,15 +18,15 @@
     },
     "page": {
       "version": "1.0.0",
-      "path": "artifacts/landing_pages/privacyportfolio.com/trusted_sender/universal_unsubscribe/trustedsender-universal-unsubscribe.html",
-      "servedAs": "trustedsender-universal-unsubscribe.html",
+      "path": "artifacts/pages/universal-unsubscribe.html",
+      "servedAs": "universal-unsubscribe.html",
       "sha256": "34ddeb74a8c5e5e1a09ed04037677c216285c0c50f5cd1934b23c539e41d824e",
       "artifact_id": "01a2bef5-bba6-7f7e-a42c-00de76918ce7"
     },
     "confirmPage": {
       "version": "1.0.0",
-      "path": "artifacts/landing_pages/privacyportfolio.com/trusted_sender/universal_unsubscribe/trustedsender-universal-unsubscribe-confirm.html",
-      "servedAs": "trustedsender-universal-unsubscribe-confirm.html",
+      "path": "artifacts/pages/universal-unsubscribe-confirm.html",
+      "servedAs": "universal-unsubscribe-confirm.html",
       "sha256": "45ba11cba287f4e0b4a86cb98a73490136c2df7953f1d2544e8932f1cd25d56f",
       "artifact_id": "01a2bef5-bba7-7e85-b08b-834a5c538a58"
     },

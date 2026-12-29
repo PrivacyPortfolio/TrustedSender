@@ -71,15 +71,13 @@ yours to do or decide. What future work should know, but nobody has to fix, is u
     `AlertTopicArn` as `AlarmTopicArn` to the capture stack so the dead-letter alarm reaches a person. The subscription needs one confirmation click.
     `code/EmailAnalysis/intake/dead_letters.py` shows what is in the dead-letter queue (SQS id, receive count, SES message id; no address or body) and, with
     `--purge --yes`, empties it; it refuses a queue not named DeadLetter. The SES setup notice ends up there once.
-29. **Two files link to a page that is gone.** The landing page `unsubscribe.html` and `TrustedSender.md` link to
-    `trustedsender-unsubscribe-form.html`. The page is now `trustedsender-universal-unsubscribe.html`. Fix the links.
 38. **`Code.gs` and the unsubscribe payloads.** `code/FormIntake/Code.gs` hashes token fields but would store a
     `registrationId` as sent; the dictionary marks `registration-id` as public. The new universal-unsubscribe pages send
     `contactEmail` and `token`. Check what `Code.gs` does with them.
 43. **`TransFormeR` does not write `x-endpoint`, `x-schema-ref` or `x-agent-card`** (checked 2026-12-17: `form_render.py`
     has none of them). Let the caller pass them, and leave them out when not given.
 48. **The UI files still call the receipt settings `receiptPdf`**, though the receipt is an HTML page. Found in
-    `form_render.py`, `general-unsubscribe.ui.json`, `v1-my_trustedsender-universal-unsubscribe.ui.json` and the sample
+    `form_render.py`, `general-unsubscribe.ui.json` and the sample
     traces. Rename it (for example `receipt`) together with the generator, tests and samples.
 52. **The general unsubscribe page can report success when nothing was saved** (confirmed 2026-12-17). The script that
     `form_render.py` writes into the page tests the HTTP status (`r.ok`), and Apps Script answers 200 even with
@@ -376,7 +374,7 @@ the owner.
 95. **Artifacts: one pass over the forms, pages and templates, with TransFormeR** (maintainer: set aside until just before the first end-to-end
     test, which may be only a request and a response). To bring in line with the dictionary's `glossary`:
     - The contact address: `{{CP_contact_email}}` in templates, never a fixed one. By convention `trustedsender@` the Host's own domain.
-    - Names of the Host's own agents, still in three landing pages, three templates and `TrustedSender.md`. The links to an
+    - Names of the Host's own agents, out of the pages and templates. The links to an
       `agent.json` become the `x-agent-card` tag.
     - "TrustedSender" alone where the System, the Program or the Campaign is meant.
     - The out-of-date statements in the request-response pages (93), and the form vendor's embed (18).
@@ -401,8 +399,7 @@ the owner.
 
 18. **`/trusted-sender/status/{sender_email}` is in the contract and not served.** It puts an email address in the URL, where logs keep it;
     decide whether to drop it in favor of a list of linked addresses. `/unsubscribe` and its form-vendor schema are gone from
-    the contract (maintainer); an unsubscribe is one action among the others. `universal-unsubscribe-page.html` still embeds that
-    vendor's form and names the old alias and address.
+    the contract (maintainer); an unsubscribe is one action among the others.
 22. **Add one end-to-end example:** request, resulting event, response. The policy route can serve as it is.
 42. **Registration intake: deploy it.** Built in `code/TrustedSenderService/registration_intake.py`, in memory only.
     - Decide: acceptance waits until the contact address is verified, which differs from `form-payload-mapping.md`.
@@ -491,10 +488,9 @@ the owner.
 
 ## Repository, documentation and hosting
 
-12. **Rewrite `config/implementation_guides/aws/hosting-and-dns.md` for implementers and agents.** Remove the history and
-    notes to self. It should read as a guide: one AWS account holds the Host's domain
-    and TrustedSender, which has no domain of its own, so the Host's systems and TrustedSender stay independent but interoperable. Input needed (*maintainer*): the deployment plan. Record progress in
-    the guide as each step is built.
+12. **Write a hosting and DNS guide for implementers and agents.** The old one was one Host's notes and is out of the repo. It should
+    read as a guide: a site, a public API under its own name, SES records, and moving a domain, with `host.example` throughout. Input
+    needed (*maintainer*): the deployment plan. Record progress in the guide as each step is built.
 24. **Add `SECURITY.md` and `CONTRIBUTING.md`.**
 25. **License.** `LICENSE` is MIT and the copyright holder is not filled in (the maintainer's edit was overwritten).
     Decide whether forms, templates and docs should instead be CC BY 4.0. Question: should the license say names and logos
@@ -504,8 +500,7 @@ the owner.
 26. **Pin dependency versions** (checked 2026-12-17: not done). `jsdom` is pinned, with a lock file; no
     `requirements*.txt` names versions (`boto3`, `moto`, `jsonschema`, `dnspython`, `confluent-kafka`, `PyJWT`,
     `cryptography`).
-27. **Duplicate files still to compare.** `code/TrustedSenderPreferences/my-trustedsender-preferences-api.yaml` and
-    `artifacts/forms/v1-my_trustedsender-universal-unsubscribe.ui.json`. The copies of `dynamodb_store.py` and
+27. **Duplicate files still to compare.** The copies of `dynamodb_store.py` and
     `test_sns_intake.py` under `config/implementation_guides/aws/`, which differ from `code/TrustedSenderService/` and
     `code/EmailAnalysis/intake/tests/` (checked 2026-12-17).
 44. **Hard-coded domains.** Gone from code, tests, guides and pages: they say `host.example`, and a real value comes from the environment, a
