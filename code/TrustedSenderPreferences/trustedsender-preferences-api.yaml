@@ -466,7 +466,7 @@ components:
             "classify:run": Ask for a received message to be classified again. Granted by the operator, never self-service.
   schemas:
     PreferenceValue:
-      description: One of the preference's values in the dictionary, or for event-feed a list of event types.
+      description: One of the preference's values in the dictionary, or a list (of event types for event-feed, of channels for channels).
       oneOf:
         - {type: string}
         - {type: array, uniqueItems: true, items: {type: string}}

@@ -412,16 +412,8 @@ the owner.
     The names and values are those of `registration.preferences` in the dictionary. Only a person changes the owner's own. Left:
     - Nothing asks them before it acts yet: whatever sends, forwards, or shows a message to an agent has to.
     - "The stricter one applies" when a TrustedSender's choice and the owner's differ, but the dictionary does not say which value is stricter.
-    - To decide (*maintainer*): there is no preference for the channels that a TrustedSender wants to be reached on, although the forms offer channels.
-      Today a channel can only be asked to stop (`LimitProcessing`).
-99. **Activity: a party reads the events about itself.** Built, not deployed: `activity.py`, `activity_routes.py`; the example is `code/examples/activity`.
-    Everybody gets the public projection. Each event is in one party's list; `trusted_sender_service.about` says whose. Left:
-    - To deploy: update `ts-events` first (it gets `about-index`), then everything that logs events, then `ts-api`. An event logged by older code is not
-      found. A test table made by `create_table` has to be made again.
-    - Events that name only an address (`SuppressionChanged`, `SendWithheld`, `EmailSent`) are in the owner's list, so a TrustedSender does not see them.
-    - Few events have public evidence, so most show only that something happened. Decide per event what else may be public, for example the
-      preference and its value, or a request's status (a dictionary change).
-    - An event feed that is sent (`event-feed`, 9) is not built; this one is read.
+    - `channels` says which channels a TrustedSender accepts. Whatever picks a channel to reach them on has to ask it, and the stop list, which wins.
+      The registration form does not ask for it: it says that channels are chosen after the registration is confirmed.
 
 ## API, authentication and policy
 

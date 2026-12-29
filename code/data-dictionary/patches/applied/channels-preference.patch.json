@@ -1,0 +1,8 @@
+{
+  "$comment": "A TrustedSender can say which channels it accepts, not only ask to stop one (maintainer: it was on the first draft of the registration form).",
+  "registration.preferences.channels": {
+    "meaning": "the channels they accept being reached on: at least one, from the channels that the forms offer (Party.channel_preferences). A stop always wins over this choice, and accepting a channel is not consent to marketing messages on it. Leaving altogether is the universal unsubscribe, not an empty list",
+    "values": "list of channels",
+    "untilSet": "not set"
+  }
+}
