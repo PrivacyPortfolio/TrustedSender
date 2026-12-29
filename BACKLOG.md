@@ -50,8 +50,7 @@ yours to do or decide. What future work should know, but nobody has to fix, is u
     out of several or for long text, so those are drawn as checkboxes and a line of text.
 11. **Trust analysis of forms and web pages.** `trust_classifier.py` covered email only (see 19). Whether this is one
     script or one per artifact type is open.
-13. **Archive event for what was sent.** Add `SentEmailArchived` to the dictionary's events, kept alongside `EmailSent`
-    (pending proposal `sent-email-archived.patch.json`). It records the SHA-256 and S3 version of the captured copy, so we
+13. **Archive event for what was sent.** `SentEmailArchived` is in the dictionary, alongside `EmailSent`. It records the SHA-256 and S3 version of the captured copy, so we
     can show what someone was sent months ago. Received mail needs no second event: `EmailReceived` records its stored
     copy. The bytes stay outside the repo, because they can hold personal data.
     Built, tested against mocks only: `sent_log.py` (send with a blind copy, log `EmailSent`) and `sent_archive.py`
@@ -125,10 +124,11 @@ yours to do or decide. What future work should know, but nobody has to fix, is u
       combine (19). The step records the lookup's `senderClass` and `trustedSenderId` on the event for the explanation, but
       the lists alone decide, so a registered TrustedSender who is not on the allow list is held.
     - A message the step cannot read, or whose bytes no longer match the hash on its `EmailReceived` event, gets no
-      `MessageClassified` event: the step raises and the message stays undecided. Wire that to a retry, a dead-letter queue
+      `MessageClassified` event: the step raises and the message stays undecided. Log `MessageUndecided`, and wire it to a retry, a dead-letter queue
       and an alarm (70).
-    - Decide who may release a held message. The API now has an authorizer and roles, so this can be a dictionary
-      decision held by a role. Proposed, not agreed.
+    - Release a held message. The dictionary has the action (`ReleaseMessage`), the event (`MessageReleased`) and the decision
+      (`release-message`, which only the owner role holds; anyone else makes a request). Nothing carries it out yet. The Sender
+      Email Analysis notice promises a review, so build this before that notice is sent.
 34. **Registry model: scenarios, and a lint check.** The dictionary is the authority where it and the registry disagree.
     - The maintainer has real scenarios for the registry model and offered to share them: share them.
     - Question: can `dictlint` catch a disagreement? It could for the enumerations the registry uses (identifier kinds,
@@ -203,7 +203,7 @@ yours to do or decide. What future work should know, but nobody has to fix, is u
 69. **Forwarded and list mail, and releases done by forwarding.** The classifier judges the outer message only. SPF, ARC and
     SRS are not evaluated, and a forward from an allowed sender is judged as that sender's message whatever it contains.
     Releasing a held message by forwarding it from another address (the earlier manual workaround) works but leaves no
-    logged decision. To decide: how forwarded and list mail is judged, and that every release is a logged decision (33).
+    logged decision. To decide: how forwarded and list mail is judged, and that every release is a logged `MessageReleased` (33).
 70. **No count reconciliation, and no alarm on the oldest undecided message.** Nothing compares the S3 objects with the
     `EmailReceived` and `MessageClassified` events, and nothing alarms when a message waits too long. With every message
     held until it is classified, a stalled stage holds all mail silently. Needs 45 (queue, dead-letter queue, alarms).
@@ -263,35 +263,22 @@ no absolute trust score; "Preferences" in the API's name means each owner config
 with and cultivates senders and does not isolate them; the Mom Rule: some senders are never blocked, only restricted to
 the owner.
 
-74. **Fourth outcome: delivered, restricted to the owner (the Mom Rule).** Decided: `MessageClassified.action` gains the value
-    `restrict`. A pending proposal, `message-classified-restrict.patch.json`, adds the value (MINOR: the three existing
-    values keep their meanings; a MAJOR bump would break every released manifest, because each requires `^4.0.0`). A reader that
-    does not know an action value must treat the message as not for agents. The trust levels that incremented and
-    decremented are dropped: there is no absolute trust score, and a move between sender classes (75) is the logged
-    event instead. Open: nothing produces `restrict` (the classifier returns allow, hold and block), and nothing
-    enforces it, because neither the delivery step nor the agent read path is built. Decide which senders are
-    restricted and where that rule lives.
-75. **Sender classes: names decided, the rest open.** The proposal above lists TrustedSender, InvitedSender,
-    VisitingSender, UnknownSender and UnTrustedSender in the `MessageClassified` meaning. Open: what each class means, an
+74. **Fourth outcome: delivered, restricted to the owner (the Mom Rule).** In the dictionary: `MessageClassified.action` has the value
+    `restrict`, and a reader that does not know a value must treat the message as not for agents. Open: nothing produces
+    `restrict` (the classifier returns allow, hold and block), and nothing enforces it, because neither the delivery step nor
+    the agent read path is built. Decide which senders are restricted and where that rule lives.
+75. **Sender classes: names decided, the rest open.** The dictionary lists TrustedSender, InvitedSender,
+    VisitingSender, UnknownSender and UnTrustedSender in the meaning of `MessageClassified`. Open: what each class means, an
     invitation date and a deadline for the owner's rules (block an invited sender who does not register by a deadline;
     block a TrustedSender who keeps writing to both addresses), what records an invitation (an `EmailSent` of the Change
-    of Address template, now that item 76's correlation is settled) and what records registration
+    of Address template, by its `templateId`) and what records registration
     (`RegistrationStatusChanged` exists).
-76. **Sent mail cannot be tied to what was sent, or to its bounce.** `EmailSent` carries only `tlsVersion` and
-    `tlsAuditRef`. It has no pointer to the saved rendered message (`EmailReceived` has bucket, key, version, hash and
-    `pointerStatus`), no template id or version, and no provider message id. `BounceReceived` carries only `reason` and
-    `ComplaintReceived` carries nothing, so S10 cannot be met. `ContactNotified` and `VerificationSent` carry nothing.
-    The owner's intent: the rendered email is kept, logged with a link to the raw content, and the evidence stays
-    private, so the template can be compared with what was sent. Decide the evidence for sent mail: pointer to the saved
-    copy, template id and hash, notice kind, and the provider message id on the sent event and on its bounce and
-    complaint.
-77. **Notice limits leave no record.** The owner wants a global cap and a per-recipient cap on notices, and one notice
-    per sender per period, as cost controls. When a cap suppresses a notice nothing records it. Decide whether that is a
-    new event (for example `NoticeSuppressed`) or evidence on an existing one, what the counters are keyed on, and
-    whether the limits are configuration or dictionary content.
-78. **Held-mail release has no event.** No pending proposal exists yet. Item 33 (who may release) is open. A release
-    records who, which message, and the `rulesSha256` of the decision being overridden. The Sender Email Analysis notice
-    promises that a held message will be reviewed and corrected, so the event has to exist before that sentence is true.
+76. **Evidence for sent mail: what is left.** `EmailSent` has the template's id, version and hash, `SentEmailArchived` points to the
+    saved copy, and the Message-ID ties a bounce or complaint to its send. Left: `ContactNotified` and `VerificationSent` carry
+    nothing, so neither says which message it was. Decide what they carry, or whether `EmailSent` with its `templateId` already says it.
+77. **Notice limits.** The owner wants a global cap and a per-recipient cap on notices, and one notice per sender per period, as cost
+    controls. A notice that a cap stops is recorded as `SendWithheld` with the reason `limit`. Left: decide what the counters are
+    keyed on, and whether the limits are configuration or dictionary content; then build them.
 79. **What may be public is undecided.** `MessageClassified` and `EmailReceived` have no `publicEvidence`; the only
     public verdicts are `TlsAuditCompleted` and the policy kind on `MailPolicyChanged`. The owner shares findings by
     email to a TrustedSender's contact address on record, not through the event stream. Decide whether any
@@ -299,8 +286,8 @@ the owner.
     is logged (item 76).
 80. **Reason codes are not in the dictionary.** The approved codes live in `trust_classifier.py`. The owner's rules over
     time (invited but not registered, wrote to both addresses, notice capped) need new ones. A message the classify step
-    cannot read, or whose bytes changed, gets no event, so nothing can count it for the alarm in item 70. Decide whether
-    the codes become dictionary vocabulary, and whether an unreadable message needs its own event.
+    cannot read, or whose bytes changed, should be logged as `MessageUndecided`, which the dictionary has and nothing logs yet;
+    the alarm in item 70 can count it. Decide whether the codes become dictionary vocabulary.
 81. **Decision-factor ids have no home in the dictionary.** The current list is the v2 Decision-Factors worksheet: 23
     factors in four groups, ids like `auth-spf` and `inf-tls`, labels Validated, Observed, Inferred and Unknown. The v2
     file is `artifacts/templates/TrustedSender_Decision-Factors_Template_v2.html`, and a test keeps its ids equal to `factors.py`. The dictionary has
@@ -321,18 +308,16 @@ the owner.
 82. **Decision-Impacts has no concept.** The page says TrustedSenders can input and query the decision-impacts of named
     stakeholders and that both sides log the events. The dictionary has only the Stakeholder Party role (`SP`). Decide
     whether this becomes events and an API, or the page stops promising it.
-83. **The placeholder budget is nearly full and a template uses keys the dictionary lacks.** 95 of 96 generated keys are
-    used. The Change of Address template uses `CP_sender_telephone` and `CP_sender_telephone_display_name`; the
-    dictionary has `caller_phone` and `contact_phone`. Adding the two keys exceeds the budget; changing the template
-    does not. The repo copy of that template also has `CP_contact_email`, which the owner's copy lacks. Sender Email
-    Analysis v2 exists as two files and promises to separate interpretation from observation but has only the
-    observation section. Decide key names and the budget before any patch; a rename is MAJOR.
+83. **The budgets: events are full, keys are not.** All 32 event types are defined, so a new one needs a higher `maxEventTypes` or one
+    taken out; 15 of the 32 have no code that logs them. 91 of 96 placeholder keys are defined, but the forms, pages, templates and
+    code use 22; none of the 30 `IP_` and `SP_` keys is used. Taking a key or an event out is MAJOR, so it is cheapest before
+    anything outside depends on it. Decide which go.
 
-92. **Dictionary 3.7.0 defines the events for requests and mail operations; nothing logs them yet.** Added, all agreed with the
+92. **Events for requests and mail operations: what is still to build.** In the dictionary since 3.7.0, all agreed with the
     maintainer: `RequestRecorded`, `RequestStatusChanged`, `MessageReleased`, `MessageDelivered`, `MessageUndecided`,
     `RecordAccessed`, `SuppressionChanged`, `ClientChanged`, `SendWithheld`; the `requests`, `messageKinds` and
-    `registration.preferences` vocabulary; address link statuses and mailbox types; the `recipient` role. All 32 event types
-    are used, so another one needs a higher `maxEventTypes`. To build, each on its own:
+    `registration.preferences` vocabulary; address link statuses and mailbox types; the `recipient` role. Logged today: `RequestRecorded`, `RequestStatusChanged`,
+    `MessageDelivered` and `ClientChanged`. To build, each on its own:
     - Found addresses carry no trust: done in `registry.py` (`add_found`, `confirm`, `reject`). Left: the code that finds an
       address and asks the contact to confirm it (a `confirm-address` request).
     - Withhold a send to a found or unregistered address: `registry.withhold_reason()` gives the reason, from the statuses the
@@ -352,10 +337,10 @@ the owner.
     - Filtered event feeds: today one Kafka topic carries everything (9).
 
 93. **One schema for every request and response** (maintainer). `artifacts/forms/trustedsender-request-response.schema.json`: one of
-    the dictionary's 23 actions, that action's parameters, and the answer. No version in the message, and no due date: the system
-    works out `dueAt`. A test keeps the schema and the dictionary equal. The routes are built and tested,
-    not deployed: `request_routes.py` and `code/TrustedSenderService/request_desk.py`, which has the rules for who may ask and who
-    answers. To deploy them: `template.yaml` with `api_parameters.py` (two deploys: the second needs the first one's address and key),
+    the dictionary's 22 actions, that action's parameters, and the answer. No version in the message, and no due date: the system
+    works out `dueAt`. A test keeps the schema and the dictionary equal. The routes are built, tested
+    and deployed: `request_routes.py` and `code/TrustedSenderService/request_desk.py`, which has the rules for who may ask and who
+    answers. How they are deployed: `template.yaml` with `api_parameters.py` (two deploys: the second needs the first one's address and key),
     then `sign_ins.py` for the Host's own sign-in, then `first_request.py`, which sends one request and one response through the API
     and looks for them in the event log. The API was deployed on 2026-12-28 as stack `ts-api`; the Host's sign-in and the first request
     passed there on 2026-12-29. They record and track; nothing carries an action out yet. To build: that step, one action at a time; `answer_days`
@@ -387,7 +372,7 @@ the owner.
     `registration_setup.py` for the parameters and the Host's own pages: a public API with two routes, two Lambdas, the registry's hash
     key in Secrets Manager, and two limits (posts an hour for a visitor, emails a day in all). Not deployed yet. The main API does not
     use the registry yet; when it does it needs this same key (output `AddressHashKeyArn`). Left: a receipt with the registration's id and an unsubscribe link, which the old page
-    promised and nothing sends. Universal unsubscribe has a set without its handler and send template. The dictionary has room for one more placeholder key.
+    promised and nothing sends. Universal unsubscribe has a set without its handler and send template. The dictionary has room for five more placeholder keys.
     Decided (maintainer): only generic pages, forms and templates are in the repo, named by pattern (request, response, notice, report) and
     not by subject; a Host's own versions stay in its private folder, and it may publish them itself. `artifact_id` replaces
     `formVersion` in submissions (4). A form's address stays empty until the API has a route for it; `Code.gs` is the backup.
@@ -433,7 +418,8 @@ the owner.
     - How an operator widens a client's scopes or role: `sign_ins.py` does it for the Host's own sign-in, and logs it. Left: agents,
       Recipients and TrustedSenders, and removing one. No self-service path exists, on purpose.
     - Onboarding and authorization outcomes (client onboarded, key added or revoked, token issued or refused) are not
-      dictionary events. `Onboarding` takes an `on_event` hook that emits plain names; mapping them needs a dictionary patch.
+      dictionary events. `Onboarding` takes an `on_event` hook that emits plain names; `ClientChanged` covers a client that is
+      added, changed or removed (`sign_ins.py` logs it); tokens issued and refused have no event, and the event budget is full (83).
     - `KmsSigner` and `KmsSealer` have not run against real KMS. Package `cryptography` for the Lambda architecture.
 
 ## Event log and stand-up
@@ -506,8 +492,8 @@ the owner.
 27. **Duplicate files still to compare.** The copies of `dynamodb_store.py` and
     `test_sns_intake.py` under `config/implementation_guides/aws/`, which differ from `code/TrustedSenderService/` and
     `code/EmailAnalysis/intake/tests/` (checked 2026-12-17).
-44. **Hard-coded domains.** Gone from code, tests, guides and pages: they say `host.example`, and a real value comes from the environment, a
-    deploy parameter or the private folder. Left: the two comments in the dictionary (a patch, to be approved). Idea (maintainer): start with the landing-page folders, renamed
+44. **Hard-coded domains.** Gone from code, tests, guides, pages and the dictionary: they say `host.example`, and a real value comes from the environment, a
+    deploy parameter or the private folder. Idea (maintainer): start with the landing-page folders, renamed
     `business_domain` and `platform_domain`; another implementer might use one, or a `branded_domain`. It matters: it
     probably changes the party prefixes (`CP_`, `IP_`, possibly `SP_`). Also in the gate config
     (`gate_mailmanager.py`): a named mailbox as recipient, and a `capture` setting for `journal@`, though the journal is out.
