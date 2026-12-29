@@ -148,8 +148,9 @@ yours to do or decide. What future work should know, but nobody has to fix, is u
     outside mailbox and check for `dkim=pass` with our domain, then watch DMARC reports. `gate/ses_identity.py` sets up
     Easy DKIM, MAIL FROM and required TLS; its `test-send` defaults to an address on our own domain, so set `RELEASE_TO` to
     an outside mailbox. It has not been run.
-37. **Rewards-Seeker example** (`code/examples/rewards_seeker/`). In memory, sends nothing. It becomes the working
-    end-to-end example when the AWS resources are up (maintainer: within days). Stand-ins to replace: registry, S3, access
+37. **Examples** (`code/examples/`): where an implementer sets up a scenario and tests it. Each folder is one scenario, and `check.py` runs
+    the tests of every folder there. The first is `inbound_message/`: in memory, sends nothing. It becomes the working end-to-end
+    example when the AWS resources are up. Stand-ins to replace: registry, S3, access
     broker, classifier, reply template. Not modeled: Kafka, preferences.
 40. **Registry: create its table, and finish it.** Built in `code/TrustedSenderService/registry.py`, tested in memory and
     against moto; its table is defined in `config/implementation_guides/aws/sam/template.yaml` (`RegistryTable`), not deployed,

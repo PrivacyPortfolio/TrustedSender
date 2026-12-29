@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""End-to-end inbound example for a Rewards-Seeker agent. Everything is in memory and made up.
+"""Example: one inbound message, from arrival to an agent's reply. Everything is in memory and made up.
 
     python example.py
 
@@ -7,6 +7,12 @@ received -> original stored -> classified -> event with task ID -> agent asks fo
 -> role checked -> working copy -> templated reply (printed, never sent)
 
 Real code from the repo: sns_intake.parse/build_event, TrustedSenderService and the registry (in memory).
+To make a scenario of your own, copy this folder to a new name in code/examples and change it. check.py runs the tests of every
+folder there. Keep to made-up names: this repository is public.
+
+Two roles ask for the message: a "reader", an agent that may open only the working copy of an allowed message, and a
+"reviewer", who may open the original. An implementer names its own roles.
+
 Stand-ins: the S3 bucket, the access broker, the classifier and the reply template.
 """
 import hashlib
@@ -109,8 +115,8 @@ class Pipeline:
         """The access broker: what a role may open, for one task at a time. Every request is logged."""
         entry = self.tasks.get(task)
         allowed = bool(entry) and (
-            (role == "Rewards-Seeker" and version == "working" and entry["action"] == "allow")
-            or (role == "Incident-Responder"))
+            (role == "reader" and version == "working" and entry["action"] == "allow")
+            or (role == "reviewer"))
         self.access_log.append((role, task, version, allowed))
         if not allowed:
             raise PermissionError(f"{role} may not open the {version} version of this task")
@@ -120,34 +126,34 @@ class Pipeline:
 
 def reply_to(message):
     reference = secrets.token_urlsafe(9)  # would be stored against the task; never a private ID
-    return (f"To: {message['From']}\nSubject: Your rewards offer\n\n"
-            f"I am an automated Rewards-Seeker agent acting for the recipient of your message.\n"
-            f"Please send the offer's terms and how to opt out. Our reference: {reference}\n")
+    return (f"To: {message['From']}\nSubject: Your message\n\n"
+            f"I am an automated agent acting for the recipient of your message.\n"
+            f"Please say what you need from us, and by when. Our reference: {reference}\n")
 
 
 def sample(sender, attach=False):
     m = EmailMessage()
-    m["From"], m["To"], m["Subject"] = sender, "me@example.org", "Double points this week"
-    m.set_content("Earn double points until Friday.")
+    m["From"], m["To"], m["Subject"] = sender, "me@example.org", "Weekly update"
+    m.set_content("The update for this week is ready.")
     if attach:
-        m.add_attachment(b"not opened", maintype="application", subtype="octet-stream", filename="offer.bin")
+        m.add_attachment(b"not opened", maintype="application", subtype="octet-stream", filename="update.bin")
     return m.as_bytes(policy=policy.SMTP)
 
 
 def main():
     p = Pipeline()
     shop = p.registry.add_trusted_sender("accepted")
-    p.registry.bind("offers@shop.example", shop, added_by="maintainer")
+    p.registry.bind("news@shop.example", shop, added_by="maintainer")
     p.registry.set_block("spam@bad.example")
-    cases = [("registered", sample("offers@shop.example", attach=True), {}),
-             ("forged", sample("offers@shop.example"), {"dmarcVerdict": "FAIL"}),
+    cases = [("registered", sample("news@shop.example", attach=True), {}),
+             ("forged", sample("news@shop.example"), {"dmarcVerdict": "FAIL"}),
              ("stranger", sample("hello@new.example"), {}),
              ("blocked", sample("spam@bad.example"), {})]
     for number, (name, original, verdicts) in enumerate(cases):
         task = p.receive(f"m{number}", original, verdicts)
         print(f"{name}: {p.tasks[task]['action']} ({p.tasks[task]['reason']})")
         try:
-            message = p.fetch("Rewards-Seeker", task)
+            message = p.fetch("reader", task)
         except PermissionError as e:
             print(f"  refused: {e}")
             continue

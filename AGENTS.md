@@ -32,6 +32,7 @@ The dictionary lint reports 0 errors. Keep it that way, and do not silence the l
 |---|---|---|
 | `code/data-dictionary/` | Vocabulary, linter, manifests | Under review; change it only with a patch and `dictpatch.py`. No `-draft` versions |
 | `code/TrustedSenderService/` | Event processor, store, forwarder, publisher | Tested against mocks only |
+| `code/examples/` | Scenarios to copy: each folder is one, and its tests run with the checks | One so far, in memory |
 | `code/TransFormeR/` | Renders forms from schemas; keeps versions of pages, forms and templates; drafts TrustedSender versions of them | Tested |
 | `code/EmailAnalysis/` | Mail intake, comparison, TLS audit | Partly tested; see `README.md`, Status |
 | `docs/acceptance-standards.md` | Ten checks the system must pass, each with a test and a status | Keep the status current when a test lands |

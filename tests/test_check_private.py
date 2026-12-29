@@ -158,7 +158,7 @@ class Repository(unittest.TestCase):
         self.assertNotEqual(code, 0)
         self.assertIn("b.md: your private word on line 2 of patterns.txt, at line 1", out)
         self.assertNotIn("00123456", out)
-        self.commit("b.md", "mrn 12 and éé")                                                   # capitals count, and so do accents
+        self.commit("b.md", "mrn 1234567 and éé")                                                   # capitals count, and so do accents
         self.assertIn(("b.md", "your private word on line 4 of patterns.txt, at line 1"), cp.in_repository(self.root))
         self.assertNotIn("line 2 of", str(cp.in_repository(self.root)))
 
