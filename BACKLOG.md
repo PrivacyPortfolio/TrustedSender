@@ -388,6 +388,20 @@ the owner.
     the Host, the System or an agent may supply it, and anything else is refused. Not built: a template that an agent answers with. A response links to personal information and does not attach it: an attachment can be
     passed on to someone it was not meant for. A link needs its own check of who opens it, and an end date.
     Older backlog items and docstrings use "maintainer" and "owner" in the old way; change them only when they are edited anyway.
+96. **The three ways to unsubscribe** (maintainer): *one-click*, the link in a message (RFC 8058); *general*, a page for everybody else; *universal*, for
+    registered TrustedSenders only, with a single-use link sent to the contact address. Built and tested, not deployed: `unsubscribe.py`,
+    `unsubscribe_handler.py`, and `stops.py`, which is asked before a message is sent. The example is `code/examples/unsubscribe`. There is no
+    Resubscribe: registering again and confirming the address is the way back, and lifts a stop that came from an unsubscribe. To build:
+    - The deployment: a template, `package_lambda.py`, a limits table. The registry table and hash key are those of `ts-registration`.
+    - The pages: both universal pages and the general page need their `artifact-id`, and their schemas `artifactId` in place of `formVersion`.
+      The general page needs a set of its own.
+    - Everything that sends to others has to go through `Unsubscribe.send`. Today nothing does: `send_one.py` sends to own domains only.
+    - Check with a real message that SES signs both List-Unsubscribe headers, as RFC 8058 requires.
+    - The universal page answers a little later when it has an email to send, which could show who is registered. Send from a queue.
+    - A TrustedSender whose registration ended can still sign in to the API until the Host revokes the sign-in (`sign_ins.py`).
+    - A registration made by hand, without a form, has no contact address on record, so its contact cannot use the universal page.
+    To decide (*maintainer*): a signed-in TrustedSender can also send the `Unsubscribe` action to the API. It waits for the Host to accept it, like any other
+    request. Carry it out at once, or take the action away.
 
 ## API, authentication and policy
 

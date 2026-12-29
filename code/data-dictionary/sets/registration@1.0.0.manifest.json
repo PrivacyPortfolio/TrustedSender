@@ -39,8 +39,8 @@
     "intake": {
       "version": "1.0.0",
       "path": "code/TrustedSenderService/registration_intake.py",
-      "artifact_id": "01a2c279-5b7b-745e-b41f-4984336b8e90",
-      "sha256": "3c423c40ef371a79177d2797da42f692798bceeae7326588431fd64e41246f73"
+      "artifact_id": "01a2c2e9-b504-73a6-bbe8-9a600391ebc5",
+      "sha256": "f49d1ddf001aa49a96b781250e1a3afe22360bee5f0801d7e5e2a285ed2ba485"
     },
     "sendTemplate": {
       "version": "1.0.0",
@@ -51,8 +51,8 @@
     "verification": {
       "version": "1.0.0",
       "path": "code/TrustedSenderService/verification.py",
-      "artifact_id": "01a2c279-5b7b-724e-92fa-116ec9ac2dfe",
-      "sha256": "4f0e959b09fa385525253bab9969540ba306eb78418f708e946bef4c9ed1c2e0"
+      "artifact_id": "01a2c2ea-0588-710f-af52-9ccce81a83eb",
+      "sha256": "271183da536ddd1ca4139bd2bb5c4e30fd6a92ac41283511846acee3955fee6b"
     },
     "confirmPage": {
       "version": "1.0.0",
@@ -72,6 +72,12 @@
       "path": "code/FormIntake/Code.gs",
       "artifact_id": "01a2bef5-bb74-705a-8a31-5c96b8912975",
       "sha256": "078aba64f448e49ed457953a66568f2156217b9d1ce3684b73bef9f9b16b2141"
+    },
+    "stops": {
+      "version": "1.0.0",
+      "path": "code/TrustedSenderService/stops.py",
+      "artifact_id": "01a2c2e9-b505-736e-a38d-a322e8c4613f",
+      "sha256": "2e76aa5bf135d825e7d969ac41d8d70265c7c5da165f252f84871ca1459f7493"
     },
     "dictionary": {
       "version": "6.0.0",

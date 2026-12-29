@@ -89,4 +89,6 @@ class Verification:
             self.items.put((f"VERIFY#{key}", "USED", {"at": _text(self.clock())}), new=True)
         except rg.Exists:
             return False
+        # the limit on sending protects a mailbox from strangers; its owner has just answered, and may register again within the hour
+        self.items.put((f"IDN#{self.intake.registry.find(self._address(tsid))}", "VSENT", {"at": ""}))
         return True

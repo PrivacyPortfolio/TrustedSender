@@ -1,0 +1,18 @@
+{
+  "message_type": "template:universal-unsubscribe-request@1.0.0",
+  "kind": "template",
+  "requires": {
+    "dictionary": "^6.0.0"
+  },
+  "files": {
+    "template": "../../../artifacts/templates/universal-unsubscribe-request.html"
+  },
+  "keys": {
+    "CP_org_name": "host",
+    "CP_domain": "host",
+    "CP_contact_email": "host",
+    "R_resource_url": "system",
+    "M_message_uuid": "system",
+    "M_message_type": "system"
+  }
+}

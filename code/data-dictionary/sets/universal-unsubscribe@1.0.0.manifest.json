@@ -1,5 +1,5 @@
 {
-  "$comment": "Pilot set. Draft. Two pages, as in docs/unsubscribe-token-options.md option A: the page asks for the registered email address and a single-use link is sent; the confirm page reads the token from the link and acts only when its button is pressed. The schema, UI and pages now describe the same form (BACKLOG item 29). Paths are from the repo root.",
+  "$comment": "Draft. For registered TrustedSenders only: the page that asks for a link, the email with the link, the page behind it, and what ends the registration. The link works once and only its button does anything. The pages and the schema are not yet marked with their artifact id. The handler is not deployed.",
   "set": "universal-unsubscribe",
   "version": "1.0.0",
   "status": "draft",
@@ -36,6 +36,30 @@
       "servedAs": "generic_form_submission_handler.js",
       "sha256": "39d3ec83eb1ecc584251d4b2abab1e892179efa5aa90984e9ed518fdd616295e",
       "artifact_id": "01a2beff-dff6-7fb0-a331-8e79cde6f20b"
+    },
+    "sendTemplate": {
+      "version": "1.0.0",
+      "path": "artifacts/templates/universal-unsubscribe-request.html",
+      "artifact_id": "01a2c2e9-b539-7624-a8cc-739f76dbef0d",
+      "sha256": "c81a18f52f3c17313a5911b2ff9571055c99f94bc8af793d286d8df6335ebd08"
+    },
+    "handler": {
+      "version": "1.0.0",
+      "path": "code/TrustedSenderService/unsubscribe_handler.py",
+      "artifact_id": "01a2c2e9-b53a-7e41-bea7-2986e4fc5fb1",
+      "sha256": "0354f065125c127aca8916828e41eeec0ca996295271038c8e849affe5984ca4"
+    },
+    "unsubscribe": {
+      "version": "1.0.0",
+      "path": "code/TrustedSenderService/unsubscribe.py",
+      "artifact_id": "01a2c2e9-b53a-7c27-b0f8-610876d6170b",
+      "sha256": "6cf8ac7f32cf4455cd69d377f27965ccaa4728ad32de8ae9e2408a4a02baee03"
+    },
+    "stops": {
+      "version": "1.0.0",
+      "path": "code/TrustedSenderService/stops.py",
+      "artifact_id": "01a2c2e9-b505-736e-a38d-a322e8c4613f",
+      "sha256": "2e76aa5bf135d825e7d969ac41d8d70265c7c5da165f252f84871ca1459f7493"
     },
     "dictionary": {
       "version": "6.0.0",

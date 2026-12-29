@@ -5,12 +5,14 @@
 
 One Registry, two stores: MemoryItems for tests and examples, DynamoItems for one DynamoDB table
 (partition key `pk`, sort key `sk`). This table is separate from the event log: it changes over time and holds
-personal data. Email addresses only, for now. Changes are not yet recorded as events.
+personal data. Phone numbers (+ and the country code) are kept only so that a request to stop can be honored; senders are looked
+up by email address. Changes are not yet recorded as events.
 """
 from __future__ import annotations
 
 import hashlib
 import hmac
+import json
 import re
 import secrets
 import unicodedata
@@ -38,6 +40,20 @@ def normalize_email(address: str) -> str:
         raise ValueError("not an email address")
     local, domain = value.split("@")
     return local + "@" + domain.encode("idna").decode("ascii")
+
+
+_PHONE = re.compile(r"\+[1-9][0-9]{6,14}")
+
+
+def normalize(contact: str) -> tuple[str, str]:
+    """(kind, value): a phone number if it starts with +, else an email address. ValueError if it is neither."""
+    value = contact.strip()
+    if value.startswith("+") and "@" not in value:
+        value = re.sub(r"[\s().-]", "", value)
+        if not _PHONE.fullmatch(value):
+            raise ValueError("not a phone number")
+        return "phone", value
+    return "email", normalize_email(value)
 
 
 def now() -> str:
@@ -127,7 +143,8 @@ class Registry:
 
     # -- addresses
     def _lookup_key(self, address):
-        digest = hmac.new(self.key, b"email\0" + normalize_email(address).encode(), hashlib.sha256).hexdigest()
+        kind, value = normalize(address)
+        digest = hmac.new(self.key, kind.encode() + b"\0" + value.encode(), hashlib.sha256).hexdigest()
         return f"LOOKUP#{self.key_id}#{digest}"
 
     def find(self, address):
@@ -139,10 +156,10 @@ class Registry:
         if found:
             return found
         identifier_id = "idn_" + idmint._b32(secrets.token_bytes(16))
+        kind, value = normalize(address)
         try:
             self.items.put((self._lookup_key(address), "-", {"identifier_id": identifier_id}),
-                           (f"IDN#{identifier_id}", "-", {"kind": "email", "value": normalize_email(address),
-                                                          "blocked": False}), new=True)
+                           (f"IDN#{identifier_id}", "-", {"kind": kind, "value": value, "blocked": False}), new=True)
         except Exists:  # someone else created it first
             return self.find(address)
         return identifier_id
@@ -180,6 +197,19 @@ class Registry:
     def status(self, tsid):
         link = self._root(tsid)
         return self.items.get(f"TS#{tsid}", f"REG#{link['registration_id']}")["status"]
+
+    def registrations_of(self, contact) -> list[str]:
+        """The trusted-sender-ids that have this address as their contact address and have not ended. An address that is only linked to
+        a TrustedSender, such as a colleague's or a provider's, is not the contact and cannot end anything."""
+        identifier_id = self.find(contact)
+        entities = {b["entity_id"] for b in self._current(identifier_id, now())} if identifier_id else ()
+        found = []
+        for entity_id in sorted(entities):
+            tsid = self.items.get(f"ENT#{entity_id}", "-")["trusted_sender_id"]
+            submission = self.submission_of(tsid)
+            if submission and self.status(tsid) != "revoked" and self.find(json.loads(submission["payload"])["contactEmail"]) == identifier_id:
+                found.append(tsid)
+        return found
 
     def entity_of(self, tsid):
         return self._root(tsid)["entity_id"]
