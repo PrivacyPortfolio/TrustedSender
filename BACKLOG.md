@@ -447,6 +447,27 @@ the owner.
     - Nothing tells a TrustedSender that the Host is about to use a new intermediary, so that they can object first.
     - Of such an agreement the System does not cover: purposes, retention and deletion (`RequestDeletion` is a placeholder), audits, and what an
       intermediary does by itself.
+101. **From an event to an action: one pattern** (maintainer). AGENTS.md has the five steps. Built, not deployed: the map (`eventActions`,
+    dictionary 8.1.0), its check (`event_actions.py`), and the report of what the code does (`coverage.py`). Left:
+    - Step 4, asking a preference. The first action that needs it is an agent reading a message; `message_reader.py` asks `agents-read-body` by
+      itself today. The values to add are a default and "ask": me, or us together (maintainer). It needs an order from strict to loose (98).
+    - A check for stop words, health information among them, that makes a message `restrict` (74). It comes first (maintainer). A match has to be
+      remembered when the message is held, because a release opens it to agents. No match proves nothing.
+    - Which analysis of a message runs by itself, and for which senders: not decided (maintainer). The more a check reveals, and to more people,
+      the less it should run by itself.
+    - Due dates: nothing acts when one passes, and nothing tells a TrustedSender that something waits for them.
+    - `ContactReacted` has no meaning and nothing logs it: define it or take it out.
+102. **Complaints.** Built, not deployed: `complaints.py`; the example is `code/examples/report_phishing`. A phishing complaint about a message holds
+    all mail from that From address at once, and only a person of the Host's, or a TrustedSender or Recipient who complained, ends it. Any other
+    complaint is recorded and answered. Left:
+    - To deploy: the classify step has to be updated with the API, because it notes who sent a message. One that was classified before has to be
+      classified again before it can be reported.
+    - It holds an address, not a domain or messages that look alike. A sender who changes the address gets past it.
+    - "Done" ends the hold. Whoever finds that it was phishing has to block the address first; nothing reminds them.
+    - Whatever delivers mail to a person's mailbox has to ask `message_state.py`. Nothing does, because delivery is not built (74).
+    - Nothing tells the owner that a complaint waits, and nothing gives a TrustedSender the event-id of a message that was forged in their name.
+    - A Recipient can report any message whose event-id they know, because no event says whose mailbox it was for.
+    - The hash of an address changes with the registry's key, so a hold does not outlast a new key.
 
 ## API, authentication and policy
 

@@ -98,6 +98,19 @@ class DecisionTests(StepBase):
             self.assertEqual((states.now(eid), states.latest(eid)["event_id"]), (want, logged[-1]))
         self.assertEqual((logged[0], logged[3], len(set(logged))), (logged[1], logged[4], 3))        # asked again: the same event; changed back: a new one
 
+    def test_the_decision_keeps_who_sent_it_as_a_hash_and_makes_nobody_known(self):
+        states, two = message_state.MessageStates(reg.MemoryItems()), b"From: a@example.org\r\nFrom: b@example.org\r\nSubject: s\r\n\r\nbody\r\n"
+        found = []
+        for raw in (ttc.signed(f"A <{ALLOWED}>", "example.org"), ttc.msg(ALLOWED.upper()), ttc.signed(UNKNOWN, "unknown.test"), two):
+            eid, _ = self.receive(raw)
+            step = self.step()
+            step._states = states
+            step.process(eid)
+            found.append(states.latest(eid)["sender"])
+        self.assertEqual((found[0], found[3], len(set(found))), (found[1], "", 3))           # one address, one hash, however it is written
+        self.assertNotIn("@", "".join(found))
+        self.assertEqual(self.registry.items.items, {})                                        # a stranger who writes stays a stranger
+
     def test_unknown_sender_is_held(self):
         eid, _ = self.receive(ttc.signed(UNKNOWN, "unknown.test"))
         ev = self.classified(self.step().process(eid))["evidence"]

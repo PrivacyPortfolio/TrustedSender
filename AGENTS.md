@@ -1,7 +1,7 @@
 # AGENTS.md
 
 For AI agents reading or changing this repository. Curated by Claude at the maintainer's request.
-Last reviewed: 2026-12-14.
+Last reviewed: 2026-12-30.
 
 ## What this is
 
@@ -71,6 +71,24 @@ registered and given a role.
 
 An agent is judged by the role it holds, never by its name, its address or what it says about itself. TrustedSenders and other
 parties have the same boundary on their side.
+
+## Adding an event, action, preference or route
+
+One pattern, so that nothing is built by hand each time (maintainer):
+
+1. Record the event (`process_event`).
+2. Look up what can be asked about it: `eventActions` in the dictionary, checked by `event_actions.py`.
+3. Check what no preference can change: the state of the message, stops, limits, and the role of whoever asks.
+4. Ask the preference that governs the action: yes, no, or ask a person or their agent. Not built: no row names a preference yet, and a row
+   that does is refused.
+5. Carry it out and log what came of it.
+
+A preference can permit an action. It never gives the authority for it: a role or an approved request does.
+
+So a patch that adds one of these also adds its row, the code that carries it out and its tests, or an item in `BACKLOG.md` that says what
+is left. A row goes into `eventActions` only together with the code. Every action is asked for at `/trusted-sender/action`, so a new one
+needs no route. `python check.py` prints lines that begin with `built`: what the code really logs, carries out, asks and serves
+(`code/data-dictionary/coverage.py`). They are advice, and the place to look before saying that something works.
 
 ## Conventions
 

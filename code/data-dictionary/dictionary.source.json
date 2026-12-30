@@ -1,6 +1,6 @@
 {
   "$comment": "Source of truth. Placeholder keys are GENERATED from this file by dictlint.py; never hand-edit a generated list. Semver: MINOR = additions, MAJOR = removal/rename/meaning change, PATCH = wording. Released keys are deprecated, never repurposed.",
-  "dictionaryVersion": "8.0.0",
+  "dictionaryVersion": "8.1.0",
   "budget": {
     "maxPlaceholderKeys": 96,
     "maxEventTypes": 32,
@@ -793,7 +793,7 @@
           "action": "FileComplaint"
         }
       },
-      "description": "about = message | decision. For a message, complaint = spam | phishing | inappropriate | other. For a decision, false-positive | missed-threat | other."
+      "description": "about = message | decision. For a message, event_id = its EmailReceived event and complaint = spam | phishing | inappropriate | other. For a decision, event_id = the MessageClassified event and complaint = false-positive | missed-threat | other. A TrustedSender can complain only about mail from an address it confirmed as its own."
     },
     "ReleaseMessage": {
       "params": [
@@ -1303,6 +1303,15 @@
         "replace placeholderEntities.Party.attributes.channel_preferences.description",
         "replace placeholderEntities.Party.$comment",
         "replace idKinds.trusted-sender-id.exposure"
+      ]
+    },
+    {
+      "version": "8.1.0",
+      "changes": [
+        "Merged event-actions.patch.json: 3 change(s).",
+        "add eventActions",
+        "replace actions.FileComplaint.description",
+        "replace requests.whilePending"
       ]
     }
   ],
@@ -2454,7 +2463,7 @@
         "next": []
       }
     },
-    "whilePending": "The Maintainer's decision stands while a request is open. The exception is a phishing complaint, which holds similar mail at once."
+    "whilePending": "The Maintainer's decision stands while a request is open. The exception is a phishing complaint, which holds similar mail at once: all mail from the same address, until the complaint is refused, withdrawn or done."
   },
   "messageKinds": {
     "$comment": "Not placeholders. What sort of message this is, judged from its headers, its structure and then its subject. Only 'personal' can be an answer to a request.",
@@ -2534,5 +2543,30 @@
       "maintainer": "Maintainer, of an installation. 'repository maintainer', of this repository.",
       "trusted (of a person)": "'Trusted address'. Trust attaches to an address, never to a person."
     }
+  },
+  "eventActions": {
+    "$comment": "Not placeholders. For each event, the actions that somebody can ask for about it by its event_id. 'when' = the parameters for which the row holds. 'preference' = the registration.preferences name that governs the action, or null if none does. An event that is not here offers none. A row belongs here only when code carries the action out.",
+    "EmailReceived": [
+      {
+        "action": "ReleaseMessage",
+        "preference": null
+      },
+      {
+        "action": "FileComplaint",
+        "when": {
+          "about": "message"
+        },
+        "preference": null
+      }
+    ],
+    "MessageClassified": [
+      {
+        "action": "FileComplaint",
+        "when": {
+          "about": "decision"
+        },
+        "preference": null
+      }
+    ]
   }
 }

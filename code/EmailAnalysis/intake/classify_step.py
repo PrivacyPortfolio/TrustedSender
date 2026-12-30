@@ -151,7 +151,8 @@ class ClassifyStep:
                  **{f: rec[f] for f in CARRIED if f in rec}}
         receipt = self._svc.process_event(event, principal=tss.Principal(self._entity, "system"))
         if self._states:
-            self._states.decided(received_id, number, receipt["event_id"], decision.action, sha)
+            self._states.decided(received_id, number, receipt["event_id"], decision.action, sha,
+                                 self._registry.sender_key(address) if address else "")
         self._log({"level": "info", "msg": "message_classified_logged", "eventId": receipt["event_id"],
                    "status": receipt["status"], "action": decision.action, "reasonCode": decision.reason_code,
                    "emailReceivedEventId": received_id})

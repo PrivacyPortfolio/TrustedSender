@@ -166,6 +166,11 @@ class Registry:
         digest = hmac.new(self.key, kind.encode() + b"\0" + value.encode(), hashlib.sha256).hexdigest()
         return f"LOOKUP#{self.key_id}#{digest}"
 
+    def sender_key(self, address) -> str:
+        """The same for every message from an address, and useless without the key. Unlike an identifier it needs no row, so asking for it
+        does not make an unknown sender known."""
+        return self._lookup_key(address).removeprefix("LOOKUP#")
+
     def find(self, address):
         row = self.items.get(self._lookup_key(address), "-")
         return row["identifier_id"] if row else None

@@ -117,6 +117,23 @@ class Trimmed(unittest.TestCase):
         self.assertEqual(set(D["eventAuthorization"]["events"]), set(D["events"]))
 
 
+class EventActions(unittest.TestCase):
+    ROWS = [(event, row) for event, rows in D["eventActions"].items() if not event.startswith("$") for row in rows]
+
+    def test_every_row_names_what_exists_and_an_action_that_can_say_which_event(self):
+        self.assertTrue(self.ROWS)
+        for event, row in self.ROWS:
+            self.assertIn(event, D["events"])
+            self.assertIn("event_id", D["actions"][row["action"]]["params"], row)
+            self.assertLessEqual(set(row.get("when", {})), set(D["actions"][row["action"]]["params"]), row)
+
+    def test_every_row_says_which_preference_governs_it_or_that_none_does(self):
+        for event, row in self.ROWS:
+            self.assertIn("preference", row, event)
+            if row["preference"] is not None:
+                self.assertIn(row["preference"], D["registration"]["preferences"])
+
+
 class TakingOut(unittest.TestCase):
     def test_a_path_is_removed_and_reported_as_a_removal(self):
         d = {"a": {"b": 1, "c": 2}, "top": {}}

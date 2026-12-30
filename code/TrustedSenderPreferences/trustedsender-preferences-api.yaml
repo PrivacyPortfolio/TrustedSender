@@ -185,7 +185,9 @@ paths:
         holds decides which actions they may ask for. The answer says where the request stands; a request that somebody
         has to decide is answered as open, and changes later. A TrustedSender's own LimitProcessing is an instruction, so it is
         in force when it is answered, with status accepted and outcome applied, until they withdraw it. An intermediary that the
-        Host does not list is 400 not_listed.
+        Host does not list is 400 not_listed. A FileComplaint names the event that it is about. One about phishing in a message holds
+        all mail from the same address at once, until the Host refuses it or says that it is done, or whoever complained takes it back.
+        An agent of the Host cannot end it.
       parameters:
         - {name: Idempotency-Key, in: header, required: true, schema: {type: string, minLength: 1, maxLength: 200, pattern: "^[\\x21-\\x7e]+$"}}
         - {name: X-Context-Id, in: header, required: false, description: "The workflow this belongs to.", schema: {type: string, format: uuid}}
