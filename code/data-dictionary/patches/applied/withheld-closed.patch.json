@@ -1,0 +1,4 @@
+{
+  "$comment": "Nothing the System sends goes to an address that a phishing complaint closed (maintainer, 2026-12-30).",
+  "events.SendWithheld.meaning": "A message, or its copy to one recipient, was not sent. to-identifier = the recipient, by internal id. reason = suppressed | preference | no-agreement | not-templated | unconfirmed-address | unregistered-address | limit | closed. preference = the registration.preferences name, when reason is preference. closed = a phishing complaint closed the address. causeEventId = the event that explains it. It is a choice made before sending, never a delivery failure."
+}

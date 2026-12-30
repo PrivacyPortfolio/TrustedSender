@@ -1,0 +1,4 @@
+{
+  "$comment": "Whoever marks a message as spam gets nothing more at all, until they contact the Host or register again (maintainer, 2026-12-30).",
+  "events.SuppressionChanged.meaning": "The owner's own mail to an address was stopped or resumed. After an unsubscribe, a complaint or a bounce it is resumed when somebody registers the address again and submits the confirm form that the emailed link opens. The Host in person can resume any. A stop for a complaint, a bounce or by the owner covers the messages of the Program too; one for an unsubscribe does not. identifier = the address, by internal id. change = stopped | resumed. scope = all | the channel. reason = owner | bounce | complaint | unsubscribe | unconfirmed-address. causeEventId = the event that led to it. When a person or agent asks for the change, the API first checks that they hold change-mail-policy."
+}

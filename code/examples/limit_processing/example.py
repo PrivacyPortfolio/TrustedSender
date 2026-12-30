@@ -19,6 +19,7 @@ for folder in ("TrustedSenderPreferences", "TrustedSenderService"):
 import idmint
 import limit_routes
 import limits
+import message_state
 import registration_intake
 import registry
 import request_desk
@@ -70,9 +71,9 @@ class Installation:
         desk = request_desk.RequestDesk(service, items, self.host, self.system, dictionary["requests"]["statuses"], registry=people,
                                         limits=kept, clock_ms=service._clock)
         self.api = Router([*request_routes.OPERATIONS, *limit_routes.OPERATIONS], Deps(service, None, None, desk=desk, limits=kept))
-        self.sending, self.provider, self.calls = unsubscribe.Unsubscribe(people, service, self.system, limits=kept), MailProvider(), 0
+        self.sending, self.provider, self.calls = unsubscribe.Unsubscribe(people, service, self.system, limits=kept, states=message_state.MessageStates(items)), MailProvider(), 0
         self.adapter = transport_adapter.SesAdapter("us-east-1", "tls", transport_adapter.InMemoryStore(), client=self.provider,
-                                                    capture_bcc="capture@host.example", is_suppressed=lambda address: False)
+                                                    capture_bcc="capture@host.example")
 
     def call(self, who, method, path, body=None, query=None):
         """What API Gateway would pass on. The authorizer has already worked out who is calling."""

@@ -13,8 +13,11 @@ import jsonschema
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # the code under test
 import confirm_handler
+import message_state
 import registration_handler as rh
 import registration_intake as ri
+import registry as rg
+import stops
 import test_registration_intake as base
 import transport_adapter as ta
 import trusted_sender_service as tss
@@ -197,14 +200,33 @@ class Registration(unittest.TestCase):
         self.assertEqual([ln["msg"] for ln in self.lines], ["registration_from_a_page_we_did_not_publish"])
         self.assertEqual(len(self.outbox), 1)
 
+    def check(self):
+        self.states = message_state.MessageStates(rg.MemoryItems())
+        return stops.Stops(self.intake.registry, self.intake.service, self.intake.entity, states=self.states)
+
+    def test_a_closed_address_gets_no_link_and_the_page_says_the_same(self):
+        class Adapter:
+            capture_bcc, channel, vendor = "capture@host.example", "email", "ses"
+
+            def send(self, request):
+                raise AssertionError("it was sent")
+        self.checks.send = rh.ses_send(Adapter(), self.intake.service, "trustedsender@host.example", self.intake.entity, "us-east-1", self.check())
+        sender = self.intake.registry.sender_key("lee@shop.example")
+        self.states.decided("m", 1, "e", "allow", "r", sender)
+        self.states.close("m", "01a2c000-0000-7000-8000-0000000000aa")
+        answers = [self.handle(post(json.dumps({**base.payload("legal"), "artifactId": self.artifact, "contactEmail": to}))) for to in ("lee@shop.example",) * 2]
+        self.assertEqual([(a["statusCode"], a["body"]) for a in answers], [(200, '{"ok": true}')] * 2)
+        kinds = [e["type"] for e in self.store._events.values()]
+        self.assertEqual((kinds.count("SendWithheld"), kinds.count("VerificationSent"), kinds.count("EmailSent")), (1, 0, 0))
+
     def test_the_send_is_logged_with_the_template_it_was_made_from(self):
         class Adapter:
-            capture_bcc, requests = "capture@host.example", []
+            capture_bcc, requests, channel, vendor = "capture@host.example", [], "email", "ses"
 
             def send(self, request):
                 self.requests.append(request)
                 return ta.SendReceipt(request.task_id, request.message_id, "0100abc-000000", "ses")
-        self.checks.send = rh.ses_send(Adapter(), self.intake.service, "trustedsender@host.example", self.intake.entity, "us-east-1")
+        self.checks.send = rh.ses_send(Adapter(), self.intake.service, "trustedsender@host.example", self.intake.entity, "us-east-1", self.check())
         self.handle(post(json.dumps({**base.payload("legal"), "artifactId": self.artifact})))
         [request] = Adapter.requests
         self.assertEqual((request.to, bool(request.html), bool(request.text)), (["lee@shop.example"], True, True))
@@ -225,7 +247,7 @@ class Registration(unittest.TestCase):
         import dynamodb_store
         import registry
         from moto import mock_aws
-        env = {"AWS_ACCESS_KEY_ID": "x", "AWS_SECRET_ACCESS_KEY": "x", "AWS_DEFAULT_REGION": "us-east-1", "REGISTRY_TABLE": "registry", "EVENTS_TABLE": "events",
+        env = {"AWS_ACCESS_KEY_ID": "x", "AWS_SECRET_ACCESS_KEY": "x", "AWS_DEFAULT_REGION": "us-east-1", "REGISTRY_TABLE": "registry", "REQUESTS_TABLE": "requests", "EVENTS_TABLE": "events",
                "SEND_STORE_TABLE": "sends", "SYSTEM_ENTITY_ID": self.intake.entity, "ALLOWED_ORIGIN": SITE, "HASH_KEY_SECRET": "address-key", "LIMITS_TABLE": "limits", "VISITOR_HOURLY": "2", "TOTAL_DAILY": "9", "CONFIG_SET": "tls", "MANIFESTS_PATH": MANIFESTS,
                "DICTIONARY_PATH": os.path.join(ROOT, "code", "data-dictionary", "dictionary.source.json"), "CONFIRM_URL": SITE + "/registration-confirm.html",
                "KNOWN_ARTIFACTS": self.artifact, "HOST_VALUES": json.dumps(vf.MADE_UP_HOST), "SENDER": "trustedsender@host.example", "CAPTURE_BCC": "capture@host.example"}
@@ -233,6 +255,7 @@ class Registration(unittest.TestCase):
             db, ses = boto3.client("dynamodb"), boto3.client("sesv2")
             dynamodb_store.create_table(db, "events")
             registry.DynamoItems.create_table(db, "registry")
+            registry.DynamoItems.create_table(db, "requests")
             db.create_table(TableName="sends", BillingMode="PAY_PER_REQUEST", AttributeDefinitions=[{"AttributeName": "pk", "AttributeType": "S"}],
                             KeySchema=[{"AttributeName": "pk", "KeyType": "HASH"}])
             db.create_table(TableName="limits", BillingMode="PAY_PER_REQUEST", AttributeDefinitions=[{"AttributeName": "pk", "AttributeType": "S"}],

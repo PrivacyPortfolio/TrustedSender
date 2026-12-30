@@ -27,6 +27,8 @@ class Scenario(unittest.TestCase):
         asked = host.report(host.person, odd)[1]
         self.assertEqual(host.answer(host.person, asked["requestId"], "done")[1]["status"], "done")
         self.assertEqual([host.states.now(m) for m in (odd, host.arrives(example.SUPPLIER, "two"))], ["block", "block"])
+        self.assertEqual(host.writes(example.SUPPLIER, example.OTHER), [example.OTHER])
+        self.assertEqual(host.writes(example.SUPPLIER), [])
 
     def test_the_log_shows_it_and_neither_an_address_nor_the_reason_given(self):
         out = io.StringIO()

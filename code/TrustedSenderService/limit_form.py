@@ -16,6 +16,7 @@ from datetime import datetime, timedelta, timezone
 
 import idmint
 import registry as rg
+import stops
 import trusted_sender_service as tss
 from unsubscribe import Rejected, _known, _text
 
@@ -72,7 +73,10 @@ class LimitForm:
         message = template_render.message(manifest, template, host=self._host, system={
             "R_resource_url": f"{self._url}#token={token}", "M_message_uuid": message_id, "M_message_type": manifest["message_type"]})
         self._items.put((f"LIMITLINK#{ut.token_hash(token)}", "-", {"identifier_id": identifier, "expires_at": _text(now + LIFETIME)}), new=True)
-        self._send({"to": address, "message_id": message_id, **message})
+        try:
+            self._send({"to": address, "message_id": message_id, **message})
+        except stops.Withheld:                                        # the page says the same as ever
+            return
         self._items.put((f"IDN#{identifier}", "LSENT", {"at": _text(now)}))
         self._submitted(f"limit-link:{ut.token_hash(token)}", page, identifier)
 

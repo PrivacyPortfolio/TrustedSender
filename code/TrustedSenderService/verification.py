@@ -17,6 +17,7 @@ from datetime import datetime, timedelta, timezone
 
 import idmint
 import registry as rg
+import stops
 import trusted_sender_service as tss
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -59,9 +60,10 @@ class Verification:
 
     def request(self, tsid):
         """True if a message was handed to send()."""
-        if self.intake.registry.status(tsid) != "pending":
+        status, address, now = self.intake.registry.status(tsid), self._address(tsid), self.clock()
+        # somebody who is registered and whose mail was stopped asks for it again in the same way
+        if status != "pending" and not (status == "accepted" and self.intake.stops.stopped(address)):
             return False
-        address, now = self._address(tsid), self.clock()
         pk = f"IDN#{self.intake.registry.find(address)}"
         last = self.items.get(pk, "VSENT")
         if last and _text(now - RESEND_AFTER) < last["at"]:
@@ -70,7 +72,11 @@ class Verification:
         message = self._message(token)                      # before anything is stored: a template that cannot be filled in changes nothing
         self.items.put((f"VERIFY#{_hash(token)}", "-",
                         {"trusted_sender_id": tsid, "expires_at": _text(now + LIFETIME)}), new=True)
-        rfc_message_id = self.send({"to": rg.normalize_email(address), **message})
+        try:
+            rfc_message_id = self.send({"to": rg.normalize_email(address), **message})
+        except stops.Withheld:                             # a closed address. The page says the same as ever, and the limit on trying again counts
+            self.items.put((pk, "VSENT", {"at": _text(now)}))
+            return False
         self.items.put((pk, "VSENT", {"at": _text(now)}))
         self.intake._log("VerificationSent", tsid, _hash(token), {"rfcMessageId": rfc_message_id} if rfc_message_id else {})
         return True

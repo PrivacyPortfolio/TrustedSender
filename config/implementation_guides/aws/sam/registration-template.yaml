@@ -31,6 +31,7 @@ Parameters:
     AllowedPattern: '^[A-Za-z0-9_-]{1,64}$'
     Description: The SES configuration set that requires TLS
   RegistryTableName: {Type: String, Description: "RegistryTableName, an output of the API stack"}
+  RequestsTableName: {Type: String, Description: "RequestsTableName, an output of the API stack"}
   EventsTableName: {Type: String, Description: "EventsTableName, an output of the events-table stack"}
   SendStoreTableName: {Type: String, Description: "SendStoreTableName, an output of the send-store stack"}
   SystemEntityId:
@@ -101,6 +102,11 @@ Resources:
                 Effect: Allow
                 Action: [dynamodb:PutItem, dynamodb:GetItem]
                 Resource: !Sub "arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${EventsTableName}"
+              - Sid: ClosedAddresses            # asked before anything is sent. Only these rows, by the hash of an address
+                Effect: Allow
+                Action: dynamodb:Query
+                Resource: !Sub "arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${RequestsTableName}"
+                Condition: {"ForAllValues:StringLike": {"dynamodb:LeadingKeys": ["SENDER#*"]}, "Null": {"dynamodb:LeadingKeys": "false"}}
               - Sid: SendStore
                 Effect: Allow
                 Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:UpdateItem, dynamodb:DeleteItem]
@@ -173,6 +179,7 @@ Resources:
           MANIFESTS_PATH: /var/task/code/data-dictionary/manifests
           REGISTRY_TABLE: !Ref RegistryTableName
           EVENTS_TABLE: !Ref EventsTableName
+          REQUESTS_TABLE: !Ref RequestsTableName
           SEND_STORE_TABLE: !Ref SendStoreTableName
           LIMITS_TABLE: !Ref LimitsTable
           SYSTEM_ENTITY_ID: !Ref SystemEntityId

@@ -91,14 +91,19 @@ def handle(event, intake, verification, origin, known=frozenset(), log=lambda li
     return _reply(200, origin, True)
 
 
-def ses_send(adapter, service, sender, system_entity, region):
-    """send(message) for verification.py: through SES, with the capture copy, logged with the template it was made from."""
+def ses_send(adapter, service, sender, system_entity, region, check):
+    """send(message) for verification.py: through SES, with the capture copy, logged with the template it was made from. check: a stops.Stops.
+    Raises stops.Withheld if the address is closed."""
     import sent_log
+    import stops
     import transport_adapter as ta
 
     def send(m):
         request = ta.SendRequest(task_id=str(uuid.uuid4()), message_id=m["message_id"], idempotency_key=f"registration|{m['message_id']}",
                                  sender=sender, to=[m["to"]], subject=m["subject"], text=m["text"], html=m["html"])
+        request = check.allowed(request, asked=True, template=m["template"], channel=adapter.channel, vendor=adapter.vendor)
+        if request is None:
+            raise stops.Withheld()
         sent, _ = sent_log.send_and_log(adapter, service, request, system_entity=system_entity, region=region, template=m["template"])
         return sent_log.rfc_message_id(sent.external_ref, region)
     return send
@@ -111,7 +116,9 @@ def _build():
     import boto3
 
     import dynamodb_send_store as dss
+    import message_state
     import registry
+    import stops
     import transport_adapter as ta
     import trusted_sender_service as tss
     import verification
@@ -125,9 +132,11 @@ def _build():
     service = tss.TrustedSenderService(dictionary, DynamoDBStore(client, env["EVENTS_TABLE"]), None)
     intake = registration_intake.Intake(registry.Registry(registry.DynamoItems(client, env["REGISTRY_TABLE"]), key),
                                         service, env["SYSTEM_ENTITY_ID"])
-    adapter = ta.SesAdapter(region, env["CONFIG_SET"], dss.DynamoMappingStore(client, env["SEND_STORE_TABLE"]), capture_bcc=env["CAPTURE_BCC"],
-                            is_suppressed=lambda address: False)
-    send = ses_send(adapter, service, env["SENDER"], env["SYSTEM_ENTITY_ID"], region)
+    adapter = ta.SesAdapter(region, env["CONFIG_SET"], dss.DynamoMappingStore(client, env["SEND_STORE_TABLE"]), capture_bcc=env["CAPTURE_BCC"])
+    # the closed addresses are kept where the API and the classify step keep them
+    states = message_state.MessageStates(registry.DynamoItems(client, env["REQUESTS_TABLE"]))
+    check = stops.Stops(intake.registry, service, env["SYSTEM_ENTITY_ID"], states=states)
+    send = ses_send(adapter, service, env["SENDER"], env["SYSTEM_ENTITY_ID"], region, check)
     checks = verification.Verification(intake, send, url=env["CONFIRM_URL"], host=json.loads(env["HOST_VALUES"]), manifests=env["MANIFESTS_PATH"])
     limits = Limits(client, env["LIMITS_TABLE"], key, int(env["VISITOR_HOURLY"]), int(env["TOTAL_DAILY"]))
     return intake, checks, frozenset(filter(None, env.get("KNOWN_ARTIFACTS", "").split(","))), limits

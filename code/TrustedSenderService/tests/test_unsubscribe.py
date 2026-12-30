@@ -9,6 +9,7 @@ from datetime import datetime, timedelta, timezone
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # the code under test
 import idmint
 import limits
+import message_state
 import registration_intake as ri
 import registry as rg
 import test_registration_set as pages
@@ -49,10 +50,11 @@ class Case(unittest.TestCase):
         self.intake = ri.Intake(self.registry, self.service, self.system)
         self.checks = vf.Verification(self.intake, self.asked.append, url=SITE + "/registration-confirm.html", clock=lambda: self.now)
         self.leave = un.Unsubscribe(self.registry, self.service, self.system, self.outbox.append, one_click_url=API + "/one-click",
-                                    confirm_url=SITE + "/universal-unsubscribe-confirm.html", host=vf.MADE_UP_HOST, clock=lambda: self.now)
+                                    confirm_url=SITE + "/universal-unsubscribe-confirm.html", host=vf.MADE_UP_HOST, clock=lambda: self.now,
+                                    limits=limits.Limits(self.service, rg.MemoryItems(), idmint.mint_entity_id(), self.system),
+                                    states=message_state.MessageStates(rg.MemoryItems()))
         self.ses = Ses()
-        self.adapter = ta.SesAdapter("us-east-1", "tls", ta.InMemoryStore(), client=self.ses, capture_bcc="capture@host.example",
-                                     is_suppressed=lambda a: False)
+        self.adapter = ta.SesAdapter("us-east-1", "tls", ta.InMemoryStore(), client=self.ses, capture_bcc="capture@host.example")
 
     def register(self, address=PAT):
         payload = {"formType": "trusted-sender-registration", "artifactId": idmint.mint_event_id()[0], "contactName": "Pat", "contactEmail": address,
@@ -229,6 +231,15 @@ class Universal(Case):
         self.http("POST", "/universal", self.ASK)
         self.assertEqual(len(self.outbox), 2)
 
+    def test_a_link_that_may_not_be_sent_shows_nobody_why(self):
+        self.register()
+
+        def withheld(message):
+            raise un.stops.Withheld()
+        self.leave._send = withheld
+        self.assertEqual(self.http("POST", "/universal", {"formType": "universal-unsubscribe", "contactEmail": PAT})["statusCode"], 200)
+        self.assertEqual([e for e in self.events("FormSubmitted") if e.get("identifier")], [])
+
     def test_a_missing_or_odd_page_id_stops_nobody_from_leaving(self):
         for n, more in enumerate(({}, {"artifactId": "x"}, {"artifactId": ["a"]}, {"artifactId": None})):
             address = f"p{n}@home.example"
@@ -290,16 +301,52 @@ class ComingBack(Case):
         self.assertEqual((resumed["change"], self.store.get(resumed["causeEventId"])["evidence"]["toStatus"]), ("resumed", "accepted"))
         self.assertEqual(self.intake.submit(self.same), second)                 # and sending it once more makes no third
 
+    def stop(self, reason):
+        cause = idmint.mint_event_id()[0]
+        self.assertTrue(self.leave.stops.stop(self.registry.resolve_or_create(PAT), cause, reason))
+        return cause
+
+    def test_whoever_marks_a_message_as_spam_gets_nothing_more_until_they_register_again(self):
+        for reason in ("complaint", "bounce"):
+            tsid = self.register()
+            self.assertEqual((self.mail(PAT), self.mail(PAT, program=True)), ([PAT], [PAT]))
+            cause = self.stop(reason)
+            self.assertEqual((self.mail(PAT), self.mail(PAT, program=True), self.mail(STRANGER, PAT)), (None, None, [STRANGER]), reason)
+            withheld = self.events("SendWithheld")[-1]["evidence"]
+            self.assertEqual((withheld["reason"], withheld["causeEventId"]), ("suppressed", cause))
+            self.assertEqual(self.registry.status(tsid), "accepted")                                   # their registration, and their own mail, stay as they are
+            self.assertTrue(self.registry.in_good_standing(PAT))
+            self.now += timedelta(hours=2)
+            self.assertEqual(self.register(), tsid)                                                    # the same form, sent again and confirmed
+            self.assertEqual((self.mail(PAT), self.mail(PAT, program=True)), ([PAT], [PAT]), reason)
+            self.now += timedelta(hours=2)
+
+    def test_an_unsubscribe_becomes_a_spam_report_and_not_the_other_way_round(self):
+        self.register()
+        self.stop("unsubscribe")
+        self.assertEqual((self.mail(PAT), self.mail(PAT, program=True)), (None, [PAT]))
+        self.stop("complaint")
+        self.assertIsNone(self.mail(PAT, program=True))
+        who = self.registry.find(PAT)
+        for reason in ("unsubscribe", "bounce", "complaint"):
+            self.assertFalse(self.leave.stops.stop(who, "x", reason))
+        self.assertEqual(self.leave.stops.stopped(PAT)["reason"], "complaint")
+
+    def test_nobody_who_gets_our_mail_is_sent_a_link_they_did_not_need(self):
+        self.register()
+        self.now += timedelta(hours=2)
+        self.assertFalse(self.checks.request(self.intake.submit(self.same)))
+
     def test_filling_in_the_form_is_not_enough(self):
         self.leave.general({"submitterEmail": PAT})
         self.intake.submit({"formType": "trusted-sender-registration", "artifactId": idmint.mint_event_id()[0], "contactName": "Not Pat",
                             "contactEmail": PAT, "entityRepresented": "person"})
         self.assertIsNone(self.mail(PAT))
 
-    def test_a_stop_for_another_reason_is_not_theirs_to_lift(self):
-        self.leave.stops.stop(self.registry.resolve_or_create(PAT), idmint.mint_event_id()[0], reason="bounce")
+    def test_the_owners_own_stop_is_not_theirs_to_lift(self):
+        self.stop("owner")
         self.register()
-        self.assertIsNone(self.mail(PAT))
+        self.assertEqual((self.mail(PAT), self.mail(PAT, program=True)), (None, None))
 
 
 class Endpoints(Case):

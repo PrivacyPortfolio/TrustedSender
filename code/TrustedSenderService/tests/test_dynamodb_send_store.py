@@ -115,12 +115,11 @@ class WithTheAdapter(unittest.TestCase):
     setUp = Store.setUp
     new_store = Store.new_store
     def adapter(self, ses, store=None):
-        return ta.SesAdapter("us-east-1", "tls", store or self.store, client=ses, capture_bcc="capture@example.test",
-                             is_suppressed=lambda a: False)
+        return ta.SesAdapter("us-east-1", "tls", store or self.store, client=ses, capture_bcc="capture@example.test")
 
     def request(self, key="k1"):
         return ta.SendRequest(task_id=TASK, message_id=MESSAGE, idempotency_key=key, sender="a@example.org",
-                              to=["b@example.test"], subject="s", text="t")
+                              to=["b@example.test"], subject="s", text="t", cleared=frozenset(["b@example.test"]))
 
     def test_a_repeated_send_goes_out_once_even_after_a_restart(self):
         ses = FakeSes()

@@ -6,7 +6,7 @@ replaceable wrapper around one vendor. It does exactly three things:
 
     1. send(SendRequest)        -> SendReceipt          (idempotent)
     2. normalize_event(raw)     -> StatusEvent | None   (vendor event -> broker vocabulary)
-    3. nothing else             (no routing or governance; the one gate is the suppression check)
+    3. nothing else             (no routing or governance; it only refuses what was not checked: stops.py)
 
 Matches transport.send.input.schema.json and transport.status.event.schema.json.
 
@@ -29,8 +29,7 @@ import os
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from email.utils import parseaddr
-from typing import Any, Callable, Optional, Protocol
+from typing import Any, Optional, Protocol
 
 # ----------------------------------------------------------------- vocabulary
 SUBMITTED, ACCEPTED, DEFERRED = "submitted", "accepted", "deferred"
@@ -68,6 +67,7 @@ class SendRequest:
     tls_required: bool = True
     deadline_seconds: Optional[int] = None
     governance_labels: list[str] = field(default_factory=list)  # broker-side only
+    cleared: Optional[frozenset] = None       # the recipients that were checked. Only stops.py sets it
 
 
 @dataclass
@@ -99,8 +99,8 @@ class TransportError(Exception):
     pass
 
 
-class SuppressedRecipient(TransportError):
-    """At least one recipient is on the suppression list; nothing was sent."""
+class NotChecked(TransportError):
+    """At least one recipient was not checked for stops, limits and closed addresses (stops.py); nothing was sent."""
 
 
 # ----------------------------------------------------------------- store (yours)
@@ -162,14 +162,13 @@ class SesAdapter(TransportAdapter):
     vendor = "ses"
 
     def __init__(self, region: str, configuration_set: str, store: MappingStore, client: Any = None,
-                 capture_bcc: Optional[str] = None, *, is_suppressed: Callable[[str], bool]):
+                 capture_bcc: Optional[str] = None):
         """configuration_set must be one whose TlsPolicy is REQUIRE (no minimum-version
         setting exists, so 'TLS required' is the strongest statement you can make)."""
         if client is None:
             import boto3  # imported lazily so tests need no AWS
             client = boto3.client("sesv2", region_name=region)
         self.ses, self.configuration_set, self.store = client, configuration_set, store
-        self.is_suppressed = is_suppressed  # takes a bare lower-case address; if it raises, nothing is sent
         # Secret capture address on your journal endpoint: every agent send is Bcc'd to it, so the exact
         # message SES sent is stored in S3 (SES keeps no copy). Falls back to env CAPTURE_BCC.
         self.capture_bcc = capture_bcc or os.environ.get("CAPTURE_BCC")
@@ -178,10 +177,10 @@ class SesAdapter(TransportAdapter):
     def send(self, req: SendRequest) -> SendReceipt:
         if not req.tls_required:
             raise TransportError("This adapter only sends with TLS required.")
-        # Checked before reserving, so a refused request leaves no trace.
-        blocked = [a for a in [*req.to, *req.cc, *req.bcc] if self.is_suppressed(parseaddr(a)[1].lower())]
-        if blocked:
-            raise SuppressedRecipient(f"{len(blocked)} recipient(s) suppressed")  # no addresses in logs
+        # Before reserving, so a refused request leaves no trace. This is the one way out, so nobody can forget the check.
+        unchecked = {*req.to, *req.cc, *req.bcc} - (req.cleared or frozenset())
+        if unchecked:
+            raise NotChecked(f"{len(unchecked)} recipient(s) not checked")  # no addresses in logs
         existing = self.store.reserve(req.idempotency_key, req.task_id, req.message_id)
         if existing is not None:
             if existing.external_ref is None:  # in flight, or an earlier attempt ended unclearly

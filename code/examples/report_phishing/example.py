@@ -6,7 +6,7 @@
 A supplier is on the allow list, and an agent of the Host may read its mail. A message comes that looks like the supplier's and asks for a
 payment. The agent reports it. From then on no agent can read anything from that address, also not what comes later. The agent cannot
 take that back. A person looks, refuses the complaint, and the mail is open again. The next one is real: the person says that it is
-done, and mail from that address stays closed to everyone.
+done, and mail from that address stays closed to everyone. The Host can no longer write to it either.
 
 Real code from the repo: the classify step, the API's router and routes, the request desk, the check of the event, the complaint and the
 event service. Stand-ins: the stores and the message bucket (in memory), the check of signatures (every message passes), and the sign-in
@@ -25,10 +25,14 @@ import classify_step
 import complaints
 import event_actions
 import idmint
+import limits
 import message_state
 import registry
 import request_desk
 import request_routes
+import sent_log
+import stops
+import transport_adapter
 import trust_classifier
 import trusted_sender_service as tss
 from api_router import Deps, Router
@@ -62,7 +66,10 @@ class Installation:
         self.log, self.bucket, items = tss.MemoryStore(), Bucket(), registry.MemoryItems()
         self.service = tss.TrustedSenderService(dictionary, self.log, None, roles)
         self.states = message_state.MessageStates(items)
-        self.classify = classify_step.ClassifyStep(self.service, self.log, self.bucket, registry.Registry(registry.MemoryItems(), b"demo-key"),
+        people = registry.Registry(registry.MemoryItems(), b"demo-key")
+        self.check = stops.Stops(people, self.service, self.system, limits.Limits(self.service, items, self.host, self.system), self.states)
+        self.adapter = transport_adapter.SesAdapter("us-east-1", "tls", transport_adapter.InMemoryStore(), client=self, capture_bcc="copy@host.example")
+        self.classify = classify_step.ClassifyStep(self.service, self.log, self.bucket, people,
                                                    allow_list, ["host.example"], self.system, lambda sha, rules: None,
                                                    log=lambda line: None, states=self.states)
         desk = request_desk.RequestDesk(self.service, items, self.host, self.system, dictionary["requests"]["statuses"],
@@ -85,6 +92,20 @@ class Installation:
         finally:
             trust_classifier.authenticate = signed
         return received
+
+    def send_email(self, **message):
+        """What the mail provider would do."""
+        self.sent = message["Destination"]["ToAddresses"]
+        return {"MessageId": f"made-up-{self.calls}"}
+
+    def writes(self, *to):
+        """The addresses that a message of the Host's really goes to."""
+        message, self.sent = idmint.mint_event_id()[0], []
+        request = self.check.allowed(transport_adapter.SendRequest(task_id="t", message_id=message, idempotency_key=message, sender="me@host.example",
+                                                                   to=list(to), subject="Hello", text="Hello"), vendor=self.adapter.vendor)
+        if request:
+            sent_log.send_and_log(self.adapter, self.service, request, system_entity=self.system, region="us-east-1")
+        return self.sent
 
     def call(self, who, path, body):
         self.calls += 1
@@ -127,6 +148,7 @@ def main():
     _, answer = host.answer(host.person, asked["requestId"], "done")
     seen["the newest"] = host.arrives(SUPPLIER, "Last reminder!")
     show(f"The agent reports the later one, and the person finds that it is phishing: the complaint is {answer['status']}. One more arrives.")
+    print(f"The Host writes to both addresses. It goes to: {', '.join(host.writes(SUPPLIER, OTHER))}")
     print("\nThe event log:")
     names = {host.system: "the system", host.person: "the person", host.agent: "the agent"}
     for e in host.log._events.values():

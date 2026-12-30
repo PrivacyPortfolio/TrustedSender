@@ -60,6 +60,19 @@ def now() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%fZ")  # fixed width, so strings sort
 
 
+def hash_key(env, client=None) -> bytes:
+    """The key addresses are hashed with in the registry. Every part that reads the registry needs the same one."""
+    if env.get("HASH_KEY"):
+        return env["HASH_KEY"].encode()
+    if client is None:
+        import boto3
+        client = boto3.client("secretsmanager")
+    key = client.get_secret_value(SecretId=env["HASH_KEY_SECRET"])["SecretString"]
+    if len(key) < 32:
+        raise ValueError("the address-hash key is too short")
+    return key.encode()
+
+
 class MemoryItems:
     def __init__(self):
         self.items = {}

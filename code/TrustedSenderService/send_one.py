@@ -30,6 +30,7 @@ sys.path.insert(0, HERE)
 
 import idmint  # noqa: E402
 import sent_log  # noqa: E402
+import stops  # noqa: E402
 import transport_adapter as ta  # noqa: E402
 import trusted_sender_service as tss  # noqa: E402
 
@@ -92,10 +93,11 @@ def main(argv=None, *, environ=None, ses_client=None, service=None, region: str 
             send_store = dss.DynamoMappingStore(boto3.client("dynamodb"), env["SEND_STORE_TABLE"],
                                                 int(env.get("SEND_STORE_DAYS") or dss.DEFAULT_DAYS))
         adapter = ta.SesAdapter(region, env["CONFIG_SET"], send_store or ta.InMemoryStore(), client=ses_client,
-                                capture_bcc=env["CAPTURE_BCC"], is_suppressed=lambda address: False)
+                                capture_bcc=env["CAPTURE_BCC"])
         message_id = idmint.mint_event_id()[0]            # a UUIDv7, which is the message-id format
         request = ta.SendRequest(task_id=str(uuid.uuid4()), message_id=message_id, idempotency_key=f"send-one|{message_id}",
                                  sender=env["SENDER"], to=to, subject=a.subject, text=a.text)
+        request = stops.own_only(request, own, also=SIMULATE.values())
         sent, logged = sent_log.send_and_log(adapter, service, request, system_entity=env["SYSTEM_ENTITY_ID"], region=region)
     except Exception as exc:                              # the AWS client's own errors are short and carry no message text
         print(f"error: {type(exc).__name__}: {exc}", file=sys.stderr)

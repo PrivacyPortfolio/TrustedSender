@@ -100,6 +100,47 @@ class FeedbackLog(unittest.TestCase):
                          ("BounceReceived", MESSAGE, {"rfcMessageId": RFC_ID, "reason": "Permanent/General"}))
         self.assertEqual(event["occurred_at"], WHEN)                # when it happened, not when the queue was read
 
+    def with_stops(self):
+        import registry
+        import stops
+        registry.DynamoItems.create_table(self.db, "registry")
+        people = registry.Registry(registry.DynamoItems(self.db, "registry"), b"k" * 32)
+        listed = stops.Stops(people, self.service, self.entity)
+        self.feedback = fl.Feedback(self.service, self.sends, CAPTURE, self.entity, "us-east-1", log=self.lines.append, stop_list=(listed, people))
+        return listed
+
+    def test_a_spam_report_and_an_address_that_does_not_exist_stop_the_mail(self):
+        listed, two = self.with_stops(), "second@elsewhere.test"
+        self.feedback.process_body(complaint(PERSON.upper(), CAPTURE))
+        self.feedback.process_body(bounce(two, CAPTURE))
+        by_type = {e["type"]: e for e in self.events()}
+        self.assertEqual([(listed.stopped(a)["reason"], listed.stopped(a)["cause"]) for a in (PERSON, two)],
+                         [("complaint", by_type["ComplaintReceived"]["event_id"]), ("bounce", by_type["BounceReceived"]["event_id"])])
+        self.assertIsNone(listed.stopped(CAPTURE))                                     # or nothing sent would be kept any more
+        self.assertNotIn("elsewhere", json.dumps([self.events(), self.lines], default=str))
+
+    def test_what_may_pass_or_is_no_complaint_stops_nothing(self):
+        listed = self.with_stops()
+        self.feedback.process_body(bounce(kind="Transient"))
+        self.feedback.process_body(bounce(kind="Undetermined", feedback="fb-2"))
+        self.feedback.process_body(complaint().replace('\\"abuse\\"', '\\"not-spam\\"'))
+        self.assertIsNone(listed.stopped(PERSON))
+        self.assertEqual(len(self.events()), 3)
+
+    def test_a_crash_before_the_stop_is_finished_when_the_notice_comes_again(self):
+        listed = self.with_stops()
+        real, listed.stop = listed.stop, unittest.mock.Mock(side_effect=ConnectionError)
+        batch = {"Records": [{"messageId": "m", "body": complaint()}]}
+        self.assertEqual(self.feedback.handler(batch), {"batchItemFailures": [{"itemIdentifier": "m"}]})
+        listed.stop = real
+        for _ in range(2):
+            self.assertEqual(self.feedback.handler(batch), {"batchItemFailures": []})
+        self.assertEqual(sorted(e["type"] for e in self.events()), ["ComplaintReceived", "SuppressionChanged"])
+
+    def test_without_the_registry_it_says_that_nobody_was_stopped(self):
+        self.feedback.process_body(complaint())
+        self.assertEqual([(l["msg"], l["level"]) for l in self.lines if l["msg"] != "feedback_logged"], [("not_stopped", "error")])
+
     def test_a_complaint_is_logged_with_the_message_it_is_about(self):
         self.feedback.process_body(complaint())
         (event,) = self.events()
