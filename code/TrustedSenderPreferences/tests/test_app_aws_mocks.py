@@ -30,11 +30,11 @@ class FullStackTests(unittest.TestCase):
         self.clock = s.Clock()
         s.rg.DynamoItems.create_table(self.ddb, "registry")
         self.people = s.rg.Registry(s.rg.DynamoItems(self.ddb, "registry"), b"k")
-        self.logs = []
+        self.logs, org = [], s.idmint.mint_entity_id()
         self.deps = app.build_deps(ddb=self.ddb, s3=self.s3, events_table="events", state_table="state", bucket="specs",
-                                   dictionary=s.DICTIONARY, clock=self.clock, log=self.logs.append, registry=self.people)
+                                   dictionary=s.DICTIONARY, clock=self.clock, log=self.logs.append, registry=self.people, owner=org)
         self.router = app.build_router(self.deps)
-        self.org, self.owner, self.viewer = (s.idmint.mint_entity_id() for _ in range(3))
+        self.org, self.owner, self.viewer = org, s.idmint.mint_entity_id(), s.idmint.mint_entity_id()
         self.reps = rs.DynamoRepresentations(self.ddb, "state")
         self.reps.add(self.owner, self.org, "owner", s.NOW - 1)
         self.reps.add(self.viewer, self.org, "viewer", s.NOW - 1)

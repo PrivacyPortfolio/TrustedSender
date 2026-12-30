@@ -10,6 +10,7 @@ Environment (every name is checked at start; a missing one is reported by name):
   EVENTS_TABLE, STATE_TABLE   the tables the API uses (STATE_TABLE holds what the gateway last applied)
   POLICY_BUCKET               where the API stored policy specs; POLICY_KMS_KEY_ARN optional, as for the API
   SYSTEM_ENTITY_ID            the 'ent_...' id every system event is logged under; the same one sns_intake.py uses
+  OWNER_ENTITY_ID             whose gateway this is: nobody else's policy is applied
   GATE_TRAFFIC_POLICY_ID, GATE_RULE_SET_ID, GATE_ROLE_ARN, GATE_KMS_ARN   from `gate_mailmanager.py up` (.gate_state.json)
   MAIL_BUCKET                 the mail bucket the rules write to (not POLICY_BUCKET)
   NOTIFICATION_TOPIC_ARN      the SNS topic the rules publish to
@@ -58,14 +59,14 @@ def config_from_env(env=None) -> mm.AwsConfig:
 
 
 def build_applier(*, ddb, s3, mailmanager, events_table: str, state_table: str, policy_bucket: str, dictionary: dict,
-                  config: mm.AwsConfig, system_entity_id: str, policy_kms_key_id: str | None = None, clock=None,
+                  config: mm.AwsConfig, system_entity_id: str, owner: str, policy_kms_key_id: str | None = None, clock=None,
                   log=_emit) -> tuple[pa.PolicyApplier, DynamoDBStore]:
     """From explicit clients, as the tests and an IaC test do. Returns the applier and the event store it reads from."""
     events = DynamoDBStore(ddb, events_table)
     service = tss.TrustedSenderService(dictionary, events, None, DynamoRepresentations(ddb, state_table), clock=clock)
     applier = pa.PolicyApplier(service, mm.AwsMailManagerAdapter(mailmanager, config),
                                S3SpecStore(s3, policy_bucket, policy_kms_key_id), DynamoAppliedStore(ddb, state_table),
-                               system_entity_id, log=log)
+                               system_entity_id, owner, log=log)
     return applier, events
 
 
@@ -77,7 +78,7 @@ def from_env() -> tuple[pa.PolicyApplier, DynamoDBStore]:  # pragma: no cover - 
         dictionary = json.load(f)
     return build_applier(ddb=boto3.client("dynamodb"), s3=boto3.client("s3"), mailmanager=boto3.client("mailmanager"),
                          events_table=env["EVENTS_TABLE"], state_table=env["STATE_TABLE"], policy_bucket=env["POLICY_BUCKET"],
-                         dictionary=dictionary, config=config_from_env(env), system_entity_id=env["SYSTEM_ENTITY_ID"],
+                         dictionary=dictionary, config=config_from_env(env), system_entity_id=env["SYSTEM_ENTITY_ID"], owner=env["OWNER_ENTITY_ID"],
                          policy_kms_key_id=env.get("POLICY_KMS_KEY_ARN") or None)
 
 

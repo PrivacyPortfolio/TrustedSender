@@ -282,7 +282,7 @@ class EndToEndTests(unittest.TestCase):
         reps.add(owner, org, "owner", now - 1)
         svc = tss.TrustedSenderService(self.D, store, None, reps, clock=lambda: now + 10)
         specs, fake = pa.MemorySpecStore(), FakeMM(existing_lists=[CFG.block_list_name], members=["old@x.example"])
-        applier = pa.PolicyApplier(svc, mm_adapter.AwsMailManagerAdapter(fake, CFG), specs, pa.MemoryAppliedStore(), system)
+        applier = pa.PolicyApplier(svc, mm_adapter.AwsMailManagerAdapter(fake, CFG), specs, pa.MemoryAppliedStore(), system, org)
         policy = pa.AddressPolicy(block=["spam@x.example"])
         sha = specs.put(policy)
         receipt = svc.process_event({"type": pa.CHANGED, "idempotency_key": "k1", "actor_type": "human", "actor": owner, "acted_for": org,

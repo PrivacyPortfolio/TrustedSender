@@ -62,6 +62,7 @@ class World:
         self.deps = Deps(self.service, self.specs, self.heads, log=self.logs.append, registry=self.registry)
         self.router = Router([*policy_routes.OPERATIONS, *extra_operations], self.deps)
         self.org = idmint.mint_entity_id()
+        self.deps.owner = self.org
         self._keys = 0
 
     def client(self, role=None):

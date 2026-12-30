@@ -363,16 +363,19 @@ class PolicyApplier:
     (applied the first time, unchanged the second), as a conflict that we read as 'already logged'."""
 
     def __init__(self, service: tss.TrustedSenderService, adapter: PolicyAdapter, specs: SpecStore, applied: AppliedStore,
-                 system_entity_id: str, log: Callable[[dict], None] | None = None):
+                 system_entity_id: str, owner: str, log: Callable[[dict], None] | None = None):
         if not adapter.implementation:
             raise ValueError("adapter.implementation must be set")
         self._svc, self._adapter, self._specs, self._applied = service, adapter, specs, applied
-        self._entity, self._log = system_entity_id, log or (lambda line: None)
+        self._entity, self._owner, self._log = system_entity_id, owner, log or (lambda line: None)
 
     def handle(self, record: dict) -> dict | None:
         """record: a stored MailPolicyChanged event (event_store.get). Returns the processor's receipt, or None if it
-        is some other event. Raises TransientError to ask for a retry."""
+        is some other event or the policy of anybody but the owner, whose gateway this is. Raises TransientError to ask for a retry."""
         if record.get("type") != CHANGED:
+            return None
+        if record.get("acted_for") != self._owner:
+            self._log({"level": "warn", "msg": "policy_not_the_owners", "event_id": record.get("event_id")})
             return None
         evidence = record.get("evidence", {})
         kind, sha, changed_id = evidence.get("policyKind"), evidence.get("toSha256"), record["event_id"]

@@ -84,7 +84,7 @@ def build_deps(*, ddb, s3, events_table: str, state_table: str, bucket: str, dic
         seen = activity.Activity(service, events, dictionary, owner, system, clock or (lambda: time.time_ns() // 1_000_000), directory, desk)
         if registry and registry.seal:
             shown = registered_addresses.RegisteredAddresses(service, registry, owner, system, clock or (lambda: time.time_ns() // 1_000_000))
-    return Deps(service=service, desk=desk, preferences=kept, activity=seen, limits=limited, registry=registry, addresses=shown, specs=specs, heads=heads, log=log,
+    return Deps(service=service, desk=desk, preferences=kept, activity=seen, limits=limited, registry=registry, addresses=shown, owner=owner, specs=specs, heads=heads, log=log,
                 reclassify=classify_routes.sqs_requester(sqs, classify_queue_url) if sqs and classify_queue_url else None)
 
 

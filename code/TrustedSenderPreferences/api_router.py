@@ -74,7 +74,16 @@ class Deps:
     activity: object | None = None     # activity.Activity; None = not configured
     limits: object | None = None       # limits.Limits; None = not configured
     registry: object | None = None     # registry.Registry, with the key that hashes addresses; None = not configured
+    owner: str | None = None           # whose installation this is: the only Entity with a mail policy here; None = not configured
     addresses: object | None = None    # registered_addresses.RegisteredAddresses; None = not configured
+
+
+def only_the_owners(deps: Deps, entity: str) -> None:
+    """For what concerns the installation's own mail. A TrustedSender holds every decision for its own Entity, and this is not about it."""
+    if deps.owner is None:
+        raise ApiError(503, "owner_unavailable", "this deployment does not say whose installation it is")
+    if entity != deps.owner:
+        raise ApiError(403, "not_your_installation", "this is about the Host's own mail. To control yours, run a TrustedSender System of your own")
 
 
 @dataclass(frozen=True)

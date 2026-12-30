@@ -154,6 +154,7 @@ Rules:
     RuleCondition: !Equals [!Ref EnableApplier, "true"]
     Assertions:
       - {Assert: !Not [!Equals [!Ref SystemEntityId, ""]], AssertDescription: "EnableApplier needs SystemEntityId"}
+      - {Assert: !Not [!Equals [!Ref OwnerEntityId, ""]], AssertDescription: "EnableApplier needs OwnerEntityId"}
       - {Assert: !Not [!Equals [!Ref EventsTableStreamArn, ""]], AssertDescription: "EnableApplier needs EventsTableStreamArn"}
       - {Assert: !Not [!Equals [!Ref GateTrafficPolicyId, ""]], AssertDescription: "EnableApplier needs GateTrafficPolicyId"}
       - {Assert: !Not [!Equals [!Ref GateRuleSetId, ""]], AssertDescription: "EnableApplier needs GateRuleSetId"}
@@ -539,6 +540,7 @@ Resources:
           POLICY_BUCKET: !Ref PolicyBucket
           POLICY_KMS_KEY_ARN: !If [HasPolicyKey, !Ref PolicyKmsKeyArn, !Ref "AWS::NoValue"]
           SYSTEM_ENTITY_ID: !Ref SystemEntityId
+          OWNER_ENTITY_ID: !Ref OwnerEntityId
           GATE_TRAFFIC_POLICY_ID: !Ref GateTrafficPolicyId
           GATE_RULE_SET_ID: !Ref GateRuleSetId
           GATE_ROLE_ARN: !Ref GateRoleArn

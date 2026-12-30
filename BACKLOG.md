@@ -513,6 +513,8 @@ the owner.
 107. **What a TrustedSender can configure and monitor** (maintainer: the options the System gives the Host are extended to them; that is the
     incentive to register). Built, not deployed: activity, preferences, requests, limits, and their registered addresses
     (`registered_addresses.py`, `address_routes.py`), which the Host's side reads too and every reading of which is logged. Left:
+    - Only the Host's Entity has a mail policy here (`api_router.only_the_owners`, and the applier checks it again). Before, a TrustedSender
+      with the scope `policy:write` could have replaced the Host's.
     - A TrustedSender has no way yet to get a sign-in (56). Until then none of this reaches them.
     - Registering and leaving with an agent: the endpoints exist for the forms, and the agent calls the same ones.
     - Declare, correct and remove an address; say which of their own senders may write to the Host (90); who acts for them.

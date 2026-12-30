@@ -305,7 +305,7 @@ class PipelineTests(unittest.TestCase):
                 return pa.ApplyResult("applied")
 
         gateway = Gateway()
-        applier = pa.PolicyApplier(w.service, gateway, w.specs, pa.MemoryAppliedStore(), system)
+        applier = pa.PolicyApplier(w.service, gateway, w.specs, pa.MemoryAppliedStore(), system, w.org)
         first = w.put(owner, "addresses", ADDRESSES)
         second = w.put(owner, "addresses", {"block": ["spam@example.net", "x@example.net"]}, if_match=f'"{first.body["etag"]}"')
         for event_id in (first.body["event_id"], second.body["event_id"]):

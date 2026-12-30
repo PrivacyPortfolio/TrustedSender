@@ -71,13 +71,14 @@ class AppliedWorld:
         s.rg.DynamoItems.create_table(self.ddb, "registry")
         self.deps = api.build_deps(registry=s.rg.Registry(s.rg.DynamoItems(self.ddb, "registry"), b"k"), ddb=self.ddb, s3=self.s3, events_table="events", state_table="state", bucket="specs",
                                    dictionary=s.DICTIONARY, clock=self.clock, log=self.logs.append)
-        self.router = api.build_router(self.deps)
         self.org, self.owner, self.system = (s.idmint.mint_entity_id() for _ in range(3))
+        self.deps.owner = self.org
+        self.router = api.build_router(self.deps)
         rs.DynamoRepresentations(self.ddb, "state").add(self.owner, self.org, "owner", s.NOW - 1)
         self.fake, self.applier_logs, self.seq = FakeMM(existing_lists=[CFG.block_list_name], members=["old@x.example"]), [], 0      # from an earlier version
         self.applier, self.store = applier_app.build_applier(
             ddb=self.ddb, s3=self.s3, mailmanager=self.fake, events_table="events", state_table="state", policy_bucket="specs",
-            dictionary=s.DICTIONARY, config=CFG, system_entity_id=self.system, clock=self.clock, log=self.applier_logs.append)
+            dictionary=s.DICTIONARY, config=CFG, system_entity_id=self.system, owner=self.org, clock=self.clock, log=self.applier_logs.append)
 
     def tearDown(self):
         self.mock.stop()

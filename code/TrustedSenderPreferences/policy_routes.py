@@ -15,6 +15,8 @@ Rules, in the order they are checked:
     'change-mail-policy' for the Entity (the owner role by default). A viewer or manager gets 403, and reading needs the
     same decision, because the dictionary has no separate read decision for policy yet (readDecisions holds only
     view-activity).
+  * Only the Host's Entity has a policy here (403 not_your_installation). A TrustedSender holds the owner role for its own Entity, and
+    what it saved would otherwise be taken for the Host's.
   * An agent never replaces the `addresses` policy, whatever its role: it makes a request to allow or block an address
     (POST /trusted-sender/action), which somebody else decides. 403 request_needed.
   * Lost updates are refused. A PUT must say what it replaces: If-Match: "<sha256>" for a change, If-None-Match: * for
@@ -33,7 +35,7 @@ import re
 
 import policy_adapter as pa
 import trusted_sender_service as tss
-from api_router import ApiError, Deps, Operation, Request, Response
+from api_router import ApiError, Deps, Operation, Request, Response, only_the_owners
 
 DECISION = "change-mail-policy"
 KINDS = ("connection", "handling", "addresses")
@@ -58,6 +60,7 @@ def _entity(value, field="acted_for") -> str:
 def _require_decision(deps: Deps, req: Request, entity: str) -> None:
     if DECISION not in deps.service.held_decisions(req.principal, entity):
         raise ApiError(403, "forbidden", "no role held for this Entity may change or read its mail policy")
+    only_the_owners(deps, entity)
 
 
 def _etag_value(raw: str) -> str:
