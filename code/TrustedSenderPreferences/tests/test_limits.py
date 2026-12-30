@@ -126,6 +126,17 @@ class Limiting(unittest.TestCase):
         for vendor in ("ses", "other", "new-one", None):
             self.assertTrue(self.w.kept.against(self.w.sender, "email", vendor))
 
+    def test_sensitive_information(self):
+        asked = self.w.limit(sensitiveInformation=True).body
+        self.assertEqual(asked["outcome"], "applied")
+        self.assertEqual(self.w.read("sender").body["sensitiveInformation"]["requestId"], asked["requestId"])
+        self.assertIsNone(self.w.read("sender2").body["sensitiveInformation"])
+        self.assertTrue(self.w.kept.sensitive(self.w.sender))
+        self.assertIsNone(self.w.kept.against(self.w.sender, "email", None), "they can still be reached")
+        self.assertEqual(self.w.limit(sensitiveInformation=False).status, 400)
+        self.w.answer("sender", asked["requestId"], "withdrawn")
+        self.assertIsNone(self.w.kept.sensitive(self.w.sender))
+
     def test_renaming_one_in_the_list_does_not_end_the_limit(self):
         self.w.limit(intermediaries=["Example Mail Service"])
         self.w.use({"Example Mail Service, Inc.": "ses", "Other Post": "other"})

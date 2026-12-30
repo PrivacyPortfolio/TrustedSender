@@ -266,7 +266,7 @@ paths:
       operationId: getLimits
       summary: Read which limits are in force
       description: >
-        The channels and intermediaries that a TrustedSender told the Host to stop using to reach them. Needs the decision
+        What a TrustedSender told the Host to stop using: channels, intermediaries, and their sensitive information. Needs the decision
         view-activity. The owner's side can read one TrustedSender's limits with trusted_sender, and has to before it reaches them on a
         channel that this System does not send on. listed is every intermediary that the Host says it uses.
       security:
@@ -280,7 +280,7 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [channels, allIntermediaries, intermediaries, listed]
+                required: [channels, allIntermediaries, intermediaries, sensitiveInformation, listed]
                 properties:
                   channels: {type: object, additionalProperties: {$ref: "#/components/schemas/Limit"}}
                   allIntermediaries:
@@ -288,6 +288,10 @@ paths:
                       - {$ref: "#/components/schemas/Limit"}
                       - {type: "null"}
                   intermediaries: {type: object, additionalProperties: {$ref: "#/components/schemas/Limit"}}
+                  sensitiveInformation:
+                    oneOf:
+                      - {$ref: "#/components/schemas/Limit"}
+                      - {type: "null"}
                   listed: {type: array, items: {type: string}}
         "400": {$ref: "#/components/responses/Error"}
         "401": {$ref: "#/components/responses/Error"}

@@ -85,7 +85,7 @@ class Validates(unittest.TestCase):
     def test_requests(self):
         ask = lambda action, **p: {"action": action, "parameters": p}
         good = [ask("LimitProcessing", channels=["email"], allIntermediaries=True),
-                ask("BlockAddress", address="a@sender.example"), {"action": "AnalyzeMessage"},
+                ask("LimitProcessing", sensitiveInformation=True), ask("BlockAddress", address="a@sender.example"), {"action": "AnalyzeMessage"},
                 dict(ask("RequestTask", task="Renew"), obo="Example Org"),
                 ask("FileComplaint", about="decision", event_id=ID, complaint="false-positive")]
         bad = {"no action": {"parameters": {}}, "unknown action": ask("Explode"), "two actions": {"action": ["LimitProcessing", "BlockAddress"]},

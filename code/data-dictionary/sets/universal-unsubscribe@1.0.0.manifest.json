@@ -62,9 +62,9 @@
       "sha256": "a9ed76b2819fe483c569ede5272326630a9dd627560a349506ae4a558f7b345a"
     },
     "dictionary": {
-      "version": "7.1.0",
+      "version": "7.2.0",
       "path": "code/data-dictionary/dictionary.source.json",
-      "sha256": "28d73b24e0d4b1d881a0b24350589835c6be6432c139a6c8e7e383d12aad6208",
+      "sha256": "9a7c34b5d22ca2c434303589e0ae7b2a8975988cf99b256e41f0c49fec4781c8",
       "artifact_id": "01a2bef5-bb74-787e-89d2-74bb40907a9c"
     }
   }

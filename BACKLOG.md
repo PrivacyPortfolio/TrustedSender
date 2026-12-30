@@ -126,7 +126,7 @@ yours to do or decide. What future work should know, but nobody has to fix, is u
       and an alarm (70).
     - Releasing a held message is built (`carry_out.Releases`, `message_state.py`; the example is `code/examples/release_a_message`), not deployed.
       It covers one message, on request, decided by the owner or an authorized agent; not one whose virus check failed. Left: whatever
-      delivers a message or shows it to an agent has to ask `MessageStates.for_agents` first (neither is built, 74), and the classify step
+      delivers a message or shows it to an agent has to ask `MessageStates.for_agents` first (agents: `message_reader.py`, 74; delivery is not built), and the classify step
       needs `REQUESTS_TABLE` when it is deployed, or there is nothing to release.
 34. **Registry model: scenarios, and a lint check.** The dictionary is the authority where it and the registry disagree.
     - The maintainer has real scenarios for the registry model and offered to share them: share them.
@@ -264,8 +264,9 @@ the owner.
 
 74. **Fourth outcome: delivered, restricted to the owner (the Mom Rule).** In the dictionary: `MessageClassified.action` has the value
     `restrict`, and a reader that does not know a value must treat the message as not for agents. Open: nothing produces
-    `restrict` (the classifier returns allow, hold and block), and nothing enforces it, because neither the delivery step nor
-    the agent read path is built. Decide which senders are restricted and where that rule lives.
+    `restrict` (the classifier returns allow, hold and block). The agent read path is `code/EmailAnalysis/intake/message_reader.py`, which refuses
+    it; it is built, has no endpoint, and is not deployed. The delivery step is not built. An endpoint needs the maintainer's decision: it would hand
+    out message content over the API, and needs access to the stored mail and the address-hash key. Decide which senders are restricted and where that rule lives.
 75. **Sender classes: names decided, the rest open.** The dictionary lists TrustedSender, InvitedSender,
     VisitingSender, UnknownSender and UnTrustedSender in the meaning of `MessageClassified`. Open: what each class means, an
     invitation date and a deadline for the owner's rules (block an invited sender who does not register by a deadline;
@@ -410,7 +411,8 @@ the owner.
     More than one registered channel makes a TrustedSender harder to spoof: use that in the analysis of possible spoofs.
 98. **Preferences: read and set through the API.** Built, not deployed: `preferences.py`, `preference_routes.py`; the example is `code/examples/preferences`.
     The names and values are those of `registration.preferences` in the dictionary. Only a person changes the owner's own. Left:
-    - Nothing asks them before it acts yet: whatever sends, forwards, or shows a message to an agent has to.
+    - `agents-read-body` is asked by `message_reader.py` (74), for the owner and for the TrustedSender. Nothing asks the others before it acts yet:
+      whatever sends or forwards has to.
     - "The stricter one applies" when a TrustedSender's choice and the owner's differ, but the dictionary does not say which value is stricter.
     - `channels` says which channels a TrustedSender accepts. Whatever picks a channel to reach them on has to ask it, and the stop list, which wins.
       The registration form does not ask for it: it says that channels are chosen after the registration is confirmed.
@@ -424,14 +426,19 @@ the owner.
     - An event feed that is sent (`event-feed`, 9) is not built; this one is read.
 100. **Limits: a TrustedSender's instruction about reaching them.** Built, not deployed: `limits.py`, `limit_routes.py`; the example is
     `code/examples/limit_processing`, which reads it as the clauses of a data processing agreement (maintainer). `LimitProcessing` from a
-    TrustedSender is in force at once, until they withdraw it, and nobody else can end it (maintainer); asked of a TrustedSender it is still a request (97). Email is kept by the sending code;
-    for any other channel the Host's agents have to read `GET /trusted-sender/limits` first. Left:
+    TrustedSender is in force at once, until they withdraw it, and nobody else can end it (maintainer); asked of a TrustedSender it is still
+    a request (97). Email is kept by the sending code; for any other channel the Host's agents have to read `GET /trusted-sender/limits` first. Left:
     - To deploy: fill in `Intermediaries`, and give whatever sends the Host's mail the requests table, to read.
     - The log says that a limit was given and withdrawn, not what it limits: no event has a field for it. The request has it.
-    - The CCPA right to limit the use of sensitive personal information (*maintainer wants this to serve for it*; Civil Code 1798.121, 11 CCR 7027). Not
-      covered: it is about what information is used for, and `LimitProcessing` says only how somebody is reached. It needs a parameter for it (a
-      dictionary change), a check wherever message content is used, a way in for people who are not registered (no account may be required), and
-      word to the intermediaries within 15 business days.
+    - **Sensitive information, to the standard for businesses that the CCPA covers** (maintainer: whether or not the law requires it; Civil Code
+      1798.121, 11 CCR 7027). Built: `sensitiveInformation` (dictionary 7.2.0); while it is in force `message_reader.py` gives the owner's agents none of
+      that TrustedSender's messages. The example is `code/examples/limit_sensitive_information`. Left, before a Host can say that it honors that right:
+      - A way in for people who are not registered: a public form, with no account and no proof of identity asked.
+      - Word to the intermediaries, and to anyone the information was disclosed to since the request, within 15 business days.
+      - Nobody may be asked to agree to such use again for 12 months. Nothing asks today; whatever will has to look at the date of the limit.
+      - A request by somebody's agent may be refused without that person's signed permission: decide whether to ask for it.
+      - Whatever else uses content has to look at the limit: `EmailAnalysis` reports on a mailbox do not.
+      - A Host's own copies outside the System (a mail program, exports) are the Host's to deal with.
     - Nothing tells a TrustedSender that the Host is about to use a new intermediary, so that they can object first.
     - Of such an agreement the System does not cover: purposes, retention and deletion (`RequestDeletion` is a placeholder), audits, and what an
       intermediary does by itself.

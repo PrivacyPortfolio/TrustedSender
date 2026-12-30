@@ -296,6 +296,14 @@ class Registry:
     def unbind(self, address, tsid):
         self._change_bindings(address, tsid, valid_to=now())
 
+    def linked(self, address) -> list[str]:
+        """The Entities this address is linked to in any way, a found address included. For a rule that protects them: when in doubt it
+        is theirs. Those whose registration ended count only if there is no other: leaving opens nothing, and who comes back starts anew."""
+        identifier_id = self.find(address)
+        entities = {b["entity_id"] for b in self._current(identifier_id, now())} if identifier_id else ()
+        still = [e for e in entities if self.status(self.items.get(f"ENT#{e}", "-")["trusted_sender_id"]) != "revoked"]
+        return sorted(still or entities)
+
     # -- the question inbound mail asks
     def lookup(self, address, at=None) -> Match:
         try:

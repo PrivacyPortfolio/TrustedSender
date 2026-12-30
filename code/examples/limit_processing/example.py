@@ -37,7 +37,7 @@ CLAUSES = {
     "4.1": "Clauses 2 and 3 do not extend to other personnel of Partner, nor to notices concerning the Program itself.",
     "4.2": "Partner alone may revoke any such instruction, at any time and without giving reasons.",
     "5.1": "Host shall, upon request, make available the information necessary to demonstrate compliance herewith."}
-NOT_COVERED = ("what the data may be used for (purposes)", "how long it is kept, and its deletion", "telling Partner before a sub-processor is added",
+NOT_COVERED = ("what the data may be used for, apart from sensitive information (see limit_sensitive_information)", "how long it is kept, and its deletion", "telling Partner before a sub-processor is added",
                "what a sub-processor does by itself", "audits")
 
 

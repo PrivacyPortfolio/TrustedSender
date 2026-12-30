@@ -1,0 +1,10 @@
+{
+  "$comment": "A right to limit what sensitive information is used for, to the standard that California sets for the businesses it covers (maintainer: whether or not the law requires it of a Host).",
+  "actions.LimitProcessing.params": [
+    "channels",
+    "allIntermediaries",
+    "intermediaries",
+    "sensitiveInformation"
+  ],
+  "actions.LimitProcessing.description": "Ask a Sender to stop using one or more channels to reach me, or to stop using intermediaries, or to limit what my sensitive information is used for. sensitiveInformation = true: use and disclose it only where a business covered by the CCPA still may after such a request (Civil Code 1798.121; 11 CCR 7027(m)), such as to do what I asked for and to keep the service secure. A Host may be stricter. The request is recorded; how it reaches a Sender outside this system is not part of it."
+}

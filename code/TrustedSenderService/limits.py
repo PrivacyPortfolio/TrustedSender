@@ -1,4 +1,5 @@
-"""limits: what a TrustedSender told the owner to stop using: a channel, or an intermediary that handles the owner's mail to them.
+"""limits: what a TrustedSender told the owner to stop using: a channel, an intermediary that handles the owner's mail to them, or their
+sensitive information for more than it is needed for.
 
 A limit is an instruction, not a proposal. It takes effect when it is given; nobody on the owner's side is asked, and none has to be
 given a reason. That is only possible for what can be checked, so check() turns away what could not be kept: an intermediary that the
@@ -7,17 +8,21 @@ owner does not use is not silently "limited".
 Whom it covers: the TrustedSender that gave it, at its contact address. A colleague's or a provider's address is linked to the same
 TrustedSender and is not limited: standing is per address (NO CASCADE).
 What it does not cover: messages of the TrustedSender Program itself, which end with the registration, and what others send.
+Sensitive information: nobody can tell reliably which message holds some, so the limit closes the content of all of that TrustedSender's
+messages to the owner's agents (message_reader.py), which is stricter than the law asks. The checks for forged and harmful mail go on.
+This one outlasts the registration, until the same person registers again.
 How long: until the TrustedSender withdraws the request that gave it, or the registration ends. Nobody else can end it.
 
 It is in force before it is logged, and it is logged as withdrawn before it ends: whatever fails in between, the limit holds.
-LIMIT#<entity> -> CHANNEL#<name>#<request>, VIA#*#<request> (every intermediary), VIA#<name>#<request>, LIFTED#<request>. Rows are
-only added. The log has the request, that it was accepted and that it was withdrawn. What it limits is in the request."""
+LIMIT#<entity> -> CHANNEL#<name>#<request>, VIA#*#<request> (every intermediary), VIA#<name>#<request>,
+USE#sensitive#<request>, LIFTED#<request>. Rows are only added. The log has the request, that it was accepted and that it was withdrawn. What it limits is in the request."""
 import carry_out
 import registry as rg
 import trusted_sender_service as tss
 from registry import Exists
 
 ALL = "*"
+SENSITIVE = "USE#sensitive"
 
 
 class Refused(Exception):
@@ -56,13 +61,14 @@ class Limits:
 
     def _wanted(self, params):
         rows = [f"CHANNEL#{c}" for c in params.get("channels", [])] + ([f"VIA#{ALL}"] if params.get("allIntermediaries") else [])
+        rows += [SENSITIVE] if params.get("sensitiveInformation") else []
         unknown = [n for n in params.get("intermediaries", []) if _same(n) not in self._names]
         if unknown:
             raise carry_out.NotDone(400, "not_listed", "the Host does not list this intermediary: " + ", ".join(unknown)[:200] + ". It lists: "
                                     + (", ".join(self._listed) or "none") + ". Nothing was changed")
         rows += [f"VIA#{self._names[_same(n)]}" for n in params.get("intermediaries", [])]
         if not rows:
-            raise carry_out.NotDone(400, "invalid_request", "name at least one channel or intermediary to stop using")
+            raise carry_out.NotDone(400, "invalid_request", "name at least one channel, intermediary or use to limit")
         return list(dict.fromkeys(rows))
 
     def run(self, params: dict, request_id: str, entity: str) -> None:
@@ -80,9 +86,9 @@ class Limits:
 
     def _rows(self, entity):
         """What is in force: the oldest request for each limit."""
-        kinds = [self._items.query(f"LIMIT#{entity}", kind) for kind in ("LIFTED#", "CHANNEL#", "VIA#")]    # DynamoDB takes no empty prefix
+        kinds = [self._items.query(f"LIMIT#{entity}", kind) for kind in ("LIFTED#", "CHANNEL#", "VIA#", "USE#")]    # DynamoDB takes no empty prefix
         lifted, found = {r["sk"].split("#", 1)[1] for r in kinds[0]}, {}
-        for row in sorted(kinds[1] + kinds[2], key=lambda r: r["request"]):
+        for row in sorted(kinds[1] + kinds[2] + kinds[3], key=lambda r: r["request"]):
             if row["request"] not in lifted:
                 found.setdefault(row["limit"], row)
         return found
@@ -101,6 +107,10 @@ class Limits:
         # by name or by vendor: renaming an intermediary in the list does not end a limit on it
         return via.get(f"VIA#{ALL}") or via.get(f"VIA#{name}") or next((r for r in via.values() if r.get("vendor") == vendor), None)
 
+    def sensitive(self, entity: str):
+        """The limit on using this TrustedSender's sensitive information, or None."""
+        return self._rows(entity).get(SENSITIVE)
+
     # ------------------------------------------------------------------ reading
     def read(self, principal, entity: str, trusted_sender: str | None = None) -> dict:
         if "view-activity" not in self._svc.held_decisions(principal, entity):
@@ -114,12 +124,14 @@ class Limits:
                 entity = self._directory.entity_of(trusted_sender)
             except KeyError:
                 raise Refused(404, "unknown_trusted_sender", "no such trusted-sender-id") from None
-        out = {"channels": {}, "allIntermediaries": None, "intermediaries": {}, "listed": sorted(self._listed)}
+        out = {"channels": {}, "allIntermediaries": None, "intermediaries": {}, "sensitiveInformation": None, "listed": sorted(self._listed)}
         for limit, row in self._rows(entity).items():
             kind, name = limit.split("#", 1)
             shown = {"since": row["at"], "requestId": row["request"]}
             if kind == "CHANNEL":
                 out["channels"][name] = shown
+            elif limit == SENSITIVE:
+                out["sensitiveInformation"] = shown
             elif name == ALL:
                 out["allIntermediaries"] = shown
             else:

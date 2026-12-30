@@ -1,6 +1,6 @@
 {
   "$comment": "Source of truth. Placeholder keys are GENERATED from this file by dictlint.py; never hand-edit a generated list. Semver: MINOR = additions, MAJOR = removal/rename/meaning change, PATCH = wording. Released keys are deprecated, never repurposed.",
-  "dictionaryVersion": "7.1.0",
+  "dictionaryVersion": "7.2.0",
   "budget": {
     "maxPlaceholderKeys": 96,
     "maxEventTypes": 32,
@@ -699,7 +699,8 @@
       "params": [
         "channels",
         "allIntermediaries",
-        "intermediaries"
+        "intermediaries",
+        "sensitiveInformation"
       ],
       "api": {
         "operationId": "submitAction",
@@ -709,7 +710,7 @@
           "action": "LimitProcessing"
         }
       },
-      "description": "Ask a Sender to stop using one or more channels to reach me, or to stop using intermediaries. The request is recorded; how it reaches a Sender outside this system is not part of it."
+      "description": "Ask a Sender to stop using one or more channels to reach me, or to stop using intermediaries, or to limit what my sensitive information is used for. sensitiveInformation = true: use and disclose it only where a business covered by the CCPA still may after such a request (Civil Code 1798.121; 11 CCR 7027(m)), such as to do what I asked for and to keep the service secure. A Host may be stricter. The request is recorded; how it reaches a Sender outside this system is not part of it."
     },
     "SponsorAddress": {
       "params": [
@@ -1381,6 +1382,14 @@
       "changes": [
         "Merged channels-preference.patch.json: 1 change(s).",
         "add registration.preferences.channels"
+      ]
+    },
+    {
+      "version": "7.2.0",
+      "changes": [
+        "Merged limit-sensitive-information.patch.json: 2 change(s).",
+        "replace actions.LimitProcessing.params",
+        "replace actions.LimitProcessing.description"
       ]
     }
   ],

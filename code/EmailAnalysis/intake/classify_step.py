@@ -75,6 +75,33 @@ def _json_line(line: dict) -> None:
     print(json.dumps(line, separators=(",", ":"), sort_keys=True), flush=True)
 
 
+def stored_message(s3, evidence: dict) -> bytes:
+    """The message exactly as it arrived, from the pointer on its EmailReceived. Raises if it is not there or not the same."""
+    if evidence.get("pointerStatus") != "ok" or not evidence.get("s3Bucket") or not evidence.get("s3Key"):
+        raise MessageUnavailable("the event has no readable pointer to the message")
+    args = {"Bucket": evidence["s3Bucket"], "Key": evidence["s3Key"]}
+    if evidence.get("s3VersionId"):
+        args["VersionId"] = evidence["s3VersionId"]  # the version that arrived, not whatever the key holds now
+    try:
+        resp = s3.get_object(**args)
+        if resp.get("ContentLength", 0) > MAX_BYTES:
+            resp["Body"].close()
+            raise MessageUnavailable("the object is larger than the gate admits")
+        raw = resp["Body"].read(MAX_BYTES + 1)
+    except MessageUnavailable:
+        raise
+    except Exception as exc:
+        raise MessageUnavailable(f"the object could not be read ({type(exc).__name__})") from None
+    if len(raw) > MAX_BYTES:
+        raise MessageUnavailable("the object is larger than the gate admits")
+    expected = evidence.get("sha256")
+    if not expected:
+        raise MessageChanged("no hash was recorded for this message, so it cannot be checked")
+    if hashlib.sha256(raw).hexdigest() != expected:
+        raise MessageChanged("the stored message does not match the hash recorded when it arrived")
+    return raw
+
+
 class ClassifyStep:
     def __init__(self, service, store, s3, registry, lists_provider: Callable[[], tc.TrustLists], own_domains,
                  system_entity_id: str, archive: Callable[[str, bytes], None], *,
@@ -92,31 +119,6 @@ class ClassifyStep:
             raise NotReceived("no EmailReceived event with that id")
         return rec
 
-    def _message(self, evidence: dict) -> bytes:
-        if evidence.get("pointerStatus") != "ok" or not evidence.get("s3Bucket") or not evidence.get("s3Key"):
-            raise MessageUnavailable("the event has no readable pointer to the message")
-        args = {"Bucket": evidence["s3Bucket"], "Key": evidence["s3Key"]}
-        if evidence.get("s3VersionId"):
-            args["VersionId"] = evidence["s3VersionId"]  # the version that arrived, not whatever the key holds now
-        try:
-            resp = self._s3.get_object(**args)
-            if resp.get("ContentLength", 0) > MAX_BYTES:
-                resp["Body"].close()
-                raise MessageUnavailable("the object is larger than the gate admits")
-            raw = resp["Body"].read(MAX_BYTES + 1)
-        except MessageUnavailable:
-            raise
-        except Exception as exc:
-            raise MessageUnavailable(f"the object could not be read ({type(exc).__name__})") from None
-        if len(raw) > MAX_BYTES:
-            raise MessageUnavailable("the object is larger than the gate admits")
-        expected = evidence.get("sha256")
-        if not expected:
-            raise MessageChanged("no hash was recorded for this message, so it cannot be checked")
-        if hashlib.sha256(raw).hexdigest() != expected:
-            raise MessageChanged("the stored message does not match the hash recorded when it arrived")
-        return raw
-
     # -- decide and log
     def process(self, email_received_event_id: str) -> dict:
         try:
@@ -128,7 +130,7 @@ class ClassifyStep:
 
     def _process(self, received_id: str) -> dict:
         rec = self._received(received_id)
-        raw = self._message(rec.get("evidence", {}))
+        raw = stored_message(self._s3, rec.get("evidence", {}))
 
         lists = self._lists()
         sha, document = rules_document(lists, self._own)

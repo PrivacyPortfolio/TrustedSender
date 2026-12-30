@@ -72,6 +72,9 @@
         "intermediaries": {
           "$ref": "common.defs.schema.json#/$defs/organizationNameList",
           "minItems": 1
+        },
+        "sensitiveInformation": {
+          "type": "boolean"
         }
       },
       "minProperties": 1

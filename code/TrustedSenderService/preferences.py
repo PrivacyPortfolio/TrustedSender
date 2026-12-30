@@ -82,6 +82,10 @@ class Preferences:
                 raise Refused(404, "unknown_trusted_sender", "no such trusted-sender-id") from None
         return {name: self._shown(entity, name) for name in self._known}
 
+    def value(self, entity: str, name: str):
+        """What applies for this Entity now, for the part of the System that has to act on it."""
+        return self._shown(entity, name)["value"]
+
     # ------------------------------------------------------------------ setting
     def _after(self, last):
         """Event-ids are ordered by time, to the millisecond. Wait until the next one comes after the last one, so that the log and what
