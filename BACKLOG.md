@@ -344,7 +344,7 @@ the owner.
     and looks for them in the event log. The API was deployed on 2026-12-28 as stack `ts-api`; the Host's sign-in and the first request
     passed there on 2026-12-29. They record and track. `AllowAddress`, `BlockAddress`
     and `ReleaseMessage` are also carried out (`carry_out.py`), and `done` is logged only after that worked. That is not in the deployed
-    stack yet. The three ways to unsubscribe are built too (96). So are preferences (98) and activity (99). Each comes with a folder in `code/examples`. Also: `answer_days`
+    stack yet. The three ways to unsubscribe are built too (96). So are preferences (98), activity (99) and limits (100). Each comes with a folder in `code/examples`. Also: `answer_days`
     from the owner's settings, and a timer that logs `WorkflowTimedOut` and expires what is overdue; `Connected` or `Permissions` wired in `app.from_env` (it uses `Default`); the registry, without
     which the owner cannot ask a TrustedSender anything; a partner on a grant for actions about an address; an index for `list`,
     which reads every request of a party; and a generic response template. The two
@@ -414,6 +414,24 @@ the owner.
     - "The stricter one applies" when a TrustedSender's choice and the owner's differ, but the dictionary does not say which value is stricter.
     - `channels` says which channels a TrustedSender accepts. Whatever picks a channel to reach them on has to ask it, and the stop list, which wins.
       The registration form does not ask for it: it says that channels are chosen after the registration is confirmed.
+99. **Activity: a party reads the events about itself.** Built, not deployed: `activity.py`, `activity_routes.py`; the example is `code/examples/activity`.
+    Everybody gets the public projection. Each event is in one party's list; `trusted_sender_service.about` says whose. Left:
+    - To deploy: update `ts-events` first (it gets `about-index`), then everything that logs events, then `ts-api`. An event logged by older code is not
+      found. A test table made by `create_table` has to be made again.
+    - Events that name only an address (`SuppressionChanged`, `SendWithheld`, `EmailSent`) are in the owner's list, so a TrustedSender does not see them.
+    - Few events have public evidence, so most show only that something happened. Decided for now (maintainer): the details of requests and
+      preferences stay private.
+    - An event feed that is sent (`event-feed`, 9) is not built; this one is read.
+100. **Limits: a TrustedSender's instruction about reaching them.** Built, not deployed: `limits.py`, `limit_routes.py`; the example is
+    `code/examples/limit_processing`, which reads it as the clauses of a data processing agreement (maintainer). `LimitProcessing` from a
+    TrustedSender is done at once and cannot be refused; asked of a TrustedSender it is still a request (97). Email is kept by the sending code;
+    for any other channel the Host's agents have to read `GET /trusted-sender/limits` first. Left:
+    - To decide (*maintainer*): how a TrustedSender takes a limit back without leaving. Today it lasts as long as the registration.
+    - To deploy: fill in `Intermediaries`, and give whatever sends the Host's mail the requests table, to read.
+    - The log says that a limit on an intermediary was given, not which one: no event has a field for it. The request has it.
+    - Nothing tells a TrustedSender that the Host is about to use a new intermediary, so that they can object first.
+    - Of such an agreement the System does not cover: purposes, retention and deletion (`RequestDeletion` is a placeholder), audits, and what an
+      intermediary does by itself.
 
 ## API, authentication and policy
 

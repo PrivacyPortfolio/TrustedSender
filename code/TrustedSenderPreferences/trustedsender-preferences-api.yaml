@@ -183,7 +183,8 @@ paths:
         One request for one of the dictionary's actions, from a person's form or from an agent. The action decides which
         parameters are allowed. Who is asking comes from the access token, never from the body, and the role that party
         holds decides which actions they may ask for. The answer says where the request stands; a request that somebody
-        has to decide is answered as open, and changes later.
+        has to decide is answered as open, and changes later. A TrustedSender's own LimitProcessing is an instruction, so it is
+        carried out at once and answered as done; an intermediary that the Host does not list is 400 not_listed.
       parameters:
         - {name: Idempotency-Key, in: header, required: true, schema: {type: string, minLength: 1, maxLength: 200, pattern: "^[\\x21-\\x7e]+$"}}
         - {name: X-Context-Id, in: header, required: false, description: "The workflow this belongs to.", schema: {type: string, format: uuid}}
@@ -253,6 +254,40 @@ paths:
                         program: {type: string}
                         evidence: {type: object}
                   next: {type: string}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+        "503": {$ref: "#/components/responses/Error"}
+
+  /trusted-sender/limits:
+    get:
+      operationId: getLimits
+      summary: Read which limits are in force
+      description: >
+        The channels and intermediaries that a TrustedSender told the Host to stop using to reach them. Needs the decision
+        view-activity. The owner's side can read one TrustedSender's limits with trusted_sender, and has to before it reaches them on a
+        channel that this System does not send on. listed is every intermediary that the Host says it uses.
+      security:
+        - clientAssertionOAuth: ["preferences:read"]
+      parameters:
+        - {name: trusted_sender, in: query, schema: {type: string}, description: A trusted-sender-id.}
+      responses:
+        "200":
+          description: The limits, each with the request that gave it.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [channels, allIntermediaries, intermediaries, listed]
+                properties:
+                  channels: {type: object, additionalProperties: {$ref: "#/components/schemas/Limit"}}
+                  allIntermediaries:
+                    oneOf:
+                      - {$ref: "#/components/schemas/Limit"}
+                      - {type: "null"}
+                  intermediaries: {type: object, additionalProperties: {$ref: "#/components/schemas/Limit"}}
+                  listed: {type: array, items: {type: string}}
         "400": {$ref: "#/components/responses/Error"}
         "401": {$ref: "#/components/responses/Error"}
         "403": {$ref: "#/components/responses/Error"}
@@ -465,6 +500,12 @@ components:
             "policy:write": Decide mail-handling policy. Granted by the operator, never self-service.
             "classify:run": Ask for a received message to be classified again. Granted by the operator, never self-service.
   schemas:
+    Limit:
+      type: object
+      required: [since, requestId]
+      properties:
+        since: {type: string, format: date-time}
+        requestId: {type: string}
     PreferenceValue:
       description: One of the preference's values in the dictionary, or a list (of event types for event-feed, of channels for channels).
       oneOf:

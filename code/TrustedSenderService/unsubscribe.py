@@ -73,10 +73,11 @@ def _known(payload, keys):
 class Unsubscribe:
     def __init__(self, registry, service, system_entity: str, send=None, *, one_click_url="https://example.invalid/unsubscribe",
                  confirm_url="https://example.invalid/confirm", host=None, clock=lambda: datetime.now(timezone.utc),
-                 manifests=os.path.join(HERE, "..", "data-dictionary", "manifests")):
-        """send(message): as for verification.py. Only universal() uses it. host: what the email says about the Host."""
+                 manifests=os.path.join(HERE, "..", "data-dictionary", "manifests"), limits=None):
+        """send(message): as for verification.py. Only universal() uses it. host: what the email says about the Host.
+        limits: a limits.Limits, asked before anything is sent."""
         self.registry, self.items, self.service, self.system = registry, registry.items, service, system_entity
-        self.stops = stops.Stops(registry, service, system_entity)
+        self.stops = stops.Stops(registry, service, system_entity, limits)
         self._send, self._one_click, self._confirm = send, one_click_url, confirm_url
         self._host, self._clock, self._manifests, self._tokens = host, clock, manifests, _Tokens(self.items)
 
@@ -87,7 +88,7 @@ class Unsubscribe:
     def send(self, adapter, request, *, region: str, program: bool = False, template: dict | None = None):
         """Sends to those who may be sent to, and logs who was left out. None if that was everybody. A message to one person that is not
         about the Program gets a one-click link. A message to several has none, because the link would not know who followed it."""
-        request = self.stops.allowed(request, program=program, template=template)
+        request = self.stops.allowed(request, program=program, template=template, channel=adapter.channel, vendor=adapter.vendor)
         if request is None:
             return None
         everyone = [*request.to, *request.cc, *request.bcc]

@@ -20,8 +20,9 @@ STOPPED, RESUMED = "stopped", "resumed"
 
 
 class Stops:
-    def __init__(self, registry, service, system_entity: str):
-        self._reg, self._svc, self._system = registry, service, system_entity
+    def __init__(self, registry, service, system_entity: str, limits=None):
+        """limits: a limits.Limits. With it, a message also respects what a TrustedSender told the owner not to use."""
+        self._reg, self._svc, self._system, self._limits = registry, service, system_entity, limits
 
     # ------------------------------------------------------------------ the list
     def _row(self, identifier: str):
@@ -60,19 +61,32 @@ class Stops:
         row = self._row(identifier) if identifier else None
         return row if row and row["state"] == STOPPED else None
 
+    def limited(self, address: str, channel: str, vendor: str | None):
+        """The event-id of a request that limited reaching this contact this way, or None."""
+        if self._limits is None:
+            return None
+        try:
+            held = self._reg.registrations_of(address)
+        except ValueError:
+            return None
+        rows = (self._limits.against(self._reg.entity_of(tsid), channel, vendor) for tsid in held)
+        return next((row["request"] for row in rows if row), None)
+
     # ------------------------------------------------------------------ before a message is sent
-    def allowed(self, request, *, program: bool = False, template: dict | None = None):
+    def allowed(self, request, *, program: bool = False, template: dict | None = None, channel: str = "email", vendor: str | None = None):
         """The request without the recipients it may not go to, or None if nobody is left. Each one left out is logged.
-        program: this is a message of the TrustedSender Program, so what counts is whether the address is registered."""
+        program: this is a message of the TrustedSender Program, so what counts is whether the address is registered.
+        vendor: who would handle it, by the name its adapter gives itself."""
         def keep(address):
             bare = parseaddr(address)[1]
             row = None if program else self.stopped(bare)
-            reason = self._reg.withhold_reason(bare) if program else "suppressed" if row else None
+            cause = row["cause"] if row else None if program else self.limited(bare, channel, vendor)
+            reason = self._reg.withhold_reason(bare) if program else "suppressed" if cause else None
             if reason is None:
                 return True
             who = self._reg.resolve_or_create(bare)
             self.log("SendWithheld", f"withheld:{request.message_id}:{who}", {
-                k: v for k, v in {"reason": reason, "causeEventId": row and row["cause"], "taskId": request.task_id,
+                k: v for k, v in {"reason": reason, "causeEventId": cause, "taskId": request.task_id,
                                   "templateId": (template or {}).get("templateId")}.items() if v},
                 to_identifier=who, message=request.message_id)
             return False

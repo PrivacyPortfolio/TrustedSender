@@ -52,14 +52,14 @@
     "unsubscribe": {
       "version": "1.0.0",
       "path": "code/TrustedSenderService/unsubscribe.py",
-      "artifact_id": "01a2c3b7-7981-7fc3-9e56-b553c82fcca4",
-      "sha256": "ba96f880e1462f8816d7d9d94e9562ad779f7da2967ff4d6b4ea0f11569caafb"
+      "artifact_id": "01a2c4d0-4081-7676-8abc-1b27405d7ba4",
+      "sha256": "7b5975d2413ba6a94016f91c69a84984ee929745951219ac2649a84c668bb254"
     },
     "stops": {
       "version": "1.0.0",
       "path": "code/TrustedSenderService/stops.py",
-      "artifact_id": "01a2c2e9-b505-736e-a38d-a322e8c4613f",
-      "sha256": "2e76aa5bf135d825e7d969ac41d8d70265c7c5da165f252f84871ca1459f7493"
+      "artifact_id": "01a2c4d0-4066-7873-b486-14b3242bbd19",
+      "sha256": "a9ed76b2819fe483c569ede5272326630a9dd627560a349506ae4a558f7b345a"
     },
     "dictionary": {
       "version": "7.1.0",

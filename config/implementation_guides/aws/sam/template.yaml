@@ -25,6 +25,12 @@ Parameters:
     Description: >-
       The 'ent_...' id of the Host, whose installation this is. Without it and SystemEntityId the request routes answer 503.
       Make it once and never change it: roles and requests are kept under it.
+  Intermediaries:
+    Type: String
+    Default: ""
+    Description: >-
+      Who handles the Host's messages to TrustedSenders, as "name=vendor; name=vendor". The name is what TrustedSenders see and can
+      limit; the vendor is what the sending adapter calls itself, such as ses. Empty means that none can be limited by name.
   TokenIssuer:
     Type: String
     AllowedPattern: '^https://\S+$'
@@ -338,6 +344,7 @@ Resources:
           REGISTRY_TABLE: !Ref RegistryTable
           OWNER_ENTITY_ID: !Ref OwnerEntityId
           SYSTEM_ENTITY_ID: !Ref SystemEntityId
+          INTERMEDIARIES: !Ref Intermediaries
       Events:
         Any:
           Type: HttpApi
