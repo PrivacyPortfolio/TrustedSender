@@ -433,10 +433,16 @@ the owner.
     - **Sensitive information, to the standard for businesses that the CCPA covers** (maintainer: whether or not the law requires it; Civil Code
       1798.121, 11 CCR 7027). Built: `sensitiveInformation` (dictionary 7.2.0); while it is in force `message_reader.py` gives the owner's agents none of
       that TrustedSender's messages. The example is `code/examples/limit_sensitive_information`. Left, before a Host can say that it honors that right:
-      - A way in for people who are not registered: a public form, with no account and no proof of identity asked.
+      - The public page is built, not deployed: set `limit-sensitive-information`, `limit_form.py`, `limit_form_handler.py`. It asks for one address and
+        nothing else, and is in force at once; taking it back needs the link sent to that address. To deploy it: a template, `package_lambda.py`,
+        a limits table, the registry and requests tables and the hash key; and a Host has to link to it by the name that the rules give, "Limit the
+        Use of My Sensitive Personal Information", and offer a second way to ask (7027(b)).
+      - The page says what the Host does. A Host has to check that every word is true of it, and that its privacy policy says the same.
+      - The page answers a little later when it has an email to send, which could show that an address has a limit. Send from a queue (as in 96).
+      - An address limited on the page is not shown in `GET /trusted-sender/limits`; the request is in the owner's list, without the address.
       - Word to the intermediaries, and to anyone the information was disclosed to since the request, within 15 business days.
       - Nobody may be asked to agree to such use again for 12 months. Nothing asks today; whatever will has to look at the date of the limit.
-      - A request by somebody's agent may be refused without that person's signed permission: decide whether to ask for it.
+      - A request by somebody's agent may be refused without that person's signed permission. The page asks for none.
       - Whatever else uses content has to look at the limit: `EmailAnalysis` reports on a mailbox do not.
       - A Host's own copies outside the System (a mail program, exports) are the Host's to deal with.
     - Nothing tells a TrustedSender that the Host is about to use a new intermediary, so that they can object first.

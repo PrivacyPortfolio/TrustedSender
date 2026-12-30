@@ -133,6 +133,15 @@ class Reading(unittest.TestCase):
         self.say(self.owner)
         self.assertIn(b"hello", self.read(m))
 
+    def test_an_address_limited_on_the_public_form(self):
+        self.say(self.owner), self.say(self.ann)
+        for sender in (ANN, "sam@elsewhere.example"):
+            m, address = self.arrives(sender), self.registry.resolve_or_create(sender)
+            self.assertIn(b"hello", self.read(m))
+            self.limits.run({"sensitiveInformation": True}, self.request, address)
+            self.assertEqual(self.read(m), "sender_limited_it", "a message that was there already, too")
+        self.assertIn(b"hello", self.read(self.arrives("lee@elsewhere.example")))
+
     def test_only_what_was_let_through(self):
         self.say(self.owner), self.say(self.ann)
         for action in ("hold", "block", "restrict", "something-new", None):

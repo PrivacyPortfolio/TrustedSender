@@ -7,6 +7,9 @@ The model is the request to limit that California gives consumers (Civil Code 17
 asks: it cannot tell which message holds something sensitive, so after such a request its agents get none of that TrustedSender's
 messages. The System goes on checking mail for forgery and harm, which the law allows too.
 
+Ann is a registered TrustedSender and makes the request through the API. Sam is not registered and uses the public page, which asks for
+an address and nothing else. Taking it back needs the link that is sent to that address.
+
 Real code from the repo: the API's router and routes, the request desk, the limits, the preferences, the registry, the message states,
 the reader that agents get messages from, and the event service. Stand-ins: the stores and the message bucket (in memory), the
 sign-in (the caller is stated here) and the classifier's decision (every message here is allowed).
@@ -15,12 +18,15 @@ import hashlib
 import io
 import json
 import os
+import re
 import sys
 
 CODE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 for folder in ("TrustedSenderPreferences", "TrustedSenderService", "EmailAnalysis", os.path.join("EmailAnalysis", "intake")):
     sys.path.insert(0, os.path.join(CODE, folder))
 import idmint
+import limit_form
+import limit_form_handler
 import limit_routes
 import limits
 import message_reader
@@ -31,9 +37,10 @@ import registry
 import request_desk
 import request_routes
 import trusted_sender_service as tss
+import verification
 from api_router import Deps, Router
 
-ANN = "ann@clinic.example"
+ANN, SAM = "ann@clinic.example", "sam@elsewhere.example"
 
 
 class Bucket:
@@ -63,6 +70,8 @@ class Installation:
                                         limits=kept, clock_ms=self.service._clock)
         self.api = Router([*request_routes.OPERATIONS, *limit_routes.OPERATIONS, *preference_routes.OPERATIONS],
                           Deps(self.service, None, None, desk=desk, limits=kept, preferences=chosen))
+        self.mail = []
+        self.form = limit_form.LimitForm(people, self.service, desk, self.system, self.mail.append, host=verification.MADE_UP_HOST)
         self.reader = message_reader.MessageReader(self.service, self.log, self.bucket, people, self.states, chosen, kept, self.host, self.system)
 
     def call(self, who, method, path, body=None):
@@ -85,8 +94,19 @@ class Installation:
     def withdraw(self, who, request_id):
         return self.call(who, "POST", f"/trusted-sender/requests/{request_id}/status", {"status": "withdrawn"})[0]
 
-    def arrives(self, text):
-        raw = f"From: {ANN}\r\nTo: me@host.example\r\nSubject: Appointment\r\n\r\n{text}\r\n".encode()
+    def page(self, choice):
+        """What the public page sends."""
+        return self.post("/limit", {"formType": "limit-sensitive-information", "choice": choice, "email": SAM})
+
+    def press_the_link(self):
+        return self.post("/limit/confirm", {"token": re.search(r"#token=(\S+)", self.mail[-1]["text"]).group(1)})
+
+    def post(self, path, body):
+        return limit_form_handler.handle({"rawPath": path, "body": json.dumps(body), "requestContext": {"http": {"method": "POST"}}},
+                                         self.form, "https://host.example")["statusCode"]
+
+    def arrives(self, text, sender=ANN):
+        raw = f"From: {sender}\r\nTo: me@host.example\r\nSubject: Appointment\r\n\r\n{text}\r\n".encode()
         key = hashlib.sha256(raw).hexdigest()
         self.bucket.objects[key] = raw
         received = self.service.process_event({
@@ -118,6 +138,13 @@ def main():
     print(f"The owner tries to end it: {here.withdraw(here.owner, asked['requestId'])}.")
     here.withdraw(here.ann, asked["requestId"])
     print(f"Ann takes it back. The same message: {here.agent_opens(message)}.")
+    other = here.arrives("I will be in hospital next week.", SAM)
+    print(f"\nA message arrives from Sam, who is not registered. The agent opens it: {here.agent_opens(other)}.")
+    print(f"Sam fills in the public page: {here.page('limit')}. The same message: {here.agent_opens(other)}.")
+    here.page("withdraw")
+    print(f"Somebody asks to take it back: a link goes to Sam's address, and until it is used: {here.agent_opens(other)}.")
+    here.press_the_link()
+    print(f"Sam presses the button behind the link: {here.agent_opens(other)}.")
     print("\nThe event log:")
     for e in here.log._events.values():
         ev = e["evidence"]

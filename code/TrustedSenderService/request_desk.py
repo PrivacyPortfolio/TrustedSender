@@ -209,6 +209,40 @@ class RequestDesk:
             return permissions.Answer(permissions.ASK, "needs-the-owner")
         return None
 
+    # ------------------------------------------------------------------ a limit from the public form (limit_form.py)
+    @property
+    def limits(self):
+        return self._limits
+
+    def limit_address(self, identifier: str, source: str) -> str:
+        """Limits the use of sensitive information for one address, by its internal id. Its party is the address: nobody signs in as that, so
+        nobody can withdraw it through the API. Repeating it changes nothing, and finishes what a crash left half done. source: the FormSubmitted."""
+        held = self._limits.sensitive(identifier)
+        if held:
+            request_id = held["request"]
+        else:
+            log_key = f"limit-form-request:{identifier}:{self._limits.times_lifted(identifier)}"
+            if not self._svc.find_logged(log_key, principal=self._system):
+                self._svc.process_event({"type": "RequestRecorded", "idempotency_key": log_key, "actor_type": "system", "actor": self._system.entity_id,
+                                         "acted_for": self._owner, "identifier": identifier, "evidence": {
+                                             "kind": self._limits.ACTION, "direction": "to-owner", "channel": "form", "waitingOn": "nobody", "sourceEventId": source}},
+                                        principal=self._system)
+            logged = self._svc.find_logged(log_key, principal=self._system)
+            request_id = logged["event_id"]
+            self._store(logged, Caller("counterparty", identifier, self._system, False),
+                        {"action": self._limits.ACTION, "parameters": {"sensitiveInformation": True}}, "", None)
+        self._take_effect(request_id, self._items.get(f"REQ#{request_id}", "-"))
+        return request_id
+
+    def withdraw_address(self, identifier: str) -> None:
+        """Takes back every such limit for the address. Whoever calls this has made sure that the address answered."""
+        while held := self._limits.sensitive(identifier):
+            request_id = held["request"]
+            row = self._items.get(f"REQ#{request_id}", "-")
+            if self._now(row, self._steps(request_id))[0] != "withdrawn":
+                self._step(request_id, row, "withdrawn", "nobody", "counterparty")
+            self._limits.lift(request_id, identifier)
+
     # ------------------------------------------------------------------ carrying out
     @staticmethod
     def _carried(do, *args):
@@ -301,7 +335,8 @@ class RequestDesk:
         step = f"{len(steps) + 1:04d}"
         try:
             self._svc.process_event({"type": "RequestStatusChanged", "idempotency_key": f"request:{request_id}:{step}", "actor_type": "system",
-                                     "actor": self._system.entity_id, "acted_for": self._owner, "subject": row.get("other") or row["party"],
+                                     "actor": self._system.entity_id, "acted_for": self._owner,
+                                     **({"identifier": row["party"]} if row["party"].startswith("idn_") else {"subject": row.get("other") or row["party"]}),
                                      "evidence": evidence}, principal=self._system)
         except tss.IdempotencyConflict:
             raise Refused(409, "already_answered", "somebody else answered at the same moment; read the request again") from None

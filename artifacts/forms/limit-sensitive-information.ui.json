@@ -1,0 +1,43 @@
+{
+  "form": "limit-sensitive-information",
+  "$comment": "One form with two choices. limit takes effect at once for the address and needs no proof; withdraw only sends a link to it, and the confirm page behind the link sends token and artifactId. The person is not signed in, so the system logs what happens.",
+  "logs": [
+    "FormSubmitted",
+    "RequestRecorded",
+    "RequestStatusChanged"
+  ],
+  "impliedActions": [
+    {
+      "action": "LimitProcessing",
+      "params": {
+        "sensitiveInformation": "choice"
+      }
+    }
+  ],
+  "serverSets": {
+    "M_message_uuid": "message-id of the email with the link; minted server-side"
+  },
+  "fields": [
+    {
+      "name": "choice",
+      "payload": "choice",
+      "required": true,
+      "maps": {
+        "action": "LimitProcessing",
+        "param": "sensitiveInformation"
+      }
+    },
+    {
+      "name": "email",
+      "payload": "email",
+      "required": true,
+      "maps": {
+        "identifier": {
+          "kind": "email",
+          "use": "sent-from"
+        }
+      }
+    }
+  ],
+  "actor": "system"
+}

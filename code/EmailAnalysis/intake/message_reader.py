@@ -8,6 +8,7 @@ only if all of this is so:
   - it acts for the owner, with a role that may read the owner's activity (there is no narrower permission yet: BACKLOG 94);
   - the message was allowed or released (message_state);
   - the owner said that agents may read their messages (the preference agents-read-body, which only a person can set);
+  - nobody limited the use of sensitive information for the sender's address on the public form (limit_form.py), registered or not;
   - every TrustedSender that the sender's address is linked to said so too, and none of them limited the use of their sensitive
     information (limits.py). The limit wins over the preference.
 Each has the answer no until somebody says yes. No agent can get past one by saying what it wants the message for: the checks for
@@ -59,7 +60,7 @@ class MessageReader:
         if address is None:
             raise NotForYou("sender_unclear")
         senders = self._registry.linked(address)
-        if any(self._limits.sensitive(entity) for entity in senders):
+        if any(self._limits.sensitive(holder) for holder in (*senders, self._registry.find(address)) if holder):
             raise NotForYou("sender_limited_it")
         if any(self._preferences.value(entity, PREFERENCE) != "yes" for entity in senders):
             raise NotForYou("sender_said_no")

@@ -10,7 +10,8 @@ TrustedSender and is not limited: standing is per address (NO CASCADE).
 What it does not cover: messages of the TrustedSender Program itself, which end with the registration, and what others send.
 Sensitive information: nobody can tell reliably which message holds some, so the limit closes the content of all of that TrustedSender's
 messages to the owner's agents (message_reader.py), which is stricter than the law asks. The checks for forged and harmful mail go on.
-This one outlasts the registration, until the same person registers again.
+This one outlasts the registration, until the same person registers again. Somebody who is not registered gives it on the public form
+(limit_form.py), for one address: the holder is then that address, by its internal id, in place of an Entity.
 How long: until the TrustedSender withdraws the request that gave it, or the registration ends. Nobody else can end it.
 
 It is in force before it is logged, and it is logged as withdrawn before it ends: whatever fails in between, the limit holds.
@@ -110,6 +111,9 @@ class Limits:
     def sensitive(self, entity: str):
         """The limit on using this TrustedSender's sensitive information, or None."""
         return self._rows(entity).get(SENSITIVE)
+
+    def times_lifted(self, entity: str) -> int:
+        return len(self._items.query(f"LIMIT#{entity}", "LIFTED#"))
 
     # ------------------------------------------------------------------ reading
     def read(self, principal, entity: str, trusted_sender: str | None = None) -> dict:

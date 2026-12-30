@@ -1,0 +1,11 @@
+{
+  "message_type": "form:limit-sensitive-information@1.0.0",
+  "kind": "form",
+  "requires": {
+    "dictionary": "^7.2.0"
+  },
+  "files": {
+    "schema": "../../../artifacts/forms/limit-sensitive-information.schema.json",
+    "ui": "../../../artifacts/forms/limit-sensitive-information.ui.json"
+  }
+}
