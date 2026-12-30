@@ -4,8 +4,9 @@ It records and tracks. "accepted" means agreed. An action with a carrier (carry_
 logged only after that worked; if it did not, the request stays accepted, and sending `done` tries again. For any other action
 `done` is what somebody reports.
 
-A TrustedSender's LimitProcessing is an instruction about reaching itself, not a question (limits.py): it is accepted and carried
-out at once, and the owner cannot refuse it. The same action asked of a TrustedSender is a request like any other.
+A TrustedSender's LimitProcessing is an instruction about reaching itself, not a question (limits.py): it is carried out
+at once and then accepted, which here means in force. Only the TrustedSender can end it, by withdrawing it. The same action asked
+of a TrustedSender is a request like any other.
 
 Who is calling (Caller, worked out from the token and the roles held, never from the request):
   owner         a person with the owner role for the installation's owner. Their own decisions are accepted at once.
@@ -116,16 +117,16 @@ class RequestDesk:
                 if caller.side == "owner" and self._now(stored, self._steps(logged["event_id"]))[0] == "accepted":
                     self._finish(logged["event_id"], stored, caller.principal)      # begun, and stopped before it was done
                 if self._instructs(caller.side, action):
-                    self._take_effect(logged["event_id"], stored, caller.principal)
+                    self._take_effect(logged["event_id"], stored)
                 return self._view(caller, logged["event_id"])
             row = self._store(logged, caller, body, digest, other)
             if self._instructs(caller.side, action):
-                self._take_effect(logged["event_id"], row, caller.principal)
+                self._take_effect(logged["event_id"], row)
             return self._view(caller, logged["event_id"])
 
         answer = self._first_answer(caller, action, other, workflow_id)
         asked = "counterparty" if other and caller.side in ("owner", "helper") else "owner"
-        due = self._days.get(action)
+        due = None if self._instructs(caller.side, action) else self._days.get(action)      # nobody has to answer
         evidence = {"kind": action, "direction": "from-owner" if caller.side in ("owner", "helper") else "to-owner", "channel": "api",
                     "waitingOn": {permissions.ASK: "owner", permissions.NO: "nobody"}.get(
                         answer.decision, "counterparty" if asked == "counterparty" else "nobody")}
@@ -148,19 +149,18 @@ class RequestDesk:
                            None if caller.side == "owner" else "permission-" + answer.reason.split(":")[0])
                 self._finish(request_id, row, caller.principal)
         if self._instructs(caller.side, action):
-            self._take_effect(request_id, row, caller.principal)
+            self._take_effect(request_id, row)
         return self._view(caller, request_id)
 
     def _instructs(self, side, action) -> bool:
         """Whether this takes effect without being asked of anyone."""
         return self._limits is not None and side == "counterparty" and action == self._limits.ACTION
 
-    def _take_effect(self, request_id, row, principal):
+    def _take_effect(self, request_id, row):
         """Goes on from wherever an earlier try stopped."""
         if self._now(row, self._steps(request_id))[0] == "open":
+            self._carried(self._limits.run, json.loads(row["parameters"]), request_id, row["party"])
             self._step(request_id, row, "accepted", "nobody", "rule", "instruction")
-        if self._now(row, self._steps(request_id))[0] == "accepted":
-            self._finish(request_id, row, principal)
 
     def _other_side(self, caller, action, to):
         """The entity being asked, or None when the owner's side asks its own installation or anyone else asks the owner."""
@@ -219,10 +219,6 @@ class RequestDesk:
 
     def _finish(self, request_id, row, principal):
         """Does it, and only then says so. Nothing to do for an action without a carrier."""
-        if self._instructs(row["side"], row["action"]):
-            source = self._carried(self._limits.run, json.loads(row["parameters"]), request_id, row["party"])
-            self._step(request_id, row, "done", "nobody", "rule", source=source)
-            return
         carrier = self._carriers.get(row["action"])
         if carrier:
             source = self._carried(carrier.run, row["action"], json.loads(row["parameters"]), request_id, principal)
@@ -259,8 +255,12 @@ class RequestDesk:
             allowed = (caller.side == "owner" or self._authorized(caller, row)) if asked == "owner" else caller.party == row.get("other")
         if not allowed:
             raise Refused(403, "not_yours_to_answer", "the side that was asked decides; the side that asked can only withdraw")
-        if status == "refused" and self._instructs(row["side"], row["action"]):
-            raise Refused(409, "not_a_question", "a TrustedSender's limit on reaching them is an instruction, so it cannot be refused")
+        instruction = self._instructs(row["side"], row["action"])
+        if instruction and status != "withdrawn":
+            raise Refused(409, "not_a_question", "a TrustedSender's limit on reaching them is an instruction: it is in force until they withdraw it")
+        if instruction and now == "withdrawn":                         # said before; ends what a crash may have left in force
+            self._limits.lift(request_id, row["party"])
+            return self._view(caller, request_id)
         if status not in self._statuses[now]["next"] or status == "expired":
             raise Refused(409, "wrong_status", f"a request that is {now} cannot become {status}")
         if status == "refused" and not (reason or "").strip():
@@ -269,7 +269,7 @@ class RequestDesk:
             raise Refused(409, "not_built", "deletion has no workflow yet, so nobody can agree to it here")
         if valid_until is not None and not (status == "accepted" and row["action"] == "ProposeAgreement"):
             raise Refused(400, "invalid_request", "validUntil belongs to an accepted agreement")
-        if status == "done" and (row["action"] in self._carriers or self._instructs(row["side"], row["action"])):       # it is done when it has been done, not when somebody says so
+        if status == "done" and row["action"] in self._carriers:       # it is done when it has been done, not when somebody says so
             self._finish(request_id, row, caller.principal)
             return self._view(caller, request_id)
         passes_on = status == "accepted" and row["asked"] == "counterparty" and waiting == "owner"
@@ -283,6 +283,8 @@ class RequestDesk:
                    by_agent=caller.principal.actor_type == "agent")
         if status == "accepted":
             self._finish(request_id, row, caller.principal)
+        if instruction:
+            self._limits.lift(request_id, row["party"])
         return self._view(caller, request_id)
 
     def _step(self, request_id, row, status, waiting, by, code=None, reason=None, valid_until=None, by_agent=False, source=None):
@@ -363,7 +365,7 @@ class RequestDesk:
                "recordedAt": row["recorded_at"], "events": [request_id] + [e for s in steps for e in (s.get("source"), s["event_id"]) if e],
                "history": [{"status": s["status"], "at": s["at"], "by": s["by"], **({"reason": s["reason"]} if s.get("reason") else {})} for s in steps]}
         outcome = {"accepted": "pending", "done": "applied", "refused": "rejected"}.get(status)
-        if row["action"] == "ProposeAgreement" and status == "accepted":
+        if status == "accepted" and (row["action"] == "ProposeAgreement" or self._instructs(row["side"], row["action"])):
             outcome = "applied"
         optional = {"outcome": outcome, "reason": last.get("reason"), "validUntil": last.get("valid_until"), "dueAt": row.get("due_at"),
                     "obo": row.get("obo"), "to": row.get("to")}

@@ -184,7 +184,8 @@ paths:
         parameters are allowed. Who is asking comes from the access token, never from the body, and the role that party
         holds decides which actions they may ask for. The answer says where the request stands; a request that somebody
         has to decide is answered as open, and changes later. A TrustedSender's own LimitProcessing is an instruction, so it is
-        carried out at once and answered as done; an intermediary that the Host does not list is 400 not_listed.
+        in force when it is answered, with status accepted and outcome applied, until they withdraw it. An intermediary that the
+        Host does not list is 400 not_listed.
       parameters:
         - {name: Idempotency-Key, in: header, required: true, schema: {type: string, minLength: 1, maxLength: 200, pattern: "^[\\x21-\\x7e]+$"}}
         - {name: X-Context-Id, in: header, required: false, description: "The workflow this belongs to.", schema: {type: string, format: uuid}}
@@ -195,7 +196,7 @@ paths:
             schema: {$ref: "../../artifacts/forms/trustedsender-request-response.schema.json#/$defs/request"}
       responses:
         "200":
-          description: Answered. The status is final.
+          description: Answered. The status is final, or it is accepted and the outcome is applied, which means in force.
           content:
             application/json:
               schema: {$ref: "../../artifacts/forms/trustedsender-request-response.schema.json#/$defs/response"}
@@ -420,7 +421,8 @@ paths:
       description: >
         The side that was asked decides; the side that asked can only withdraw, and either side can end an agreement. Only a
         person answers for the owner, never an agent. A refusal needs a reason. When the owner accepts what an agent wants to
-        ask a TrustedSender, the request goes on to them. Nobody can accept a deletion request yet.
+        ask a TrustedSender, the request goes on to them. Nobody can accept a deletion request yet. A TrustedSender ends its own
+        limit by withdrawing it; no other status can be given to it (409 not_a_question).
       security:
         - clientAssertionOAuth: ["preferences:write"]
       parameters:

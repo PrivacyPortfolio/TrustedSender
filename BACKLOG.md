@@ -424,11 +424,14 @@ the owner.
     - An event feed that is sent (`event-feed`, 9) is not built; this one is read.
 100. **Limits: a TrustedSender's instruction about reaching them.** Built, not deployed: `limits.py`, `limit_routes.py`; the example is
     `code/examples/limit_processing`, which reads it as the clauses of a data processing agreement (maintainer). `LimitProcessing` from a
-    TrustedSender is done at once and cannot be refused; asked of a TrustedSender it is still a request (97). Email is kept by the sending code;
+    TrustedSender is in force at once, until they withdraw it, and nobody else can end it (maintainer); asked of a TrustedSender it is still a request (97). Email is kept by the sending code;
     for any other channel the Host's agents have to read `GET /trusted-sender/limits` first. Left:
-    - To decide (*maintainer*): how a TrustedSender takes a limit back without leaving. Today it lasts as long as the registration.
     - To deploy: fill in `Intermediaries`, and give whatever sends the Host's mail the requests table, to read.
-    - The log says that a limit on an intermediary was given, not which one: no event has a field for it. The request has it.
+    - The log says that a limit was given and withdrawn, not what it limits: no event has a field for it. The request has it.
+    - The CCPA right to limit the use of sensitive personal information (*maintainer wants this to serve for it*; Civil Code 1798.121, 11 CCR 7027). Not
+      covered: it is about what information is used for, and `LimitProcessing` says only how somebody is reached. It needs a parameter for it (a
+      dictionary change), a check wherever message content is used, a way in for people who are not registered (no account may be required), and
+      word to the intermediaries within 15 business days.
     - Nothing tells a TrustedSender that the Host is about to use a new intermediary, so that they can object first.
     - Of such an agreement the System does not cover: purposes, retention and deletion (`RequestDeletion` is a placeholder), audits, and what an
       intermediary does by itself.

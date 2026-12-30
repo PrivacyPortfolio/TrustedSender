@@ -63,7 +63,7 @@ def post_action(req, desk, caller) -> Response:
     if workflow is not None and not re.fullmatch(tss.FORMATS["correlation-id"], workflow):
         raise ApiError(400, "invalid_request", "X-Context-Id must be a UUIDv7")
     view = desk.make(caller, req.body, key, workflow)
-    final = view["status"] in ("refused", "done", "withdrawn", "expired")
+    final = view["status"] in ("refused", "done", "withdrawn", "expired") or view.get("outcome") == "applied"
     body = {k: view[k] for k in ("requestId", "action", "status", "outcome", "reason", "events") if k in view}
     return Response(200 if final else 202, body, {"Location": f"/trusted-sender/requests/{view['requestId']}"})
 

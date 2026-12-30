@@ -35,6 +35,7 @@ CLAUSES = {
     "3.1": "Host shall not engage, for its communications to Partner, any sub-processor to which Partner has objected.",
     "3.2": "An objection shall identify a sub-processor appearing in Host's published list.",
     "4.1": "Clauses 2 and 3 do not extend to other personnel of Partner, nor to notices concerning the Program itself.",
+    "4.2": "Partner alone may revoke any such instruction, at any time and without giving reasons.",
     "5.1": "Host shall, upon request, make available the information necessary to demonstrate compliance herewith."}
 NOT_COVERED = ("what the data may be used for (purposes)", "how long it is kept, and its deletion", "telling Partner before a sub-processor is added",
                "what a sub-processor does by itself", "audits")
@@ -110,7 +111,7 @@ def main():
 
     clause("2.1")
     _, told = here.instruct(channels=["sms", "voice"])
-    print(f"     Pat: no texts, no calls. The answer: {told['status']}.")
+    print(f"     Pat: no texts, no calls. The answer: {told['status']}, {told['outcome']}.")
     print(f"     The Host's agent looks before it texts: limited are {', '.join(here.look_up()['channels'])}.")
     clause("2.2")
     status, answer = here.call(here.owner, "POST", f"/trusted-sender/requests/{told['requestId']}/status", {"status": "refused", "reason": "we like calling"})
@@ -118,19 +119,25 @@ def main():
     clause("3.1")
     print(f"     Mail to Pat before the objection: {sent(here.mail(PAT))}.")
     _, objected = here.instruct(intermediaries=["Example Mail Service"])
-    print(f"     Pat objects to Example Mail Service: {objected['status']}. Mail to Pat through it: {sent(here.mail(PAT))}.")
+    print(f"     Pat objects to Example Mail Service: {objected['outcome']}. Mail to Pat through it: {sent(here.mail(PAT))}.")
     clause("3.2")
     status, answer = here.instruct(intermediaries=["Somebody Else"])
     print(f"     Pat objects to Somebody Else: {status} {answer['code']}. {answer['message']}.")
     clause("4.1")
     print(f"     Mail to a colleague: {sent(here.mail(COLLEAGUE))}. A notice to Pat about the Program: {sent(here.mail(PAT, program=True))}.")
+    clause("4.2")
+    path = f"/trusted-sender/requests/{objected['requestId']}/status"
+    status, answer = here.call(here.owner, "POST", path, {"status": "withdrawn"})
+    print(f"     The Host's owner tries to end Pat's objection: {status} {answer['code']}.")
+    _, answer = here.call(here.pat, "POST", path, {"status": "withdrawn"})
+    print(f"     Pat ends it: {answer['status']}. Mail to Pat through Example Mail Service: {sent(here.mail(PAT))}. No texts and calls still holds.")
     clause("5.1")
     _, mine = here.call(here.pat, "GET", "/trusted-sender/limits")
     print(f"     Pat reads the same as the Host: {mine == here.look_up()}. The log:")
     for e in here.log._events.values():
-        if e["type"] in ("RequestRecorded", "RequestStatusChanged", "SuppressionChanged", "SendWithheld"):
+        if e["type"] in ("RequestRecorded", "RequestStatusChanged", "SendWithheld"):
             ev = e["evidence"]
-            print("       " + " ".join([e["type"], *(str(ev[k]) for k in ("kind", "change", "scope", "fromStatus", "toStatus", "reason") if k in ev)]))
+            print("       " + " ".join([e["type"], *(str(ev[k]) for k in ("kind", "fromStatus", "toStatus", "reason") if k in ev)]))
     print("\nNot covered by the System: " + "; ".join(NOT_COVERED) + ".")
 
 

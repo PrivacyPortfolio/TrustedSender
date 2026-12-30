@@ -40,23 +40,68 @@ class Limiting(unittest.TestCase):
     def setUp(self):
         self.w = World()
 
-    def test_it_is_done_when_it_is_answered(self):
+    def test_it_is_in_force_when_it_is_answered(self):
+        self.w.desk._days = {"LimitProcessing": 10}
         r = self.w.limit(channels=["sms", "voice"])
-        self.assertEqual((r.status, r.body["status"], r.body["outcome"]), (200, "done", "applied"))
+        self.assertEqual((r.status, r.body["status"], r.body["outcome"]), (200, "accepted", "applied"))
         self.assertEqual(set(self.w.read("sender").body["channels"]), {"sms", "voice"})
         self.assertEqual(self.w.list("owner", waiting_on="owner"), [])
-        self.assertEqual(sorted(e["evidence"]["scope"] for e in self.w.events("SuppressionChanged")), ["sms", "voice"])
-        for e in self.w.events("SuppressionChanged"):
-            self.assertEqual((e["evidence"]["change"], e["evidence"]["causeEventId"], e["subject"]), ("stopped", r.body["requestId"], self.w.sender))
-        self.assertEqual(self.w.events("RequestRecorded")[0]["evidence"]["waitingOn"], "nobody")
-        self.assertTrue(all(row["logged"] for row in self.w.kept._rows(self.w.sender)), "the log is not asked again once its keys have expired")
-        self.assertEqual([e["evidence"]["decidedBy"] for e in self.w.events("RequestStatusChanged")], ["rule", "rule"])
+        [asked], [answered] = self.w.events("RequestRecorded"), self.w.events("RequestStatusChanged")
+        self.assertEqual(asked["evidence"]["waitingOn"], "nobody")
+        self.assertNotIn("dueAt", asked["evidence"], "nobody has to answer")
+        self.assertEqual((answered["evidence"]["toStatus"], answered["evidence"]["decidedBy"], answered["evidence"]["reason"]), ("accepted", "rule", "instruction"))
+        self.assertEqual(self.w.events("SuppressionChanged"), [], "that event is about the owner's mail to one address")
 
-    def test_the_owner_cannot_refuse_it(self):
-        r = self.w.limit(channels=["sms"])
-        for who in ("owner", "helper"):
-            self.assertIn(self.w.answer(who, r.body["requestId"], "refused", reason="no").body["code"], ("not_a_question", "not_yours_to_answer"))
-        self.assertEqual(self.w.answer("owner", r.body["requestId"], "refused", reason="no").body["code"], "not_a_question")
+    def test_nobody_else_can_end_it(self):
+        asked = self.w.limit(channels=["sms"]).body["requestId"]
+        for status in ("refused", "done", "accepted", "acknowledged"):
+            self.assertEqual(self.w.answer("owner", asked, status, reason="no").body["code"], "not_a_question")
+        for who, code in (("owner", 403), ("helper", 403), ("recipient", 404), ("sender2", 404)):
+            self.assertEqual(self.w.answer(who, asked, "withdrawn").status, code, who)
+        self.assertTrue(self.w.kept.against(self.w.sender, "sms"))
+
+    def test_the_one_who_gave_it_takes_it_back(self):
+        asked = self.w.limit(channels=["sms"], intermediaries=["Other Post"]).body["requestId"]
+        r = self.w.answer("sender", asked, "withdrawn")
+        self.assertEqual((r.status, r.body["status"]), (200, "withdrawn"))
+        shown = self.w.read("sender").body
+        self.assertEqual((shown["channels"], shown["intermediaries"]), ({}, {}))
+        for channel, vendor in (("sms", "ses"), ("email", "other")):
+            self.assertIsNone(self.w.kept.against(self.w.sender, channel, vendor))
+        self.assertEqual([(e["evidence"]["toStatus"], e["evidence"]["decidedBy"]) for e in self.w.events("RequestStatusChanged")],
+                         [("accepted", "rule"), ("withdrawn", "counterparty")])
+        self.w.limit(channels=["sms"])                                 # and it can be given again
+        self.assertTrue(self.w.kept.against(self.w.sender, "sms"))
+
+    def test_what_another_request_limits_too_stays_limited(self):
+        first = self.w.limit(channels=["sms", "voice"]).body["requestId"]
+        second = self.w.limit(channels=["sms"]).body["requestId"]
+        self.assertEqual(self.w.read("sender").body["channels"]["sms"]["requestId"], first)
+        self.w.answer("sender", first, "withdrawn")
+        self.assertEqual({k: v["requestId"] for k, v in self.w.read("sender").body["channels"].items()}, {"sms": second})
+
+    def test_an_old_retry_does_not_bring_it_back(self):
+        asked = self.w.limit(key="k", channels=["sms"]).body["requestId"]
+        self.w.answer("sender", asked, "withdrawn")
+        self.assertEqual(self.w.ask("sender", "LimitProcessing", key="k", channels=["sms"]).body["status"], "withdrawn")
+        self.assertIsNone(self.w.kept.against(self.w.sender, "sms"))
+
+    def test_whatever_fails_the_limit_holds(self):
+        real, self.w.desk._step = self.w.desk._step, lambda *a, **k: (_ for _ in ()).throw(RuntimeError("down"))
+        self.assertEqual(self.w.limit(key="k", channels=["sms"]).status, 500)
+        self.assertTrue(self.w.kept.against(self.w.sender, "sms"), "in force before it is logged")
+        self.w.desk._step = real
+        asked = self.w.ask("sender", "LimitProcessing", key="k", channels=["sms"]).body["requestId"]
+        self.w.desk._step = lambda *a, **k: (_ for _ in ()).throw(RuntimeError("down"))
+        self.assertEqual(self.w.answer("sender", asked, "withdrawn").status, 500)
+        self.assertTrue(self.w.kept.against(self.w.sender, "sms"), "not ended before that is logged")
+        self.w.desk._step = real
+        lift, self.w.kept.lift = self.w.kept.lift, lambda *a: (_ for _ in ()).throw(RuntimeError("down"))
+        self.assertEqual(self.w.answer("sender", asked, "withdrawn").status, 500)
+        self.w.kept.lift = lift
+        self.assertTrue(self.w.kept.against(self.w.sender, "sms"))
+        self.assertEqual(self.w.answer("sender", asked, "withdrawn").status, 200)
+        self.assertIsNone(self.w.kept.against(self.w.sender, "sms"))
 
     def test_it_is_for_the_one_who_gave_it(self):
         self.w.limit(channels=["sms"])
@@ -67,7 +112,7 @@ class Limiting(unittest.TestCase):
 
     def test_an_intermediary_by_name_however_it_is_written(self):
         r = self.w.limit(intermediaries=["example  mail SERVICE"])
-        self.assertEqual(r.body["status"], "done")
+        self.assertEqual(r.body["status"], "accepted")
         self.assertEqual(list(self.w.read("sender").body["intermediaries"]), ["Example Mail Service"])
         self.assertTrue(self.w.kept.against(self.w.sender, "email", "ses"))
         self.assertIsNone(self.w.kept.against(self.w.sender, "email", "other"))
@@ -95,39 +140,18 @@ class Limiting(unittest.TestCase):
         self.assertEqual(self.w.read("sender").body["channels"], {})
         self.assertEqual(self.w.events("RequestRecorded"), [])
 
-    def test_twice_is_once(self):
-        first = self.w.limit(channels=["sms"])
-        again = self.w.limit(channels=["sms", "voice"])
-        self.assertEqual(again.body["status"], "done")
-        self.assertEqual(self.w.read("sender").body["channels"]["sms"]["requestId"], first.body["requestId"])
-        self.assertEqual(len(self.w.events("SuppressionChanged")), 2)
-
     def test_a_crash_is_finished_by_the_same_request(self):
         real, self.w.kept.run = self.w.kept.run, lambda *a: (_ for _ in ()).throw(RuntimeError("down"))
         self.assertEqual(self.w.limit(key="k", channels=["sms"]).status, 500)
         self.w.kept.run = real
-        self.assertEqual(self.w.ask("sender", "LimitProcessing", key="k", channels=["sms"]).body["status"], "done")
+        self.assertEqual(self.w.ask("sender", "LimitProcessing", key="k", channels=["sms"]).body["status"], "accepted")
         self.assertTrue(self.w.kept.against(self.w.sender, "sms"))
 
     def test_a_crash_before_the_first_step_too(self):
         real, self.w.desk._step = self.w.desk._step, lambda *a, **k: (_ for _ in ()).throw(RuntimeError("down"))
         self.assertEqual(self.w.limit(key="k", channels=["sms"]).status, 500)
         self.w.desk._step = real
-        self.assertEqual(self.w.ask("sender", "LimitProcessing", key="k", channels=["sms"]).body["status"], "done")
-
-    def test_it_is_in_force_even_if_the_log_is_down(self):
-        real = self.w.service.process_event
-
-        def down(event, **k):
-            if event["type"] == "SuppressionChanged":
-                raise RuntimeError("down")
-            return real(event, **k)
-        self.w.service.process_event = down
-        self.assertEqual(self.w.limit(key="k", channels=["sms", "voice"]).status, 500)
-        self.assertTrue(self.w.kept.against(self.w.sender, "sms") and self.w.kept.against(self.w.sender, "voice"))
-        self.w.service.process_event = real
-        self.w.ask("sender", "LimitProcessing", key="k", channels=["sms", "voice"])
-        self.assertEqual(len(self.w.events("SuppressionChanged")), 2)
+        self.assertEqual(self.w.ask("sender", "LimitProcessing", key="k", channels=["sms"]).body["status"], "accepted")
 
     def test_the_same_action_asked_of_a_trusted_sender_is_still_a_request(self):
         r = self.w.ask("owner", "LimitProcessing", to=self.w.ts, channels=["sms"])
