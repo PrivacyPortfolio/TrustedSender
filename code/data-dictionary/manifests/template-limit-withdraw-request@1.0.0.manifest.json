@@ -1,0 +1,18 @@
+{
+  "message_type": "template:limit-withdraw-request@1.0.0",
+  "kind": "template",
+  "requires": {
+    "dictionary": "^7.2.0"
+  },
+  "files": {
+    "template": "../../../artifacts/templates/limit-withdraw-request.html"
+  },
+  "keys": {
+    "CP_org_name": "host",
+    "CP_domain": "host",
+    "CP_contact_email": "host",
+    "R_resource_url": "system",
+    "M_message_uuid": "system",
+    "M_message_type": "system"
+  }
+}

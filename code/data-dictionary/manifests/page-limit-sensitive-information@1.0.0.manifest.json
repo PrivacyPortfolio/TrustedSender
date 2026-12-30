@@ -1,0 +1,15 @@
+{
+  "message_type": "page:limit-sensitive-information@1.0.0",
+  "kind": "page",
+  "requires": {
+    "dictionary": "^7.2.0"
+  },
+  "files": {
+    "page": "../../../artifacts/pages/limit-sensitive-information.html"
+  },
+  "keys": {
+    "CP_org_name": "host",
+    "CP_domain": "host",
+    "CP_contact_email": "host"
+  }
+}

@@ -10,6 +10,7 @@ Two ways to wire it:
       API_BASE_PATH     the stage prefix if the API uses a named stage, e.g. /prod (default none)
       REQUESTS_TABLE, OWNER_ENTITY_ID, SYSTEM_ENTITY_ID  optional, all three: where requests are kept, whose installation this
                         is, and the actor that logs them; without them the request routes answer 503
+      INTERMEDIARIES    optional: who handles the owner's messages, as name=vendor; name=vendor (limits.py)
       CLASSIFY_QUEUE_URL  optional: the queue the classify step reads; without it POST /trusted-sender/classify answers 503
 
 The service is built with no publisher: the event table's stream and forwarder.py publish, so an API request never
@@ -21,8 +22,12 @@ import logging
 import os
 import time
 
+import activity
+import activity_routes
 import carry_out
 import classify_routes
+import limit_routes
+import limits
 import message_state
 import policy_routes
 import preference_routes
@@ -36,7 +41,8 @@ from policy_stores import DynamoPolicyHeads, S3SpecStore
 from registry import Directory, DynamoItems
 from representation_store import DynamoRepresentations
 
-OPERATIONS: list[Operation] = [*policy_routes.OPERATIONS, *classify_routes.OPERATIONS, *request_routes.OPERATIONS, *preference_routes.OPERATIONS]    # one list per module that owns operations
+OPERATIONS: list[Operation] = [*policy_routes.OPERATIONS, *classify_routes.OPERATIONS, *request_routes.OPERATIONS, *preference_routes.OPERATIONS,
+                               *activity_routes.OPERATIONS, *limit_routes.OPERATIONS]    # one list per module that owns operations
 _log = logging.getLogger("api")
 _router: Router | None = None
 
@@ -48,23 +54,25 @@ def _emit(line: dict) -> None:
 def build_deps(*, ddb, s3, events_table: str, state_table: str, bucket: str, dictionary: dict,
                kms_key_id: str | None = None, clock=None, log=_emit, sqs=None, classify_queue_url: str | None = None,
                requests_table: str | None = None, owner: str | None = None, system: str | None = None, decider=None, registry=None,
-               registry_table: str | None = None) -> Deps:
+               registry_table: str | None = None, intermediaries: dict | None = None) -> Deps:
     """registry_table: enough to address a request to a TrustedSender. registry: the whole registry, which also needs the hash key."""
     events = DynamoDBStore(ddb, events_table)
     service = tss.TrustedSenderService(dictionary, events, None,
                                        DynamoRepresentations(ddb, state_table), clock=clock)
-    desk, kept, specs, heads = None, None, S3SpecStore(s3, bucket, kms_key_id), DynamoPolicyHeads(ddb, state_table)
+    desk, kept, seen, limited, specs, heads = None, None, None, None, S3SpecStore(s3, bucket, kms_key_id), DynamoPolicyHeads(ddb, state_table)
     if requests_table and owner and system:
         items = DynamoItems(ddb, requests_table)                       # the classify step has to note its decisions in the same table
         lists = carry_out.AddressLists(service, heads, specs, owner, registry)
         releases = carry_out.Releases(service, events, message_state.MessageStates(items), owner, system)
         directory = registry or (Directory(DynamoItems(ddb, registry_table)) if registry_table else None)
         kept = preferences.Preferences(service, items, dictionary, owner, directory, **({"clock_ms": clock} if clock else {}))
+        limited = limits.Limits(service, items, owner, system, intermediaries, directory)
         desk = request_desk.RequestDesk(service, items, owner, system, dictionary["requests"]["statuses"],
                                         decider=decider,
-                                        registry=directory, carriers={a: c for c in (lists, releases) for a in c.ACTIONS},
+                                        registry=directory, carriers={a: c for c in (lists, releases) for a in c.ACTIONS}, limits=limited,
                                         clock_ms=clock or (lambda: time.time_ns() // 1_000_000))
-    return Deps(service=service, desk=desk, preferences=kept, specs=specs, heads=heads, log=log,
+        seen = activity.Activity(service, events, dictionary, owner, system, clock or (lambda: time.time_ns() // 1_000_000), directory, desk)
+    return Deps(service=service, desk=desk, preferences=kept, activity=seen, limits=limited, specs=specs, heads=heads, log=log,
                 reclassify=classify_routes.sqs_requester(sqs, classify_queue_url) if sqs and classify_queue_url else None)
 
 
@@ -82,7 +90,8 @@ def from_env() -> Router:  # pragma: no cover - needs AWS
                       kms_key_id=os.environ.get("POLICY_KMS_KEY_ARN"), sqs=boto3.client("sqs"),
                       classify_queue_url=os.environ.get("CLASSIFY_QUEUE_URL"),
                       requests_table=os.environ.get("REQUESTS_TABLE"), owner=os.environ.get("OWNER_ENTITY_ID"),
-                      system=os.environ.get("SYSTEM_ENTITY_ID"), registry_table=os.environ.get("REGISTRY_TABLE"))
+                      system=os.environ.get("SYSTEM_ENTITY_ID"), registry_table=os.environ.get("REGISTRY_TABLE"),
+                      intermediaries=limits.parse_intermediaries(os.environ.get("INTERMEDIARIES", "")))
     return build_router(deps, os.environ.get("API_BASE_PATH", ""))
 
 

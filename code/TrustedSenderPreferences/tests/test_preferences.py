@@ -86,6 +86,21 @@ class Preferences(unittest.TestCase):
         for v in ("EmailSent", ["Nope"], [["EmailSent"]], [1], None):
             self.assertEqual(self.w.put("sender", "event-feed", v), (400, "invalid_value"))
 
+    def test_the_channels_are_those_the_forms_offer(self):
+        with open(s.os.path.join(s.HERE, "..", "..", "..", "artifacts", "forms", "common.defs.schema.json"), encoding="utf-8") as f:
+            offered = [o["const"] for o in json.load(f)["$defs"]["channelList"]["items"]["oneOf"]]
+        self.assertEqual(self.w.read("sender")["channels"], {"value": "not set", "set": False})
+        self.assertEqual(self.w.put("sender", "channels", offered)["value"], sorted(offered))
+        self.assertEqual(self.w.put("sender", "channels", ["sms", "email", "sms"])["value"], ["email", "sms"])
+        for v in ([], ["fax"], "sms", ["SMS"], ["EmailSent"], None):                 # none at all is leaving, and that has its own way
+            self.assertEqual(self.w.put("sender", "channels", v), (400, "invalid_value"), v)
+        self.assertEqual(self.w.read("helper", trusted_sender=self.w.ts)["channels"]["value"], ["email", "sms"])
+
+    def test_every_kind_of_list_in_the_dictionary_is_known_here(self):
+        for name in NAMES:
+            values = s.DICTIONARY["registration"]["preferences"][name]["values"]
+            self.assertTrue(isinstance(values, list) or values in self.w.kept._lists, name)
+
     def test_each_party_has_its_own(self):
         self.w.put("sender", "forwarding", "none")
         self.assertFalse(self.w.read("sender2")["forwarding"]["set"])

@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.com/schemas/limit-sensitive-information/1.0.0.json",
+  "title": "Limit the use of my sensitive personal information",
+  "description": "Tells the Host to limit what it uses sensitive information in your messages for. No account, registration or reason is needed, and an agent may send this for somebody. choice = limit takes effect at once for the one address given. choice = withdraw sends a single-use link to that address, if it has a limit; pressing the button behind the link takes the limit back. The answer is the same whether or not the address is known. Do not enter health information or anything else that is sensitive.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "formType",
+    "artifactId",
+    "choice",
+    "email"
+  ],
+  "properties": {
+    "formType": {
+      "const": "limit-sensitive-information",
+      "readOnly": true
+    },
+    "artifactId": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+      "readOnly": true,
+      "title": "The form this was filled in on",
+      "description": "The x-artifact tag of the page. It leads to the exact form and wording that was shown."
+    },
+    "choice": {
+      "title": "What do you want to do?",
+      "oneOf": [
+        {
+          "const": "limit",
+          "title": "Limit the use of my sensitive information"
+        },
+        {
+          "const": "withdraw",
+          "title": "Take back a limit"
+        }
+      ]
+    },
+    "email": {
+      "$ref": "common.defs.schema.json#/$defs/emailAddress",
+      "title": "The email address you write from"
+    },
+    "website": {
+      "type": "string",
+      "description": "Honeypot. Real submissions leave it out; the server discards a record that carries it."
+    }
+  }
+}

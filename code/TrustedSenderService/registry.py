@@ -138,7 +138,7 @@ def _link_status(binding) -> str:
 
 
 class Directory:
-    """Which entity a trusted-sender-id belongs to, and nothing else. For a part that must not see or look up addresses: it needs no hash
+    """Which entity a trusted-sender-id belongs to and the other way round, and nothing else. For a part that must not see or look up addresses: it needs no hash
     key, and only GetItem on the table."""
 
     def __init__(self, items):
@@ -149,6 +149,11 @@ class Directory:
         if not link:
             raise KeyError("unknown trusted-sender-id")
         return link["entity_id"]
+
+    def registration_of(self, entity_id):
+        """The trusted-sender-id of an entity, or None."""
+        link = self._items.get(f"ENT#{entity_id}", "-")
+        return link["trusted_sender_id"] if link else None
 
 
 class Registry:
@@ -228,6 +233,9 @@ class Registry:
     def entity_of(self, tsid):
         return self._root(tsid)["entity_id"]
 
+    def registration_of(self, entity_id):
+        return Directory(self.items).registration_of(entity_id)
+
     def _root(self, tsid):
         link = self.items.get(f"TS#{tsid}", "-")
         if not link:
@@ -287,6 +295,14 @@ class Registry:
 
     def unbind(self, address, tsid):
         self._change_bindings(address, tsid, valid_to=now())
+
+    def linked(self, address) -> list[str]:
+        """The Entities this address is linked to in any way, a found address included. For a rule that protects them: when in doubt it
+        is theirs. Those whose registration ended count only if there is no other: leaving opens nothing, and who comes back starts anew."""
+        identifier_id = self.find(address)
+        entities = {b["entity_id"] for b in self._current(identifier_id, now())} if identifier_id else ()
+        still = [e for e in entities if self.status(self.items.get(f"ENT#{e}", "-")["trusted_sender_id"]) != "revoked"]
+        return sorted(still or entities)
 
     # -- the question inbound mail asks
     def lookup(self, address, at=None) -> Match:

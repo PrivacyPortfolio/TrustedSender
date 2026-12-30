@@ -25,6 +25,12 @@ Parameters:
     Description: >-
       The 'ent_...' id of the Host, whose installation this is. Without it and SystemEntityId the request routes answer 503.
       Make it once and never change it: roles and requests are kept under it.
+  Intermediaries:
+    Type: String
+    Default: ""
+    Description: >-
+      Who handles the Host's messages to TrustedSenders, as "name=vendor; name=vendor". The name is what TrustedSenders see and can
+      limit; the vendor is what the sending adapter calls itself, such as ses. Empty means that none can be limited by name.
   TokenIssuer:
     Type: String
     AllowedPattern: '^https://\S+$'
@@ -338,6 +344,7 @@ Resources:
           REGISTRY_TABLE: !Ref RegistryTable
           OWNER_ENTITY_ID: !Ref OwnerEntityId
           SYSTEM_ENTITY_ID: !Ref SystemEntityId
+          INTERMEDIARIES: !Ref Intermediaries
       Events:
         Any:
           Type: HttpApi
@@ -346,12 +353,16 @@ Resources:
       Policies:
         - Version: "2012-10-17"
           Statement:
-            # Append-only log: this role can add events and read one back, nothing else (BACKLOG 59).
+            # Append-only log: this role can add events and read them, and change none (BACKLOG 59).
             # TransactWriteItems has no IAM action of its own; the two Puts inside it need dynamodb:PutItem.
             - Sid: EventLogAddAndReadBack
               Effect: Allow
               Action: [dynamodb:PutItem, dynamodb:GetItem]
               Resource: !Sub "arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${EventsTableName}"
+            - Sid: EventsAboutOneParty
+              Effect: Allow
+              Action: dynamodb:Query
+              Resource: !Sub "arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${EventsTableName}/index/about-index"
             - Sid: StateHeadsRolesApplied
               Effect: Allow
               Action: [dynamodb:PutItem, dynamodb:GetItem]
@@ -360,11 +371,11 @@ Resources:
               Effect: Allow
               Action: [dynamodb:PutItem, dynamodb:GetItem, dynamodb:Query]
               Resource: !GetAtt RequestsTable.Arn
-            - Sid: WhichTrustedSender            # only trusted-sender-id to entity; an address can be neither read nor listed
+            - Sid: WhichTrustedSender            # only trusted-sender-id to entity and back; an address can be neither read nor listed
               Effect: Allow
               Action: dynamodb:GetItem
               Resource: !GetAtt RegistryTable.Arn
-              Condition: {"ForAllValues:StringLike": {"dynamodb:LeadingKeys": ["TS#*"]}, "Null": {"dynamodb:LeadingKeys": "false"}}
+              Condition: {"ForAllValues:StringLike": {"dynamodb:LeadingKeys": ["TS#*", "ENT#*"]}, "Null": {"dynamodb:LeadingKeys": "false"}}
             - Sid: PolicySpecs
               Effect: Allow
               Action: [s3:PutObject, s3:GetObject]

@@ -126,7 +126,7 @@ yours to do or decide. What future work should know, but nobody has to fix, is u
       and an alarm (70).
     - Releasing a held message is built (`carry_out.Releases`, `message_state.py`; the example is `code/examples/release_a_message`), not deployed.
       It covers one message, on request, decided by the owner or an authorized agent; not one whose virus check failed. Left: whatever
-      delivers a message or shows it to an agent has to ask `MessageStates.for_agents` first (neither is built, 74), and the classify step
+      delivers a message or shows it to an agent has to ask `MessageStates.for_agents` first (agents: `message_reader.py`, 74; delivery is not built), and the classify step
       needs `REQUESTS_TABLE` when it is deployed, or there is nothing to release.
 34. **Registry model: scenarios, and a lint check.** The dictionary is the authority where it and the registry disagree.
     - The maintainer has real scenarios for the registry model and offered to share them: share them.
@@ -264,8 +264,9 @@ the owner.
 
 74. **Fourth outcome: delivered, restricted to the owner (the Mom Rule).** In the dictionary: `MessageClassified.action` has the value
     `restrict`, and a reader that does not know a value must treat the message as not for agents. Open: nothing produces
-    `restrict` (the classifier returns allow, hold and block), and nothing enforces it, because neither the delivery step nor
-    the agent read path is built. Decide which senders are restricted and where that rule lives.
+    `restrict` (the classifier returns allow, hold and block). The agent read path is `code/EmailAnalysis/intake/message_reader.py`, which refuses
+    it; it is built, has no endpoint, and is not deployed. The delivery step is not built. An endpoint needs the maintainer's decision: it would hand
+    out message content over the API, and needs access to the stored mail and the address-hash key. Decide which senders are restricted and where that rule lives.
 75. **Sender classes: names decided, the rest open.** The dictionary lists TrustedSender, InvitedSender,
     VisitingSender, UnknownSender and UnTrustedSender in the meaning of `MessageClassified`. Open: what each class means, an
     invitation date and a deadline for the owner's rules (block an invited sender who does not register by a deadline;
@@ -344,7 +345,7 @@ the owner.
     and looks for them in the event log. The API was deployed on 2026-12-28 as stack `ts-api`; the Host's sign-in and the first request
     passed there on 2026-12-29. They record and track. `AllowAddress`, `BlockAddress`
     and `ReleaseMessage` are also carried out (`carry_out.py`), and `done` is logged only after that worked. That is not in the deployed
-    stack yet. The three ways to unsubscribe are built too (96). Preferences are built as well (98). To build next (maintainer): a route to read activity. Each comes with a folder in `code/examples`. Also: `answer_days`
+    stack yet. The three ways to unsubscribe are built too (96). So are preferences (98), activity (99) and limits (100). Each comes with a folder in `code/examples`. Also: `answer_days`
     from the owner's settings, and a timer that logs `WorkflowTimedOut` and expires what is overdue; `Connected` or `Permissions` wired in `app.from_env` (it uses `Default`); the registry, without
     which the owner cannot ask a TrustedSender anything; a partner on a grant for actions about an address; an index for `list`,
     which reads every request of a party; and a generic response template. The two
@@ -410,10 +411,43 @@ the owner.
     More than one registered channel makes a TrustedSender harder to spoof: use that in the analysis of possible spoofs.
 98. **Preferences: read and set through the API.** Built, not deployed: `preferences.py`, `preference_routes.py`; the example is `code/examples/preferences`.
     The names and values are those of `registration.preferences` in the dictionary. Only a person changes the owner's own. Left:
-    - Nothing asks them before it acts yet: whatever sends, forwards, or shows a message to an agent has to.
+    - `agents-read-body` is asked by `message_reader.py` (74), for the owner and for the TrustedSender. Nothing asks the others before it acts yet:
+      whatever sends or forwards has to.
     - "The stricter one applies" when a TrustedSender's choice and the owner's differ, but the dictionary does not say which value is stricter.
-    - To decide (*maintainer*): there is no preference for the channels that a TrustedSender wants to be reached on, although the forms offer channels.
-      Today a channel can only be asked to stop (`LimitProcessing`).
+    - `channels` says which channels a TrustedSender accepts. Whatever picks a channel to reach them on has to ask it, and the stop list, which wins.
+      The registration form does not ask for it: it says that channels are chosen after the registration is confirmed.
+99. **Activity: a party reads the events about itself.** Built, not deployed: `activity.py`, `activity_routes.py`; the example is `code/examples/activity`.
+    Everybody gets the public projection. Each event is in one party's list; `trusted_sender_service.about` says whose. Left:
+    - To deploy: update `ts-events` first (it gets `about-index`), then everything that logs events, then `ts-api`. An event logged by older code is not
+      found. A test table made by `create_table` has to be made again.
+    - Events that name only an address (`SuppressionChanged`, `SendWithheld`, `EmailSent`) are in the owner's list, so a TrustedSender does not see them.
+    - Few events have public evidence, so most show only that something happened. Decided for now (maintainer): the details of requests and
+      preferences stay private.
+    - An event feed that is sent (`event-feed`, 9) is not built; this one is read.
+100. **Limits: a TrustedSender's instruction about reaching them.** Built, not deployed: `limits.py`, `limit_routes.py`; the example is
+    `code/examples/limit_processing`, which reads it as the clauses of a data processing agreement (maintainer). `LimitProcessing` from a
+    TrustedSender is in force at once, until they withdraw it, and nobody else can end it (maintainer); asked of a TrustedSender it is still
+    a request (97). Email is kept by the sending code; for any other channel the Host's agents have to read `GET /trusted-sender/limits` first. Left:
+    - To deploy: fill in `Intermediaries`, and give whatever sends the Host's mail the requests table, to read.
+    - The log says that a limit was given and withdrawn, not what it limits: no event has a field for it. The request has it.
+    - **Sensitive information, to the standard for businesses that the CCPA covers** (maintainer: whether or not the law requires it; Civil Code
+      1798.121, 11 CCR 7027). Built: `sensitiveInformation` (dictionary 7.2.0); while it is in force `message_reader.py` gives the owner's agents none of
+      that TrustedSender's messages. The example is `code/examples/limit_sensitive_information`. Left, before a Host can say that it honors that right:
+      - The public page is built, not deployed: set `limit-sensitive-information`, `limit_form.py`, `limit_form_handler.py`. It asks for one address and
+        nothing else, and is in force at once; taking it back needs the link sent to that address. To deploy it: a template, `package_lambda.py`,
+        a limits table, the registry and requests tables and the hash key; and a Host has to link to it by the name that the rules give, "Limit the
+        Use of My Sensitive Personal Information", and offer a second way to ask (7027(b)).
+      - The page says what the Host does. A Host has to check that every word is true of it, and that its privacy policy says the same.
+      - The page answers a little later when it has an email to send, which could show that an address has a limit. Send from a queue (as in 96).
+      - An address limited on the page is not shown in `GET /trusted-sender/limits`; the request is in the owner's list, without the address.
+      - Word to the intermediaries, and to anyone the information was disclosed to since the request, within 15 business days.
+      - Nobody may be asked to agree to such use again for 12 months. Nothing asks today; whatever will has to look at the date of the limit.
+      - A request by somebody's agent may be refused without that person's signed permission. The page asks for none.
+      - Whatever else uses content has to look at the limit: `EmailAnalysis` reports on a mailbox do not.
+      - A Host's own copies outside the System (a mail program, exports) are the Host's to deal with.
+    - Nothing tells a TrustedSender that the Host is about to use a new intermediary, so that they can object first.
+    - Of such an agreement the System does not cover: purposes, retention and deletion (`RequestDeletion` is a placeholder), audits, and what an
+      intermediary does by itself.
 
 ## API, authentication and policy
 

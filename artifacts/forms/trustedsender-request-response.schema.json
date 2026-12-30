@@ -117,6 +117,9 @@
             "maxLength": 200
           },
           "minItems": 1
+        },
+        "sensitiveInformation": {
+          "type": "boolean"
         }
       },
       "minProperties": 1

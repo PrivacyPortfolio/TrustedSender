@@ -183,7 +183,9 @@ paths:
         One request for one of the dictionary's actions, from a person's form or from an agent. The action decides which
         parameters are allowed. Who is asking comes from the access token, never from the body, and the role that party
         holds decides which actions they may ask for. The answer says where the request stands; a request that somebody
-        has to decide is answered as open, and changes later.
+        has to decide is answered as open, and changes later. A TrustedSender's own LimitProcessing is an instruction, so it is
+        in force when it is answered, with status accepted and outcome applied, until they withdraw it. An intermediary that the
+        Host does not list is 400 not_listed.
       parameters:
         - {name: Idempotency-Key, in: header, required: true, schema: {type: string, minLength: 1, maxLength: 200, pattern: "^[\\x21-\\x7e]+$"}}
         - {name: X-Context-Id, in: header, required: false, description: "The workflow this belongs to.", schema: {type: string, format: uuid}}
@@ -194,7 +196,7 @@ paths:
             schema: {$ref: "../../artifacts/forms/trustedsender-request-response.schema.json#/$defs/request"}
       responses:
         "200":
-          description: Answered. The status is final.
+          description: Answered. The status is final, or it is accepted and the outcome is applied, which means in force.
           content:
             application/json:
               schema: {$ref: "../../artifacts/forms/trustedsender-request-response.schema.json#/$defs/response"}
@@ -210,6 +212,91 @@ paths:
         "409": {$ref: "#/components/responses/Error"}
         "413": {$ref: "#/components/responses/Error"}
         "415": {$ref: "#/components/responses/Error"}
+        "503": {$ref: "#/components/responses/Error"}
+
+  /trusted-sender/activity:
+    get:
+      operationId: getActivity
+      summary: Read the logged events about yourself
+      description: >
+        For the Entity you act for, newest first. Needs the decision view-activity. Each event is its public projection: what the
+        dictionary marks as public, for the owner's side too. The owner's side can read one TrustedSender's activity with
+        trusted_sender. Reading is logged as RecordAccessed, once an hour for each reader. A new event can take a moment to appear.
+      security:
+        - clientAssertionOAuth: ["preferences:read"]
+      parameters:
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 50}}
+        - {name: before, in: query, schema: {type: string}, description: The next of the page before.}
+        - {name: trusted_sender, in: query, schema: {type: string}, description: A trusted-sender-id.}
+      responses:
+        "200":
+          description: The events. next is there when there are older ones.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [event_id, type, log_type, recorded_at, actor_type, dictionary_version]
+                      properties:
+                        event_id: {type: string}
+                        type: {type: string}
+                        log_type: {type: string}
+                        recorded_at: {type: string, format: date-time}
+                        occurred_at: {type: string, format: date-time}
+                        actor_type: {type: string}
+                        dictionary_version: {type: string}
+                        message: {type: string}
+                        workflow: {type: string}
+                        program: {type: string}
+                        evidence: {type: object}
+                  next: {type: string}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+        "503": {$ref: "#/components/responses/Error"}
+
+  /trusted-sender/limits:
+    get:
+      operationId: getLimits
+      summary: Read which limits are in force
+      description: >
+        What a TrustedSender told the Host to stop using: channels, intermediaries, and their sensitive information. Needs the decision
+        view-activity. The owner's side can read one TrustedSender's limits with trusted_sender, and has to before it reaches them on a
+        channel that this System does not send on. listed is every intermediary that the Host says it uses.
+      security:
+        - clientAssertionOAuth: ["preferences:read"]
+      parameters:
+        - {name: trusted_sender, in: query, schema: {type: string}, description: A trusted-sender-id.}
+      responses:
+        "200":
+          description: The limits, each with the request that gave it.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [channels, allIntermediaries, intermediaries, sensitiveInformation, listed]
+                properties:
+                  channels: {type: object, additionalProperties: {$ref: "#/components/schemas/Limit"}}
+                  allIntermediaries:
+                    oneOf:
+                      - {$ref: "#/components/schemas/Limit"}
+                      - {type: "null"}
+                  intermediaries: {type: object, additionalProperties: {$ref: "#/components/schemas/Limit"}}
+                  sensitiveInformation:
+                    oneOf:
+                      - {$ref: "#/components/schemas/Limit"}
+                      - {type: "null"}
+                  listed: {type: array, items: {type: string}}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
         "503": {$ref: "#/components/responses/Error"}
 
   /trusted-sender/preferences:
@@ -338,7 +425,8 @@ paths:
       description: >
         The side that was asked decides; the side that asked can only withdraw, and either side can end an agreement. Only a
         person answers for the owner, never an agent. A refusal needs a reason. When the owner accepts what an agent wants to
-        ask a TrustedSender, the request goes on to them. Nobody can accept a deletion request yet.
+        ask a TrustedSender, the request goes on to them. Nobody can accept a deletion request yet. A TrustedSender ends its own
+        limit by withdrawing it; no other status can be given to it (409 not_a_question).
       security:
         - clientAssertionOAuth: ["preferences:write"]
       parameters:
@@ -418,8 +506,14 @@ components:
             "policy:write": Decide mail-handling policy. Granted by the operator, never self-service.
             "classify:run": Ask for a received message to be classified again. Granted by the operator, never self-service.
   schemas:
+    Limit:
+      type: object
+      required: [since, requestId]
+      properties:
+        since: {type: string, format: date-time}
+        requestId: {type: string}
     PreferenceValue:
-      description: One of the preference's values in the dictionary, or for event-feed a list of event types.
+      description: One of the preference's values in the dictionary, or a list (of event types for event-feed, of channels for channels).
       oneOf:
         - {type: string}
         - {type: array, uniqueItems: true, items: {type: string}}

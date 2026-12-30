@@ -8,6 +8,7 @@ from datetime import datetime, timedelta, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # the code under test
 import idmint
+import limits
 import registration_intake as ri
 import registry as rg
 import test_registration_set as pages
@@ -349,6 +350,47 @@ class OneClickOnDynamoDB(InDynamoDB, OneClick):
 @unittest.skipUnless(boto3, "needs boto3 and moto")
 class ComingBackOnDynamoDB(InDynamoDB, ComingBack):
     pass
+
+
+class Limited(Case):
+    """What a TrustedSender told the owner not to use (limits.py) is kept when a message is sent."""
+
+    def setUp(self):
+        super().setUp()
+        self.tsid = self.register()
+        self.registry.bind("lee@home.example", self.tsid, added_by="contact")
+        self.entity = self.registry.entity_of(self.tsid)
+        self.kept = limits.Limits(self.service, rg.MemoryItems(), idmint.mint_entity_id(), self.system, {"Example Mail Service": "ses", "Other Post": "other"})
+        self.leave.stops._limits = self.kept
+        self.request = idmint.mint_event_id()[0]
+
+    def test_email_stops_for_the_contact_and_for_nobody_else(self):
+        self.assertEqual(self.mail(PAT, "lee@home.example"), [PAT, "lee@home.example"])
+        self.kept.run({"channels": ["email"]}, self.request, self.entity)
+        self.assertEqual(self.mail(PAT, "lee@home.example", STRANGER), ["lee@home.example", STRANGER])
+        self.assertIsNone(self.mail(PAT))
+        withheld = self.events("SendWithheld")[-1]
+        self.assertEqual((withheld["evidence"]["reason"], withheld["evidence"]["causeEventId"], withheld["to_identifier"]),
+                         ("suppressed", self.request, self.registry.find(PAT)))
+
+    def test_only_what_was_limited(self):
+        self.kept.run({"channels": ["sms"], "intermediaries": ["Other Post"]}, self.request, self.entity)
+        self.assertEqual(self.mail(PAT), [PAT])
+        self.kept.run({"intermediaries": ["Example Mail Service"]}, self.request, self.entity)
+        self.assertIsNone(self.mail(PAT))
+
+    def test_a_message_of_the_program_still_goes(self):
+        self.kept.run({"channels": ["email"], "allIntermediaries": True}, self.request, self.entity)
+        self.assertEqual(self.mail(PAT, program=True), [PAT])
+
+    def test_it_ends_with_the_registration(self):
+        self.kept.run({"channels": ["email"]}, self.request, self.entity)
+        self.assertIsNone(self.mail(PAT))
+        self.registry.set_status(self.tsid, "revoked")
+        self.assertEqual(self.mail(PAT), [PAT])                       # leaving itself would have stopped it: that is the stop list's work
+
+    def test_the_real_one_is_handed_over(self):
+        self.assertIs(un.Unsubscribe(self.registry, self.service, self.system, limits=self.kept).stops._limits, self.kept)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,71 @@
+{
+  "$comment": "Draft. The public page that limits what sensitive information is used for: the page, the email with the link that takes a limit back, the page behind that link, and what carries it out. Giving a limit needs no proof; taking it back needs the mailbox. The handler is not deployed.",
+  "set": "limit-sensitive-information",
+  "version": "1.0.0",
+  "status": "draft",
+  "members": {
+    "schema": {
+      "version": "1.0.0",
+      "path": "artifacts/forms/limit-sensitive-information.schema.json",
+      "artifact_id": "01a2c4fe-16ef-7ec5-bc4f-83f37d641c5f",
+      "sha256": "0a0ae26a99dba88cbbb96da7290665f1056be050af87edb5c8c2bdee0cb90fb4"
+    },
+    "ui": {
+      "version": "1.0.0",
+      "path": "artifacts/forms/limit-sensitive-information.ui.json",
+      "artifact_id": "01a2c4fe-16ef-7edd-8bb1-020f67359e22",
+      "sha256": "657959224cc6c0836e70eb42f591f96747e033bc7be23122526c6c47587d018f"
+    },
+    "page": {
+      "version": "1.0.0",
+      "path": "artifacts/pages/limit-sensitive-information.html",
+      "servedAs": "limit-sensitive-information.html",
+      "artifact_id": "01a2c4ff-d2f6-765f-941d-f25c0cb5a9c4",
+      "sha256": "deeba314c2f04ef55f1b66f1317290838d663c12e337c5ec073f4ad877e9a8af"
+    },
+    "confirmPage": {
+      "version": "1.0.0",
+      "path": "artifacts/pages/limit-sensitive-information-confirm.html",
+      "servedAs": "limit-sensitive-information-confirm.html",
+      "artifact_id": "01a2c4fe-16ef-7b12-bf89-5f49f671b581",
+      "sha256": "a930bd9992ee35366e7bb509257aad52e7976e47cd0d1a651d2421883a657766"
+    },
+    "submitScript": {
+      "version": "1.0.0",
+      "path": "code/TransFormeR/generic_form_submission_handler.js",
+      "servedAs": "generic_form_submission_handler.js",
+      "artifact_id": "01a2beff-dff6-7fb0-a331-8e79cde6f20b",
+      "sha256": "39d3ec83eb1ecc584251d4b2abab1e892179efa5aa90984e9ed518fdd616295e"
+    },
+    "sendTemplate": {
+      "version": "1.0.0",
+      "path": "artifacts/templates/limit-withdraw-request.html",
+      "artifact_id": "01a2c4fe-16f0-7343-8691-d72d778c95ca",
+      "sha256": "d63f7a9313e8eb054ec17ce8368db33637742146967846fcaff6199cae139862"
+    },
+    "handler": {
+      "version": "1.0.0",
+      "path": "code/TrustedSenderService/limit_form_handler.py",
+      "artifact_id": "01a2c4fe-16f0-7796-854b-b1ce8bfb8d0e",
+      "sha256": "cdcb277d82f68a3bb69bbcc765c0e39e5bfada2f3f1d8b2b6662a01ab6ff8d0a"
+    },
+    "limitForm": {
+      "version": "1.0.0",
+      "path": "code/TrustedSenderService/limit_form.py",
+      "artifact_id": "01a2c4fe-16f0-74ad-a5ab-857da6138f83",
+      "sha256": "de518fa08dc4b1cd813e15341242f52f9d73d6d9c53469859dab738cf731cdef"
+    },
+    "limits": {
+      "version": "1.0.0",
+      "path": "code/TrustedSenderService/limits.py",
+      "artifact_id": "01a2c4fe-16f0-76f5-beb2-903cf5c66b30",
+      "sha256": "6cef5966c3b65bbb359be318ddc6b51480b890c63411e9af8f960e423e6e880f"
+    },
+    "dictionary": {
+      "version": "7.2.0",
+      "path": "code/data-dictionary/dictionary.source.json",
+      "artifact_id": "01a2bef5-bb74-787e-89d2-74bb40907a9c",
+      "sha256": "9a7c34b5d22ca2c434303589e0ae7b2a8975988cf99b256e41f0c49fec4781c8"
+    }
+  }
+}

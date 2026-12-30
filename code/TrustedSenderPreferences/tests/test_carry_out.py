@@ -367,7 +367,7 @@ class AddressingATrustedSender(unittest.TestCase):
             self.assertTrue(directory.entity_of(tsid).startswith("ent_"))
             with self.assertRaises(KeyError):
                 directory.entity_of("0" * 26)
-            self.assertEqual([n for n in dir(directory) if not n.startswith("_")], ["entity_of"])
+            self.assertEqual([n for n in dir(directory) if not n.startswith("_")], ["entity_of", "registration_of"])
             self.assertIsNone(deps().desk._registry)
 
     def test_the_template_gives_it_that_much(self):
@@ -377,7 +377,7 @@ class AddressingATrustedSender(unittest.TestCase):
         self.assertIn("REGISTRY_TABLE: !Ref RegistryTable", api)
         [statement] = [x for x in api.split("- Sid: ") if "RegistryTable.Arn" in x]
         self.assertIn("Action: dynamodb:GetItem\n", statement)
-        self.assertIn('"dynamodb:LeadingKeys": ["TS#*"]', statement)
+        self.assertIn('"dynamodb:LeadingKeys": ["TS#*", "ENT#*"]', statement)
 
 
 if __name__ == "__main__":

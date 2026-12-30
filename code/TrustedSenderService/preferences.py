@@ -32,7 +32,9 @@ class Preferences:
         self._svc, self._items, self._owner, self._directory = service, items, owner, directory
         self._clock, self._sleep = clock_ms, sleep
         self._known = {k: v for k, v in dictionary["registration"]["preferences"].items() if not k.startswith("$")}
-        self._events = set(dictionary["events"])
+        # what a list may hold: the dictionary's words for `values` -> (the choices, what one is called, whether it may be empty)
+        channels = dictionary["placeholderEntities"]["Party"]["attributes"]["channel_preferences"]["values"]
+        self._lists = {"list of event types": (set(dictionary["events"]), "event type", True), "list of channels": (set(channels), "channel", False)}
 
     # ------------------------------------------------------------------ rules
     def _need(self, decision, principal, entity):
@@ -40,17 +42,20 @@ class Preferences:
             raise Refused(403, "forbidden", "no role held for this Entity allows this")
 
     def _checked(self, name, value):
-        """The value as it is stored: a list of event types has no order and no repeats."""
+        """The value as it is stored: a list has no order and no repeats."""
         values = self._known[name]["values"]
         if isinstance(values, list):
             if not isinstance(value, str) or value not in values:
                 raise Refused(400, "invalid_value", f"{name} must be one of: {', '.join(values)}")
             return value
+        choices, one, may_be_empty = self._lists[values]
         if not isinstance(value, list) or not all(isinstance(v, str) for v in value):
-            raise Refused(400, "invalid_value", f"{name} must be a list of event types; an empty list is none")
-        unknown = sorted(set(value) - self._events)
+            raise Refused(400, "invalid_value", f"{name} must be a list, of: {one}")
+        unknown = sorted(set(value) - choices)
         if unknown:
-            raise Refused(400, "invalid_value", f"not an event type: {', '.join(unknown)[:200]}")
+            raise Refused(400, "invalid_value", f"not a known {one}: {', '.join(unknown)[:200]}")
+        if not value and not may_be_empty:
+            raise Refused(400, "invalid_value", f"{name} needs at least one {one}; to leave altogether, use the universal unsubscribe")
         return sorted(set(value))
 
     # ------------------------------------------------------------------ reading
@@ -76,6 +81,10 @@ class Preferences:
             except KeyError:
                 raise Refused(404, "unknown_trusted_sender", "no such trusted-sender-id") from None
         return {name: self._shown(entity, name) for name in self._known}
+
+    def value(self, entity: str, name: str):
+        """What applies for this Entity now, for the part of the System that has to act on it."""
+        return self._shown(entity, name)["value"]
 
     # ------------------------------------------------------------------ setting
     def _after(self, last):

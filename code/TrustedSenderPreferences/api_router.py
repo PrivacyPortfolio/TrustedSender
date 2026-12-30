@@ -71,6 +71,8 @@ class Deps:
     reclassify: Callable[[str, str], None] | None = None    # (event_id, entity): queue a request; None = not configured
     desk: object | None = None  # request_desk.RequestDesk; None = not configured
     preferences: object | None = None  # preferences.Preferences; None = not configured
+    activity: object | None = None     # activity.Activity; None = not configured
+    limits: object | None = None       # limits.Limits; None = not configured
 
 
 @dataclass(frozen=True)

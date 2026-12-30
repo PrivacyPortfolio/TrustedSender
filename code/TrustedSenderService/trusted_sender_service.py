@@ -96,6 +96,7 @@ class EventStore(Protocol):
     def get(self, event_id: str) -> dict | None: ...
     def mark_published(self, event_id: str) -> None: ...
     def unpublished(self, limit: int) -> list[dict]: ...
+    def activity(self, party: str, before: str | None, limit: int) -> list[dict]: ...      # the newest first, by about()
 
 
 class Publisher(Protocol):
@@ -106,6 +107,16 @@ class RepresentationStore(Protocol):
     def roles(self, representative: str, entity: str, at_ms: int) -> set[str]:
         """Roles the representative holds for the entity at that time (valid_from <= at < valid_to)."""
         ...
+
+
+_ABOUT_SUBJECT = {"RequestRecorded", "RequestStatusChanged", "WorkflowTimedOut"}      # subject = the other party of a request
+
+
+def about(record: dict) -> str:
+    """Whose activity an event belongs to: a trusted-sender-id or an entity-id. A store keeps it, to find the events by."""
+    if "program" in record:
+        return record["program"]
+    return record["subject"] if record["type"] in _ABOUT_SUBJECT and "subject" in record else record["acted_for"]
 
 
 class MemoryStore:
@@ -136,6 +147,11 @@ class MemoryStore:
         with self._lock:
             r = self._events.get(event_id)
             return dict(r) if r else None
+
+    def activity(self, party, before, limit):
+        with self._lock:
+            found = [r for r in self._events.values() if about(r) == party and (before is None or r["event_id"] < before)]
+            return [dict(r) for r in sorted(found, key=lambda r: r["event_id"], reverse=True)[:limit]]
 
     def mark_published(self, event_id):
         with self._lock:
