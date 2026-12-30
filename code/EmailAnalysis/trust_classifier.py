@@ -44,6 +44,8 @@ REASONS = {
     "allowed": "sender on allow list and authenticated",
     "allowed-sender-unauthenticated": "sender on allow list but not authenticated",
     "blocked": "sender on block list",
+    "good-standing": "a TrustedSender in good standing, and authenticated",
+    "good-standing-unauthenticated": "the address of a TrustedSender in good standing, but not authenticated: it may be forged",
     "closed-by-complaint": "a phishing complaint about this address was upheld",
     "own-domain-authenticated": "own domain and authenticated",
     "own-domain-unauthenticated": "own domain but not authenticated",
@@ -208,6 +210,13 @@ def _listed(lists: TrustLists, address: str, domain: str, now: datetime) -> Entr
         if at_level:
             return next((e for e in at_level if e.action == BLOCK), at_level[0])
     return None
+
+
+def in_good_standing(raw: bytes, address: str, dnsfunc=None) -> Decision:
+    """For the address of a TrustedSender in good standing, which is never locked out: no list and no complaint is asked. What is really theirs
+    is allowed. What may be forged is held, for a person to look at. Nothing is blocked."""
+    authenticated, summary = authenticate(raw, address.rpartition("@")[2], dnsfunc)
+    return Decision(ALLOW, "good-standing", summary) if authenticated else Decision(HOLD, "good-standing-unauthenticated", summary)
 
 
 def classify(raw: bytes, lists: TrustLists, own_domains=(), dnsfunc=None, now: datetime | None = None) -> Decision:

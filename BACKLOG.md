@@ -120,7 +120,7 @@ yours to do or decide. What future work should know, but nobody has to fix, is u
     `event_id`, and logs `MessageClassified`; the public schema may show that it happened, but not the result. To do:
     - Decide how the sender lookup, `lookup()` in `code/TrustedSenderService/registry.py`, and the classifier's lists
       combine (19). The step records the lookup's `senderClass` and `trustedSenderId` on the event for the explanation, but
-      the lists alone decide, so a registered TrustedSender who is not on the allow list is held.
+      the lists alone decide, except for a TrustedSender in good standing (103).
     - A message the step cannot read, or whose bytes no longer match the hash on its `EmailReceived` event, gets no
       `MessageClassified` event: the step raises and the message stays undecided. Log `MessageUndecided`, and wire it to a retry, a dead-letter queue
       and an alarm (70).
@@ -462,10 +462,9 @@ the owner.
     again. Done, it stays closed to everyone, whoever complained (maintainer): new mail is classified `block`, reason `closed-by-complaint`, and
     neither a release nor `AllowAddress` opens it. Any other complaint is recorded and answered. Left:
     - An investigation, audit or assessment is a process of its own, to be added on (maintainer). It is the only thing that could open an
-      address again; today nothing can.
+      address again, apart from registering and confirming it (103).
     - Whoever complained is reached through another channel or an intermediary, not at the closed address (maintainer). Nothing stops the Host's own
       mail to it yet: that needs the stop list (`stops.py`), which goes by the address, and a complaint knows only its hash.
-    - A TrustedSender who reports a forged message closes its own address too, if the complaint is done. Nothing warns them or the Host of that.
     - To deploy: the classify step has to be updated with the API, because it notes who sent a message. One that was classified before has to be
       classified again before it can be reported.
     - It holds an address, not a domain or messages that look alike. A sender who changes the address gets past it.
@@ -474,6 +473,17 @@ the owner.
     - A Recipient can report any message whose event-id they know, because no event says whose mailbox it was for.
     - The hash of an address changes with the registry's key, so neither a hold nor a closed address outlasts a new key. For a closed one that matters: move
       them when the key is changed.
+103. **No lock-out: a TrustedSender in good standing always gets through** (maintainer: anything else is a catastrophic failure). Good standing =
+    the registration is accepted and the address confirmed. Built, not deployed: `registry.in_good_standing`, the classify step, `complaints.py`,
+    and `standing.py`, with which the Host suspends a registration and gives it back. Left, and until then the promise is not kept:
+    - A plain `block` entry in the addresses policy is enforced by the mail gate, before the classify step can know better. The gate must not be
+      told to drop anybody by address, or not without this check. (The applier that tells it is off by default.)
+    - `BlockAddress` for such an address is accepted and says `done`, and has no effect on real mail: the API cannot look an address up.
+    - Mail sent for a TrustedSender by a service that signs with its own domain is held, because it looks like a forgery (67).
+    - Nobody is told that a message was held. The registered contact has to hear of it, not at the address that may be forged, and be able to see
+      a safe copy (maintainer).
+    - Whoever registers and confirms an address is in good standing under the `open` admission policy, also at an address that a complaint
+      closed. A Host that wants to look first needs an admission policy that waits for a person.
 
 ## API, authentication and policy
 

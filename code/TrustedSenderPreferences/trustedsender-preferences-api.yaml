@@ -188,6 +188,7 @@ paths:
         Host does not list is 400 not_listed. A FileComplaint names the event that it is about. One about phishing in a message holds
         all mail from the same address at once. It opens again if the Host refuses the complaint or whoever complained takes it back.
         If the Host says that it is done, mail from that address stays closed to everyone. An agent of the Host decides neither.
+        If the address is that of a TrustedSender in good standing, only that one message is held or closed.
       parameters:
         - {name: Idempotency-Key, in: header, required: true, schema: {type: string, minLength: 1, maxLength: 200, pattern: "^[\\x21-\\x7e]+$"}}
         - {name: X-Context-Id, in: header, required: false, description: "The workflow this belongs to.", schema: {type: string, format: uuid}}

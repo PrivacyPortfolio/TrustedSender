@@ -1,6 +1,6 @@
 {
   "$comment": "Source of truth. Placeholder keys are GENERATED from this file by dictlint.py; never hand-edit a generated list. Semver: MINOR = additions, MAJOR = removal/rename/meaning change, PATCH = wording. Released keys are deprecated, never repurposed.",
-  "dictionaryVersion": "8.2.0",
+  "dictionaryVersion": "8.3.0",
   "budget": {
     "maxPlaceholderKeys": 96,
     "maxEventTypes": 32,
@@ -888,7 +888,8 @@
     "THREADS: being copied on a message registers nobody. An unregistered address that answers in a thread is let in only if it was a recipient of the earlier message and that message is recent: 30 days, unless the deployment sets another limit.",
     "SIGN-IN CODES: a sign-in code that authenticates is never held, because it expires. It is classified restrict: the owner sees it and no agent may read it. The owner is told of every code, because one they did not ask for may mean that someone else is signing in.",
     "SIGN-IN CODES FOR AGENTS: this replaces the SIGN-IN CODES rule above where they differ. A code that authenticates is still never held, and is classified restrict. (1) Expected: before signing in, an agent records the service, the workflow and a time limit of 10 minutes, unless the deployment sets another. A code from that service, authenticated and in time, goes to that agent at once, for the agent's own accounts only, and RecordAccessed is logged. (2) Unexpected: no agent may read it and the owner is alerted, because someone else may be signing in. (3) Always the owner's: password resets, changes to recovery details or security settings, and payments, expected or not. What cannot be matched with certainty is unexpected.",
-    "CONFIRMING IS NOT IDENTITY: pressing the button behind an emailed link means that a form was submitted, with a token that was sent to one address. It says nothing about who pressed it. The artifact-id of the page says what they were shown."
+    "CONFIRMING IS NOT IDENTITY: pressing the button behind an emailed link means that a form was submitted, with a token that was sent to one address. It says nothing about who pressed it. The artifact-id of the page says what they were shown.",
+    "NO LOCK-OUT: a TrustedSender in good standing (the Registration is accepted and the address confirmed) is never locked out. Mail that authenticates as theirs is allowed. Mail that does not may be forged: it is held, never blocked. No list, complaint or agent changes that. Only a person of the Host's ends it, by suspending the Registration."
   ],
   "changelog": [
     {
@@ -1318,6 +1319,15 @@
       "version": "8.2.0",
       "changes": [
         "Merged complaint-done-closes.patch.json: 1 change(s).",
+        "replace requests.whilePending"
+      ]
+    },
+    {
+      "version": "8.3.0",
+      "changes": [
+        "Merged no-lock-out.patch.json: 3 change(s).",
+        "replace principles",
+        "replace registration.admission.$comment",
         "replace requests.whilePending"
       ]
     }
@@ -2137,7 +2147,7 @@
     "senders": "Each Sender Identifier the registrant vouches for is an identifier-id bound to the registrant's Entity with use sent-from and OBO set.",
     "unsubscribeScope": "program = (identifier-id, trusted-sender-id): stops all mail from Sender Identifiers bound to the Registration.",
     "admission": {
-      "$comment": "Admission is configuration: each deployment of the TrustedSender Program picks its own policy. A Registration records the policy it was admitted under. Under a policy that requires nothing, a Registration is created pending and accepted in the same step, so both transitions are logged. Admission is not trust: classification is a separate decision.",
+      "$comment": "Admission is configuration: each deployment of the TrustedSender Program picks its own policy. A Registration records the policy it was admitted under. Under a policy that requires nothing, a Registration is created pending and accepted in the same step, so both transitions are logged. Being let in is not being trusted with more: what agents may read or do is decided separately. See NO LOCK-OUT in the principles.",
       "default": "open",
       "recordedAs": "admitted_under",
       "proofs": {
@@ -2470,7 +2480,7 @@
         "next": []
       }
     },
-    "whilePending": "The Maintainer's decision stands while a request is open. The exception is a phishing complaint, which holds similar mail at once: all mail from the same address, until the complaint is refused or withdrawn. If it is done, mail from that address stays closed to everyone."
+    "whilePending": "The Maintainer's decision stands while a request is open. The exception is a phishing complaint, which holds similar mail at once: all mail from the same address, until the complaint is refused or withdrawn. If it is done, mail from that address stays closed to everyone. If the address is that of a TrustedSender in good standing, only the message itself is held or closed."
   },
   "messageKinds": {
     "$comment": "Not placeholders. What sort of message this is, judged from its headers, its structure and then its subject. Only 'personal' can be an answer to a request.",

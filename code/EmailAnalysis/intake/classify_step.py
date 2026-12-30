@@ -22,8 +22,9 @@ What it guarantees
 What it does not decide
   - Where the lists come from. lists_provider() returns a trust_classifier.TrustLists each time it is called;
     policy_lists.PolicyLists reads them from the owner's addresses policy.
-  - How the registry and the lists combine. The registry lookup supplies senderClass and trustedSenderId for the
-    explanation only. A registered TrustedSender who is not on the allow list is held (not-on-allow-list).
+  - For whom the lists count. The address of a TrustedSender in good standing (registry.in_good_standing) is judged without them: mail that
+    is really theirs is allowed, any other is held, and none is blocked. For everybody else the lists decide, and the registry lookup
+    supplies senderClass and trustedSenderId for the explanation only.
   - What triggers the step. classify_chain calls process() after sns_intake logs EmailReceived.
 """
 from __future__ import annotations
@@ -63,11 +64,11 @@ class MessageChanged(ClassifyError):
     """The bytes read do not match the hash recorded when the message arrived, or no hash was recorded."""
 
 
-def rules_document(lists: tc.TrustLists, own_domains, closed_by: str | None = None) -> tuple[str, bytes]:
+def rules_document(lists: tc.TrustLists, own_domains, closed_by: str | None = None, standing: bool = False) -> tuple[str, bytes]:
     """(sha256, bytes): the one document a decision is made with. Store the bytes under the hash. closed_by: the complaint that closed the
-    sender's address, if one did."""
+    sender's address, if one did. standing: the address is that of a TrustedSender in good standing."""
     own = sorted({tc.normalize("domain", d) for d in own_domains})
-    body = json.dumps({"lists": lists.rows(), "ownDomains": own, **({"closedBy": closed_by} if closed_by else {})}, separators=(",", ":"), sort_keys=True,
+    body = json.dumps({"lists": lists.rows(), "ownDomains": own, **({"closedBy": closed_by} if closed_by else {}), **({"goodStanding": True} if standing else {})}, separators=(",", ":"), sort_keys=True,
                       ensure_ascii=True).encode()
     return hashlib.sha256(body).hexdigest(), body
 
@@ -135,11 +136,13 @@ class ClassifyStep:
 
         lists, address = self._lists(), tc.sender_address(raw)
         sender = self._registry.sender_key(address) if address else ""
-        closed_by = self._states.closed(sender) if self._states else None
-        sha, document = rules_document(lists, self._own, closed_by)
+        standing = bool(address) and self._registry.in_good_standing(address)
+        closed_by = self._states.closed(sender) if self._states and not standing else None
+        sha, document = rules_document(lists, self._own, closed_by, standing)
         self._archive(sha, document)  # before the event: no event may name rules that were not kept
 
-        decision = tc.CLOSED if closed_by else tc.classify(raw, lists, own_domains=self._own, dnsfunc=self._dns)
+        decision = (tc.in_good_standing(raw, address, dnsfunc=self._dns) if standing else tc.CLOSED if closed_by else
+                    tc.classify(raw, lists, own_domains=self._own, dnsfunc=self._dns))
         match = self._registry.lookup(address) if address else reg.Match("UnknownSender")
 
         evidence = {"emailReceivedEventId": received_id, "action": decision.action, "reasonCode": decision.reason_code,
@@ -153,8 +156,7 @@ class ClassifyStep:
                  **{f: rec[f] for f in CARRIED if f in rec}}
         receipt = self._svc.process_event(event, principal=tss.Principal(self._entity, "system"))
         if self._states:
-            self._states.decided(received_id, number, receipt["event_id"], decision.action, sha,
-                                 sender)
+            self._states.decided(received_id, number, receipt["event_id"], decision.action, sha, sender, standing)
         self._log({"level": "info", "msg": "message_classified_logged", "eventId": receipt["event_id"],
                    "status": receipt["status"], "action": decision.action, "reasonCode": decision.reason_code,
                    "emailReceivedEventId": received_id})

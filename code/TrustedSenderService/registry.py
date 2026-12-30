@@ -332,6 +332,16 @@ class Registry:
         visible = next(iter(accepted)) if len(accepted) == 1 and all(accepted.values()) else None
         return Match("TrustedSender", identifier_id, visible)
 
+    def in_good_standing(self, address) -> bool:
+        """Whether a TrustedSender whose registration is accepted has confirmed this address. Such an address is never locked out, so the
+        Host's own block does not count here: to end it, suspend the registration (standing.py)."""
+        try:
+            identifier_id = self.find(address)
+        except ValueError:
+            return False
+        return any(b["use"] == "sent-from" and _link_status(b) == "confirmed" and self._accepted(b)
+                   for b in self._current(identifier_id, now())) if identifier_id else False
+
     def _accepted(self, binding):
         """The trusted-sender-id behind a binding if its registration is accepted, else None."""
         link = self.items.get(f"ENT#{binding['entity_id']}", "-")

@@ -4,12 +4,13 @@ The event log has every decision. It cannot be asked for the latest one about a 
 was made: MSG#<EmailReceived event-id> -> DECISION#000001, ... and RELEASED. Rows are added, never changed. They hold event-ids and
 the decision, and a keyed hash of the sender's address (registry.sender_key), nothing else about the message.
 
-SENDER#<that hash> -> HOLD#<request>, ENDED#<request>, CLOSED#<request>: a phishing complaint (complaints.py) holds all mail from the address.
-If it ends, the decisions count again as they were made. If it is done, the address is closed: block for every message, and nothing here opens it.
+A phishing complaint (complaints.py) puts HOLD#<request>, then ENDED#<request> or CLOSED#<request>, with the message and also with
+SENDER#<that hash>, so that it counts for all mail from the address. If it ends, the decisions count again as they were made. Closed is
+block, and nothing here opens it. For a TrustedSender in good standing it is put with the message alone: their address is never held or closed.
 
 now() is one of
-  allow | hold | block | restrict     the latest decision; hold also while a phishing complaint about the
-                                      sender's address waits, and block after it is done
+  allow | hold | block | restrict     the latest decision; hold also while a phishing complaint that counts for
+                                      the message waits, and block after it is done
   released                            the latest decision is hold, and the message was let through. That outlives a new decision to hold it,
                                       but not one to block it.
   undecided                           nothing was decided yet
@@ -34,9 +35,11 @@ class MessageStates:
         rows = self._decisions(received_id)
         return len(rows) if rows and rows[-1]["rules"] == rules else len(rows) + 1
 
-    def decided(self, received_id: str, number: int, event_id: str, action: str, rules: str, sender: str | None = None) -> None:
-        """Safe to repeat. sender: the hash of the From address, "" if the message has no usable one, None if it was not looked at."""
-        row = {"event_id": event_id, "action": action, "rules": rules, **({} if sender is None else {"sender": sender})}
+    def decided(self, received_id: str, number: int, event_id: str, action: str, rules: str, sender: str | None = None,
+                standing: bool = False) -> None:
+        """Safe to repeat. sender: the hash of the From address, "" if the message has no usable one, None if it was not looked at.
+        standing: the address was that of a TrustedSender in good standing."""
+        row = {"event_id": event_id, "action": action, "rules": rules, **({} if sender is None else {"sender": sender, "standing": standing})}
         try:
             self._items.put((f"MSG#{received_id}", f"DECISION#{number:06d}", row), new=True)
         except Exists:
@@ -57,33 +60,53 @@ class MessageStates:
         last = self.latest(received_id)
         if last is None:
             return UNDECIDED
-        if self.closed(last.get("sender")):
+        places = self._places(received_id, last)
+        if any(self._closed(place) for place in places):
             return BLOCK
         state = RELEASED if last["action"] == HOLD and self._items.get(f"MSG#{received_id}", "RELEASED") else last["action"]
-        return HOLD if state in OPEN and self.complaint(received_id) else state
+        return HOLD if state in OPEN and any(self._held(place) for place in places) else state
 
-    def complaint(self, received_id: str):
-        """The request-id of a phishing complaint that holds mail from this message's sender, or None."""
-        sender = (self.latest(received_id) or {}).get("sender")
-        if not sender:                                                 # messages without a usable From have nothing in common
-            return None
-        ended = {row["request"] for row in self._items.query(f"SENDER#{sender}", "ENDED#")}
-        return next((row["request"] for row in self._items.query(f"SENDER#{sender}", "HOLD#") if row["request"] not in ended), None)
+    # ------------------------------------------------------------------ phishing complaints
+    @staticmethod
+    def _places(received_id, last) -> list:
+        """Where a complaint that counts for this message is kept: with the message, and with its sender's address unless that is the address
+        of a TrustedSender in good standing. Messages without a usable From have nothing in common."""
+        return [f"MSG#{received_id}"] + ([f"SENDER#{last['sender']}"] if last.get("sender") and not last.get("standing") else [])
 
-    def closed(self, sender: str | None):
-        """The request-id of the complaint that closed this address, or None. sender: the hash of the address."""
-        rows = self._items.query(f"SENDER#{sender}", "CLOSED#") if sender else []
+    def _held(self, place):
+        ended = {row["request"] for row in self._items.query(place, "ENDED#")}
+        return next((row["request"] for row in self._items.query(place, "HOLD#") if row["request"] not in ended), None)
+
+    def _closed(self, place):
+        rows = self._items.query(place, "CLOSED#")
         return rows[0]["request"] if rows else None
 
-    def close_sender(self, sender: str, request_id: str) -> None:
-        self._items.put((f"SENDER#{sender}", f"CLOSED#{request_id}", {"request": request_id}))
+    def complaint(self, received_id: str):
+        """The request-id of a phishing complaint that holds this message, or None."""
+        last = self.latest(received_id)
+        return next(filter(None, map(self._held, self._places(received_id, last))), None) if last else None
 
-    def hold_sender(self, sender: str, request_id: str) -> None:
-        self._items.put((f"SENDER#{sender}", f"HOLD#{request_id}", {"request": request_id}))
+    def closed(self, sender: str):
+        """The request-id of the complaint that closed this address, or None. sender: the hash of the address."""
+        return self._closed(f"SENDER#{sender}") if sender else None
 
-    def end_hold(self, sender: str, request_id: str) -> None:
-        """Ends what one complaint holds. What another one holds as well stays held."""
-        self._items.put((f"SENDER#{sender}", f"ENDED#{request_id}", {"request": request_id}))
+    def _write(self, marks: dict, request_id: str) -> None:
+        self._items.put(*((place, f"{mark}#{request_id}", {"request": request_id}) for place, mark in marks.items()))
+
+    def hold(self, received_id: str, request_id: str) -> None:
+        self._write(dict.fromkeys(self._places(received_id, self.latest(received_id)), "HOLD"), request_id)
+
+    def end_hold(self, received_id: str, request_id: str) -> None:
+        """Ends what one complaint holds, wherever it was put. What another one holds as well stays held."""
+        self._write(self._everywhere(received_id, "ENDED"), request_id)
+
+    def close(self, received_id: str, request_id: str) -> None:
+        """If the address came into good standing after the complaint, the hold on it ends and only the message is closed."""
+        self._write({**self._everywhere(received_id, "ENDED"), **dict.fromkeys(self._places(received_id, self.latest(received_id)), "CLOSED")}, request_id)
+
+    def _everywhere(self, received_id, mark) -> dict:
+        sender = self.latest(received_id).get("sender")
+        return {f"MSG#{received_id}": mark, **({f"SENDER#{sender}": mark} if sender else {})}
 
     def for_agents(self, received_id: str) -> bool:
         return self.now(received_id) in OPEN            # an action this code does not know is not for agents

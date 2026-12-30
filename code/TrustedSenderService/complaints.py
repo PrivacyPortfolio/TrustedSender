@@ -1,13 +1,14 @@
 """complaints: what a FileComplaint does besides being recorded.
 
-A phishing complaint about a message holds mail from the same address at once: what came before, that message, and what comes next. "The same
-address" is the From address, forged or not. Nothing from it is open to an agent while the complaint waits (message_state.py).
-Refused or withdrawn, it opens again. Done, it stays closed to everyone, whoever complained (maintainer): no release and no allow list opens
-it. A person decides that. An agent of the Host can complain and cannot end it, not even its own complaint.
-Any other complaint changes nothing while it waits.
+A phishing complaint about a message holds mail from the same address at once: what came before, that message, and what comes next. Nothing
+from it is open to an agent while the complaint waits (message_state.py). Refused or withdrawn, it opens again. Done, it stays closed to
+everyone, whoever complained (maintainer): no release and no allow list opens it. A person decides that. An agent of the Host can complain
+and cannot end it, not even its own complaint. Any other complaint changes nothing while it waits.
 
-A TrustedSender can complain only about mail from an address that it confirmed as its own, such as mail that somebody forged. So what it
-holds is its own mail and nobody else's.
+A TrustedSender in good standing is never locked out (maintainer). If the From address is theirs, forged or not, the complaint holds and
+closes that one message and nothing else. Only suspending the registration goes further (standing.py).
+
+A TrustedSender can complain only about mail from an address that it confirmed as its own, such as mail that somebody forged.
 
 This knows an address only as the registry's keyed hash, which the classify step stored with its decision."""
 from carry_out import NotDone
@@ -47,9 +48,8 @@ class Complaints:
     def begins(self, request_id: str, params: dict) -> None:
         """Doing it again changes nothing, also after it ended."""
         if self.holds(params):
-            self._states.hold_sender(self._states.latest(params["event_id"])["sender"], request_id)
+            self._states.hold(params["event_id"], request_id)
 
     def ends(self, request_id: str, params: dict, status: str) -> None:
         if self.holds(params):
-            sender = self._states.latest(params["event_id"])["sender"]
-            (self._states.end_hold if status in OPENS else self._states.close_sender)(sender, request_id)
+            (self._states.end_hold if status in OPENS else self._states.close)(params["event_id"], request_id)

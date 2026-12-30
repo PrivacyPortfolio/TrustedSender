@@ -32,11 +32,11 @@ class World(base.Desk):
                                            "evidence": evidence}, principal=s.tss.Principal(who, "system"))["event_id"]
 
     def arrives(self, sender=BAD, action="allow", tsid=None, entity=None):
-        """The EmailReceived. self.decision: its MessageClassified."""
+        """tsid: the address is that TrustedSender's, in good standing. The EmailReceived. self.decision: its MessageClassified."""
         received = self.log("EmailReceived", entity)
         if action:
             self.decision = self.log("MessageClassified", entity, emailReceivedEventId=received, action=action, **({"trustedSenderId": tsid} if tsid else {}))
-            self.states.decided(received, 1, self.decision, action, "r", sender)
+            self.states.decided(received, 1, self.decision, action, "r", sender, bool(tsid))
         return received
 
     def complain(self, who, event_id, complaint="phishing", about="message", **kw):
@@ -74,9 +74,9 @@ class Holding(unittest.TestCase):
         self.assertEqual(self.w.answer("owner", r.body["requestId"], "done").body["status"], "done")
 
     def test_done_closes_it_to_everyone_whoever_complained(self):
-        for who in ("recipient", "helper", "owner", "sender"):
+        for who in ("recipient", "helper", "owner"):
             address = f"k1#{who}"
-            it, held, kept, other = (self.w.arrives(address, tsid=self.w.ts), self.w.arrives(address, "hold"), self.w.arrives(address, "restrict"), self.w.arrives(OTHER))
+            it, held, kept, other = (self.w.arrives(address), self.w.arrives(address, "hold"), self.w.arrives(address, "restrict"), self.w.arrives(OTHER))
             asked = self.w.complain(who, it).body["requestId"]
             self.assertEqual(self.w.states.now(kept), "restrict")                                  # the owner may still look while it waits
             self.assertEqual(self.w.answer("owner", asked, "done").body["status"], "done", who)
@@ -192,6 +192,45 @@ class TrustedSenders(unittest.TestCase):
         self.assertEqual(self.w.open(it), [True])
 
 
+class NeverLockedOut(unittest.TestCase):
+    """The address of a TrustedSender in good standing: whatever is said about one message, the others get through."""
+
+    def setUp(self):
+        self.w = World()
+
+    def mine(self, action="allow"):
+        return self.w.arrives(MINE, action, tsid=self.w.ts)
+
+    def test_no_complaint_by_anybody_touches_their_other_mail(self):
+        before = self.mine()
+        for who in ("recipient", "helper", "owner", "sender"):
+            for action in ("allow", "hold"):                                                       # really theirs, and forged
+                it = self.mine(action)
+                asked = self.w.complain(who, it).body["requestId"]
+                self.assertEqual([self.w.states.now(m) for m in (it, before, self.mine())], ["hold", "allow", "allow"], who)
+                self.assertEqual(self.w.answer("owner", asked, "done").body["status"], "done")
+                self.assertEqual([self.w.states.now(m) for m in (it, before, self.mine())], ["block", "allow", "allow"], who)
+
+    def test_refused_opens_the_one_message_again(self):
+        it = self.mine()
+        self.w.answer("owner", self.w.complain("recipient", it).body["requestId"], "refused", reason="r")
+        self.assertEqual(self.w.states.now(it), "allow")
+
+    def decide_again(self, received, standing):
+        self.w.states.decided(received, 2, self.w.decision, "allow", "r2", MINE, standing)
+
+    def test_coming_into_good_standing_while_a_complaint_waits_frees_the_address_and_not_the_message(self):
+        for status, want in (("done", "block"), ("refused", "allow")):
+            w = self.w = World()
+            it, old = w.arrives(MINE), w.arrives(MINE)
+            asked = w.complain("recipient", it).body["requestId"]
+            self.assertEqual(w.open(it, old), [False, False])
+            self.decide_again(it, True)
+            self.assertEqual((w.states.now(it), w.states.now(self.mine())), ("hold", "allow"))
+            w.answer("owner", asked, status, reason="r")
+            self.assertEqual((w.states.now(it), w.states.now(old), w.states.closed(MINE)), (want, "allow", None))
+
+
 class Refusing(unittest.TestCase):
     """What could not be kept is turned away, and nothing is recorded."""
 
@@ -235,7 +274,7 @@ class Crashes(unittest.TestCase):
         setattr(self.w.states, name, crash)
 
     def test_before_it_is_held_the_same_request_finishes_it(self):
-        self.broken("hold_sender")
+        self.broken("hold")
         self.assertEqual(self.w.complain("recipient", self.it, key="k").status, 500)
         self.assertEqual(self.w.complain("recipient", self.it, key="k").status, 202)
         self.assertEqual((self.w.open(self.it), len(self.w.events("RequestRecorded"))), ([False], 1))
@@ -251,7 +290,7 @@ class Crashes(unittest.TestCase):
 
     def test_while_it_is_closed_the_mail_stays_held_and_saying_it_again_closes_it(self):
         asked = self.w.complain("recipient", self.it).body["requestId"]
-        self.broken("close_sender")
+        self.broken("close")
         self.assertEqual(self.w.answer("owner", asked, "done").status, 500)
         self.assertEqual(self.w.states.now(self.it), "hold")
         self.assertEqual(self.w.answer("owner", asked, "done").status, 409)
@@ -263,6 +302,10 @@ class HoldingOnDynamoDB(base.OnDynamoDB, Holding):
 
 
 class TrustedSendersOnDynamoDB(base.OnDynamoDB, TrustedSenders):
+    pass
+
+
+class NeverLockedOutOnDynamoDB(base.OnDynamoDB, NeverLockedOut):
     pass
 
 
