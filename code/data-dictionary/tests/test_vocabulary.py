@@ -106,11 +106,12 @@ class NoCampaigns(unittest.TestCase):
 
 
 class Trimmed(unittest.TestCase):
-    def test_an_intermediary_or_a_stakeholder_has_five_keys(self):
+    def test_a_list_that_is_not_a_placeholder_makes_no_key(self):
+        """Preferences reads the channels from here, and no page may print them."""
         with open(os.path.join(HERE, "..", "generated-keys.json"), encoding="utf-8") as f:
             keys = json.load(f)["keys"]
-        for role in ("IP_", "SP_"):
-            self.assertEqual({k[3:] for k in keys if k.startswith(role)}, {"org_name", "domain", "OBO", "sender_email", "contact_email"})
+        self.assertIn("email", D["placeholderEntities"]["Party"]["attributes"]["channel_preferences"]["values"])
+        self.assertEqual([k for k in keys if k.endswith("channel_preferences")], [])
 
     def test_an_event_that_says_who_may_log_it_exists_and_the_other_way_round(self):
         self.assertEqual(set(D["eventAuthorization"]["events"]), set(D["events"]))

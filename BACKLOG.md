@@ -290,9 +290,8 @@ the owner.
     the alarm in item 70 can count it. Decide whether the codes become dictionary vocabulary.
 81. **Decision-factor ids have no home in the dictionary.** The current list is the v2 Decision-Factors worksheet: 23
     factors in four groups, ids like `auth-spf` and `inf-tls`, labels Validated, Observed, Inferred and Unknown. The v2
-    file is `artifacts/templates/TrustedSender_Decision-Factors_Template_v2.html`, and a test keeps its ids equal to `factors.py`. The dictionary has
-    three `decision_factor_*` keys (reciprocity, friction, dpa), which are tri-state registration answers and a
-    different thing. `code/EmailAnalysis/verify` holds the ids in `factors.py`, five checks that need only the message
+    file is `artifacts/templates/TrustedSender_Decision-Factors_Template_v2.html`, and a test keeps its ids equal to `factors.py`. The dictionary has none
+    of them. `code/EmailAnalysis/verify` holds the ids in `factors.py`, five checks that need only the message
     (`id-reply`, `con-links`, `con-files`, `trk-open`, `opt-out`), two that look up DNS and run only with `--live`
     (`auth-spf`, `auth-dkim`) and the label rules: an AI cannot claim Validated, and only a passing check awards it. A
     check that finds nothing cannot contradict a claim; the status is UNCONFIRMED. `share.py` builds the shareable
@@ -308,9 +307,9 @@ the owner.
 82. **Decision-Impacts has no concept.** The page says TrustedSenders can input and query the decision-impacts of named
     stakeholders and that both sides log the events. The dictionary has only the Stakeholder Party role (`SP`). Decide
     whether this becomes events and an API, or the page stops promising it.
-83. **The budgets.** Defined today: 71 of 96 placeholder keys, 30 of 32 event types, 19 of 24 action types. Trimmed in 5.0.0 while nothing
-    outside depended on it. An intermediary (`IP_`) and a stakeholder (`SP_`) have five keys each. Most of the rest are still used by no form,
-    page or template; look again when the sets (95) are made.
+83. **The budgets.** Defined today: 21 of 96 placeholder keys, 30 of 32 event types, 19 of 24 action types. Trimmed in 5.0.0, and in 8.0.0
+    by the 50 keys that nothing used (maintainer); an intermediary (`IP_`) and a stakeholder (`SP_`) have none now. A key comes back when a form,
+    page or template uses it. The patch is `code/data-dictionary/patches/applied/unused-placeholder-keys.patch.json`.
 
 92. **Events for requests and mail operations: what is still to build.** In the dictionary since 3.7.0, all agreed with the
     maintainer: `RequestRecorded`, `RequestStatusChanged`, `MessageReleased`, `MessageDelivered`, `MessageUndecided`,
@@ -381,7 +380,7 @@ the owner.
     `registration_setup.py` for the parameters and the Host's own pages: a public API with two routes, two Lambdas, the registry's hash
     key in Secrets Manager, and two limits (posts an hour for a visitor, emails a day in all). Not deployed yet. The main API does not
     use the registry yet; when it does it needs this same key (output `AddressHashKeyArn`). Left: a receipt with the registration's id and an unsubscribe link, which the old page
-    promised and nothing sends. Universal unsubscribe has a set without its handler and send template. The dictionary has room for 25 more placeholder keys.
+    promised and nothing sends. Universal unsubscribe has a set without its handler and send template.
     Decided (maintainer): only generic pages, forms and templates are in the repo, named by pattern (request, response, notice, report) and
     not by subject; a Host's own versions stay in its private folder, and it may publish them itself. `artifact_id` replaces
     `formVersion` in submissions (4). A form's address stays empty until the API has a route for it; `Code.gs` is the backup.

@@ -269,7 +269,7 @@ class Cookies(Base):
 
 
 class Importing(Base):
-    MAPPING = {"placeholders": {"FNAME": "CTP_contact_name", "company": "CP_org_name", "ref": "", "mystery": ""}, "text": {"Example Inc": "CP_org_name"}}
+    MAPPING = {"placeholders": {"FNAME": "CTP_org_name", "company": "CP_org_name", "ref": "", "mystery": ""}, "text": {"Example Inc": "CP_org_name"}}
 
     def draft(self, mapping=None, at=None):
         return importer.draft(self.store, "join", mapping or self.MAPPING, DICTIONARY, at=at)
@@ -278,13 +278,13 @@ class Importing(Base):
         return self.store.bytes_of(manifest["members"][role]["sha256"]).decode()
 
     def test_keys_used_here_are_in_the_dictionary(self):
-        self.assertLessEqual({"CTP_contact_name", "CP_org_name"}, importer.dictionary_keys(DICTIONARY))
+        self.assertLessEqual({"CTP_org_name", "CP_org_name"}, importer.dictionary_keys(DICTIONARY))
 
     def test_an_email_gets_dictionary_keys_and_its_own_tags(self):
         self.capture()
         made, _, notes = self.draft()
         text = self.data(made, "template:welcome")
-        self.assertIn("Hi {{CTP_contact_name}}, {{CP_org_name}} [[ref]] {{CP_org_name}} {{mystery}}", text)
+        self.assertIn("Hi {{CTP_org_name}}, {{CP_org_name}} [[ref]] {{CP_org_name}} {{mystery}}", text)
         self.assertEqual(text.count("x-artifact"), 1)                                          # the old tag is replaced
         self.assertIn(f'name="x-artifact" content="{made["members"]["template:welcome"]["artifact_id"]}"', text)
         self.assertIn(f'name="x-dictionary-version" content="{DICTIONARY["dictionaryVersion"]}"', text)
@@ -340,7 +340,7 @@ class Importing(Base):
         self.capture()
         made, _, notes = self.draft()
         schema, ui = (json.loads(self.data(made, f"{part}:join/join")) for part in ("schema", "ui"))
-        manifest = {"message_type": "form:join@1", "requires": {"dictionary": "^7.0.0"}}
+        manifest = {"message_type": "form:join@1", "requires": {"dictionary": "^8.0.0"}}
         page = form_render.render_form({"manifest": manifest, "schema": schema, "ui": ui}, "html", {}, {}, DICTIONARY, DICTIONARY["dictionaryVersion"]).output
         self.assertEqual([f["name"] for f in page_parts.read(page).forms[0]["fields"] if f["type"] == "hidden"], ["list"])
         self.assertEqual({f["name"] for f in page_parts.read(page).forms[0]["fields"]}, {"list", "email", "zip", "topics", "size", "note"})
