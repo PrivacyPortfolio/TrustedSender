@@ -2,6 +2,7 @@
 import ast
 import json
 import os
+import subprocess
 import sys
 import unittest
 
@@ -145,19 +146,19 @@ class Door(unittest.TestCase):
 
     def test_no_other_code_sends_or_says_that_it_checked(self):
         senders, clearers = set(), set()
-        for top in ("code", "config"):
-            for folder, inside, files in os.walk(os.path.join(ROOT, top)):
-                inside[:] = [d for d in inside if d not in ("tests", "examples", "node_modules", "build", "__pycache__")]
-                for name in (n for n in files if n.endswith(".py")):
-                    with open(os.path.join(folder, name), encoding="utf-8") as f:
-                        text = f.read()
-                    if "send_" not in text and "cleared" not in text:                          # also lets somebody's own notes alone
-                        continue
-                    for node in ast.walk(ast.parse(text)):
-                        if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr in ("send_email", "send_raw_email", "send_bulk_email", "send_templated_email"):
-                            senders.add(name)
-                        if isinstance(node, ast.keyword) and node.arg == "cleared":
-                            clearers.add(name)
+        # what is in git: a script of one's own that lies in the folder is not the System
+        listed = subprocess.run(["git", "ls-files", "-z", "--", "code", "config"], cwd=ROOT, capture_output=True, check=True).stdout.decode("utf-8")
+        for path in listed.split("\0"):
+            parts = path.split("/")
+            if not path.endswith(".py") or {"tests", "examples"} & set(parts) or not os.path.exists(os.path.join(ROOT, path)):
+                continue
+            with open(os.path.join(ROOT, path), encoding="utf-8") as f:
+                tree = ast.parse(f.read())
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr in ("send_email", "send_raw_email", "send_bulk_email", "send_templated_email"):
+                    senders.add(parts[-1])
+                if isinstance(node, ast.keyword) and node.arg == "cleared":
+                    clearers.add(parts[-1])
         self.assertEqual(senders, {"transport_adapter.py", "ses_identity.py"})      # the second is the Host's own test, to the Host's own mailbox
         self.assertEqual(clearers, {"stops.py"})
 
