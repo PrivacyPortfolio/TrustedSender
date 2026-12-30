@@ -63,10 +63,11 @@ class MessageChanged(ClassifyError):
     """The bytes read do not match the hash recorded when the message arrived, or no hash was recorded."""
 
 
-def rules_document(lists: tc.TrustLists, own_domains) -> tuple[str, bytes]:
-    """(sha256, bytes): the one document a decision is made with. Store the bytes under the hash."""
+def rules_document(lists: tc.TrustLists, own_domains, closed_by: str | None = None) -> tuple[str, bytes]:
+    """(sha256, bytes): the one document a decision is made with. Store the bytes under the hash. closed_by: the complaint that closed the
+    sender's address, if one did."""
     own = sorted({tc.normalize("domain", d) for d in own_domains})
-    body = json.dumps({"lists": lists.rows(), "ownDomains": own}, separators=(",", ":"), sort_keys=True,
+    body = json.dumps({"lists": lists.rows(), "ownDomains": own, **({"closedBy": closed_by} if closed_by else {})}, separators=(",", ":"), sort_keys=True,
                       ensure_ascii=True).encode()
     return hashlib.sha256(body).hexdigest(), body
 
@@ -132,12 +133,13 @@ class ClassifyStep:
         rec = self._received(received_id)
         raw = stored_message(self._s3, rec.get("evidence", {}))
 
-        lists = self._lists()
-        sha, document = rules_document(lists, self._own)
+        lists, address = self._lists(), tc.sender_address(raw)
+        sender = self._registry.sender_key(address) if address else ""
+        closed_by = self._states.closed(sender) if self._states else None
+        sha, document = rules_document(lists, self._own, closed_by)
         self._archive(sha, document)  # before the event: no event may name rules that were not kept
 
-        decision = tc.classify(raw, lists, own_domains=self._own, dnsfunc=self._dns)
-        address = tc.sender_address(raw)
+        decision = tc.CLOSED if closed_by else tc.classify(raw, lists, own_domains=self._own, dnsfunc=self._dns)
         match = self._registry.lookup(address) if address else reg.Match("UnknownSender")
 
         evidence = {"emailReceivedEventId": received_id, "action": decision.action, "reasonCode": decision.reason_code,
@@ -152,7 +154,7 @@ class ClassifyStep:
         receipt = self._svc.process_event(event, principal=tss.Principal(self._entity, "system"))
         if self._states:
             self._states.decided(received_id, number, receipt["event_id"], decision.action, sha,
-                                 self._registry.sender_key(address) if address else "")
+                                 sender)
         self._log({"level": "info", "msg": "message_classified_logged", "eventId": receipt["event_id"],
                    "status": receipt["status"], "action": decision.action, "reasonCode": decision.reason_code,
                    "emailReceivedEventId": received_id})

@@ -111,6 +111,20 @@ class DecisionTests(StepBase):
         self.assertNotIn("@", "".join(found))
         self.assertEqual(self.registry.items.items, {})                                        # a stranger who writes stays a stranger
 
+    def test_a_closed_address_is_blocked_whatever_the_lists_say_and_the_log_says_why(self):
+        states, step = message_state.MessageStates(reg.MemoryItems()), self.step()
+        step._states = states
+        eid, _ = self.receive(ttc.signed(f"A <{ALLOWED}>", "example.org"))
+        before = self.classified(step.process(eid))["evidence"]
+        states.close_sender(self.registry.sender_key(ALLOWED), "the-complaint")
+        for message in (eid, self.receive(ttc.signed(f"A <{ALLOWED}>", "example.org"))[0]):          # classified again, and a new one
+            ev = self.classified(step.process(message))["evidence"]
+            self.assertEqual((ev["action"], ev["reasonCode"]), ("block", "closed-by-complaint"))
+        self.assertNotEqual(ev["rulesSha256"], before["rulesSha256"])
+        self.assertEqual(json.loads(self.kept[ev["rulesSha256"]])["closedBy"], "the-complaint")
+        other, _ = self.receive(ttc.signed(UNKNOWN, "unknown.test"))
+        self.assertEqual(self.classified(step.process(other))["evidence"]["reasonCode"], "not-on-allow-list")
+
     def test_unknown_sender_is_held(self):
         eid, _ = self.receive(ttc.signed(UNKNOWN, "unknown.test"))
         ev = self.classified(self.step().process(eid))["evidence"]

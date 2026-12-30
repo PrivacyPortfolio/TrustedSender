@@ -458,16 +458,22 @@ the owner.
     - Due dates: nothing acts when one passes, and nothing tells a TrustedSender that something waits for them.
     - `ContactReacted` has no meaning and nothing logs it: define it or take it out.
 102. **Complaints.** Built, not deployed: `complaints.py`; the example is `code/examples/report_phishing`. A phishing complaint about a message holds
-    all mail from that From address at once, and only a person of the Host's, or a TrustedSender or Recipient who complained, ends it. Any other
-    complaint is recorded and answered. Left:
+    all mail from that From address at once. Refused by a person of the Host's, or withdrawn by the TrustedSender or Recipient who complained, it opens
+    again. Done, it stays closed to everyone, whoever complained (maintainer): new mail is classified `block`, reason `closed-by-complaint`, and
+    neither a release nor `AllowAddress` opens it. Any other complaint is recorded and answered. Left:
+    - An investigation, audit or assessment is a process of its own, to be added on (maintainer). It is the only thing that could open an
+      address again; today nothing can.
+    - Whoever complained is reached through another channel or an intermediary, not at the closed address (maintainer). Nothing stops the Host's own
+      mail to it yet: that needs the stop list (`stops.py`), which goes by the address, and a complaint knows only its hash.
+    - A TrustedSender who reports a forged message closes its own address too, if the complaint is done. Nothing warns them or the Host of that.
     - To deploy: the classify step has to be updated with the API, because it notes who sent a message. One that was classified before has to be
       classified again before it can be reported.
     - It holds an address, not a domain or messages that look alike. A sender who changes the address gets past it.
-    - "Done" ends the hold. Whoever finds that it was phishing has to block the address first; nothing reminds them.
     - Whatever delivers mail to a person's mailbox has to ask `message_state.py`. Nothing does, because delivery is not built (74).
     - Nothing tells the owner that a complaint waits, and nothing gives a TrustedSender the event-id of a message that was forged in their name.
     - A Recipient can report any message whose event-id they know, because no event says whose mailbox it was for.
-    - The hash of an address changes with the registry's key, so a hold does not outlast a new key.
+    - The hash of an address changes with the registry's key, so neither a hold nor a closed address outlasts a new key. For a closed one that matters: move
+      them when the key is changed.
 
 ## API, authentication and policy
 

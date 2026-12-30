@@ -72,10 +72,30 @@ class Holding(unittest.TestCase):
         self.assertEqual((r.body["status"], self.w.open(it)), ("accepted", [False]))
         self.assertEqual(self.w.list("owner", waiting_on="owner"), [r.body["requestId"]])
         self.assertEqual(self.w.answer("owner", r.body["requestId"], "done").body["status"], "done")
-        self.assertEqual(self.w.open(it), [True])
 
-    def test_agreeing_does_not_open_it_and_each_way_to_end_it_does(self):
-        for status, who in (("refused", "owner"), ("done", "owner"), ("withdrawn", "recipient")):
+    def test_done_closes_it_to_everyone_whoever_complained(self):
+        for who in ("recipient", "helper", "owner", "sender"):
+            address = f"k1#{who}"
+            it, held, kept, other = (self.w.arrives(address, tsid=self.w.ts), self.w.arrives(address, "hold"), self.w.arrives(address, "restrict"), self.w.arrives(OTHER))
+            asked = self.w.complain(who, it).body["requestId"]
+            self.assertEqual(self.w.states.now(kept), "restrict")                                  # the owner may still look while it waits
+            self.assertEqual(self.w.answer("owner", asked, "done").body["status"], "done", who)
+            self.assertEqual([self.w.states.now(m) for m in (it, held, kept, self.w.arrives(address), other)], ["block"] * 4 + ["allow"], who)
+
+    def test_nothing_opens_a_closed_address(self):
+        import carry_out
+        self.w.desk._carriers["ReleaseMessage"] = carry_out.Releases(self.w.service, self.w.store, self.w.states, self.w.org, self.w.system)
+        it = self.w.arrives(action="hold")
+        self.w.ask("owner", "ReleaseMessage", event_id=it)
+        one, two = (self.w.complain(who, it).body["requestId"] for who in ("recipient", "helper"))
+        self.w.answer("owner", one, "done")
+        self.w.answer("owner", two, "refused", reason="r")                                         # another complaint about it, refused
+        self.assertEqual(self.w.answer("recipient", one, "withdrawn").status, 409)
+        self.assertEqual(self.w.ask("owner", "ReleaseMessage", event_id=it).body["code"], "not_held")
+        self.assertEqual(self.w.states.now(it), "block")
+
+    def test_agreeing_does_not_open_it_and_refusing_or_taking_it_back_does(self):
+        for status, who in (("refused", "owner"), ("withdrawn", "recipient")):
             it = self.w.arrives()
             asked = self.w.complain("recipient", it).body["requestId"]
             if status != "refused":
@@ -90,7 +110,7 @@ class Holding(unittest.TestCase):
         own, theirs = self.w.complain("helper", it).body["requestId"], self.w.complain("recipient", it).body["requestId"]
         for agent in ("helper", (self.w.client("owner"), "agent", self.w.org)):
             for asked in (own, theirs):
-                for status in complaints.ENDS:
+                for status in complaints.FINAL:
                     self.assertEqual(self.w.answer(agent, asked, status, reason="r").status, 403)
         self.assertEqual(self.w.open(it), [False])
 
@@ -133,7 +153,9 @@ class Holding(unittest.TestCase):
     def test_mail_without_a_usable_sender_does_not_hold_everybodys(self):
         nobody, another, it = self.w.arrives("", "hold"), self.w.arrives("", "hold"), self.w.arrives()
         self.w.states.released(another, self.w.decision)
-        self.assertEqual(self.w.complain("recipient", nobody).status, 202)
+        asked = self.w.complain("recipient", nobody).body["requestId"]
+        self.assertEqual(self.w.open(it, another), [True, True])
+        self.w.answer("owner", asked, "done")
         self.assertEqual(self.w.open(it, another), [True, True])
 
     def test_an_old_retry_does_not_bring_it_back(self):
@@ -225,6 +247,15 @@ class Crashes(unittest.TestCase):
         self.assertEqual(self.w.open(self.it), [False])
         self.assertEqual(self.w.answer("owner", asked, "refused", reason="r").status, 409)          # it was refused already
         self.assertEqual(self.w.open(self.it), [True])
+
+
+    def test_while_it_is_closed_the_mail_stays_held_and_saying_it_again_closes_it(self):
+        asked = self.w.complain("recipient", self.it).body["requestId"]
+        self.broken("close_sender")
+        self.assertEqual(self.w.answer("owner", asked, "done").status, 500)
+        self.assertEqual(self.w.states.now(self.it), "hold")
+        self.assertEqual(self.w.answer("owner", asked, "done").status, 409)
+        self.assertEqual(self.w.states.now(self.it), "block")
 
 
 class HoldingOnDynamoDB(base.OnDynamoDB, Holding):

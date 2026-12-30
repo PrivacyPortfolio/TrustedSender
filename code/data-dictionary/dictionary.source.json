@@ -1,6 +1,6 @@
 {
   "$comment": "Source of truth. Placeholder keys are GENERATED from this file by dictlint.py; never hand-edit a generated list. Semver: MINOR = additions, MAJOR = removal/rename/meaning change, PATCH = wording. Released keys are deprecated, never repurposed.",
-  "dictionaryVersion": "8.1.0",
+  "dictionaryVersion": "8.2.0",
   "budget": {
     "maxPlaceholderKeys": 96,
     "maxEventTypes": 32,
@@ -1313,6 +1313,13 @@
         "replace actions.FileComplaint.description",
         "replace requests.whilePending"
       ]
+    },
+    {
+      "version": "8.2.0",
+      "changes": [
+        "Merged complaint-done-closes.patch.json: 1 change(s).",
+        "replace requests.whilePending"
+      ]
     }
   ],
   "metaTags": {
@@ -2463,7 +2470,7 @@
         "next": []
       }
     },
-    "whilePending": "The Maintainer's decision stands while a request is open. The exception is a phishing complaint, which holds similar mail at once: all mail from the same address, until the complaint is refused, withdrawn or done."
+    "whilePending": "The Maintainer's decision stands while a request is open. The exception is a phishing complaint, which holds similar mail at once: all mail from the same address, until the complaint is refused or withdrawn. If it is done, mail from that address stays closed to everyone."
   },
   "messageKinds": {
     "$comment": "Not placeholders. What sort of message this is, judged from its headers, its structure and then its subject. Only 'personal' can be an answer to a request.",

@@ -5,7 +5,8 @@
 
 A supplier is on the allow list, and an agent of the Host may read its mail. A message comes that looks like the supplier's and asks for a
 payment. The agent reports it. From then on no agent can read anything from that address, also not what comes later. The agent cannot
-take that back. A person looks, refuses the complaint, and the mail is open again; an address that is really bad would be blocked first.
+take that back. A person looks, refuses the complaint, and the mail is open again. The next one is real: the person says that it is
+done, and mail from that address stays closed to everyone.
 
 Real code from the repo: the classify step, the API's router and routes, the request desk, the check of the event, the complaint and the
 event service. Stand-ins: the stores and the message bucket (in memory), the check of signatures (every message passes), and the sign-in
@@ -121,6 +122,11 @@ def main():
     show(f"The agent tries to take it back: {status}.")
     _, answer = host.answer(host.person, asked["requestId"], "refused", "I called them. The account is theirs.")
     show(f"A person looks into it: the complaint is {answer['status']}.")
+    asked = host.report(host.agent, seen["a later one"])[1]
+    host.answer(host.person, asked["requestId"], "accepted")
+    _, answer = host.answer(host.person, asked["requestId"], "done")
+    seen["the newest"] = host.arrives(SUPPLIER, "Last reminder!")
+    show(f"The agent reports the later one, and the person finds that it is phishing: the complaint is {answer['status']}. One more arrives.")
     print("\nThe event log:")
     names = {host.system: "the system", host.person: "the person", host.agent: "the agent"}
     for e in host.log._events.values():

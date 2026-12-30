@@ -1,8 +1,9 @@
 """complaints: what a FileComplaint does besides being recorded.
 
 A phishing complaint about a message holds mail from the same address at once: what came before, that message, and what comes next. "The same
-address" is the From address, forged or not. Nothing from it is open to an agent until the complaint is refused, withdrawn or done
-(message_state.py). A person decides that. An agent of the Host can complain and cannot end it, not even its own complaint.
+address" is the From address, forged or not. Nothing from it is open to an agent while the complaint waits (message_state.py).
+Refused or withdrawn, it opens again. Done, it stays closed to everyone, whoever complained (maintainer): no release and no allow list opens
+it. A person decides that. An agent of the Host can complain and cannot end it, not even its own complaint.
 Any other complaint changes nothing while it waits.
 
 A TrustedSender can complain only about mail from an address that it confirmed as its own, such as mail that somebody forged. So what it
@@ -12,7 +13,7 @@ This knows an address only as the registry's keyed hash, which the classify step
 from carry_out import NotDone
 from event_actions import unknown
 
-ENDS = ("refused", "withdrawn", "done")
+OPENS, FINAL = ("refused", "withdrawn"), ("refused", "withdrawn", "done")
 
 
 class Complaints:
@@ -48,6 +49,7 @@ class Complaints:
         if self.holds(params):
             self._states.hold_sender(self._states.latest(params["event_id"])["sender"], request_id)
 
-    def ends(self, request_id: str, params: dict) -> None:
+    def ends(self, request_id: str, params: dict, status: str) -> None:
         if self.holds(params):
-            self._states.end_hold(self._states.latest(params["event_id"])["sender"], request_id)
+            sender = self._states.latest(params["event_id"])["sender"]
+            (self._states.end_hold if status in OPENS else self._states.close_sender)(sender, request_id)

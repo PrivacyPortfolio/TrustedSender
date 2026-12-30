@@ -44,6 +44,7 @@ REASONS = {
     "allowed": "sender on allow list and authenticated",
     "allowed-sender-unauthenticated": "sender on allow list but not authenticated",
     "blocked": "sender on block list",
+    "closed-by-complaint": "a phishing complaint about this address was upheld",
     "own-domain-authenticated": "own domain and authenticated",
     "own-domain-unauthenticated": "own domain but not authenticated",
     "not-on-allow-list": "sender not on allow list",
@@ -139,6 +140,9 @@ class Decision:
     def evidence(self) -> dict:
         """What may be logged: no address, no domain, no entry."""
         return {"action": self.action, "reasonCode": self.reason_code}
+
+
+CLOSED = Decision(BLOCK, "closed-by-complaint", "not checked")      # for whoever keeps the complaints (classify_step); no list changes it
 
 
 def _from_address(msg: Message) -> tuple[str, str] | None:

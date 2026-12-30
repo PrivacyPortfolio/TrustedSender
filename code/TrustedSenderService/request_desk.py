@@ -309,11 +309,11 @@ class RequestDesk:
     def answer(self, caller: Caller, request_id: str, status: str, reason: str | None = None, valid_until: str | None = None) -> dict:
         row, steps = self._load(caller, request_id)
         now, waiting = self._now(row, steps)
-        ending = status in complaints.ENDS and self._holds(row)
+        ending = status in complaints.FINAL and self._holds(row)
         if ending and caller.side == "helper":
-            raise Refused(403, "person_needed", "this complaint holds mail, and only the owner in person ends that")
-        if self._holds(row) and now in complaints.ENDS:                # said before; ends what a crash may have left held
-            self._complaints.ends(request_id, json.loads(row["parameters"]))
+            raise Refused(403, "person_needed", "this complaint holds mail, and only the owner in person decides about that")
+        if self._holds(row) and now in complaints.FINAL:               # said before; finishes what a crash may have left
+            self._complaints.ends(request_id, json.loads(row["parameters"]), now)
         if not caller.may_write:
             raise Refused(403, "forbidden", "this role can read requests, not answer them")
         if status == "withdrawn":
@@ -356,7 +356,7 @@ class RequestDesk:
         if instruction:
             self._limits.lift(request_id, row["party"])
         if ending:                                                     # after it is logged: whatever fails in between, the mail stays held
-            self._complaints.ends(request_id, json.loads(row["parameters"]))
+            self._complaints.ends(request_id, json.loads(row["parameters"]), status)
         return self._view(caller, request_id)
 
     def _step(self, request_id, row, status, waiting, by, code=None, reason=None, valid_until=None, by_agent=False, source=None):

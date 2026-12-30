@@ -21,6 +21,13 @@ class Scenario(unittest.TestCase):
         self.assertEqual(host.answer(host.person, asked["requestId"], "refused", "it is theirs")[1]["status"], "refused")
         self.assertEqual([host.states.for_agents(m) for m in (order, odd, later)], [True] * 3)
 
+    def test_done_closes_the_address_for_good(self):
+        host = example.Installation()
+        odd = host.arrives(example.SUPPLIER, "one")
+        asked = host.report(host.person, odd)[1]
+        self.assertEqual(host.answer(host.person, asked["requestId"], "done")[1]["status"], "done")
+        self.assertEqual([host.states.now(m) for m in (odd, host.arrives(example.SUPPLIER, "two"))], ["block", "block"])
+
     def test_the_log_shows_it_and_neither_an_address_nor_the_reason_given(self):
         out = io.StringIO()
         with contextlib.redirect_stdout(out):

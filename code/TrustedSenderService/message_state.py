@@ -4,11 +4,12 @@ The event log has every decision. It cannot be asked for the latest one about a 
 was made: MSG#<EmailReceived event-id> -> DECISION#000001, ... and RELEASED. Rows are added, never changed. They hold event-ids and
 the decision, and a keyed hash of the sender's address (registry.sender_key), nothing else about the message.
 
-SENDER#<that hash> -> HOLD#<request>, ENDED#<request>: a phishing complaint (complaints.py) holds all mail from the address until it ends. The
-decisions stay as they were made and count again afterwards.
+SENDER#<that hash> -> HOLD#<request>, ENDED#<request>, CLOSED#<request>: a phishing complaint (complaints.py) holds all mail from the address.
+If it ends, the decisions count again as they were made. If it is done, the address is closed: block for every message, and nothing here opens it.
 
 now() is one of
-  allow | hold | block | restrict     the latest decision; hold also while a phishing complaint about the sender's address is open
+  allow | hold | block | restrict     the latest decision; hold also while a phishing complaint about the
+                                      sender's address waits, and block after it is done
   released                            the latest decision is hold, and the message was let through. That outlives a new decision to hold it,
                                       but not one to block it.
   undecided                           nothing was decided yet
@@ -16,7 +17,7 @@ now() is one of
 Only `allow` and `released` are open to an agent. Whatever delivers a message or shows it to an agent has to ask for_agents() first."""
 from registry import Exists
 
-HOLD, RELEASED, UNDECIDED = "hold", "released", "undecided"
+HOLD, BLOCK, RELEASED, UNDECIDED = "hold", "block", "released", "undecided"
 OPEN = ("allow", RELEASED)
 
 
@@ -56,6 +57,8 @@ class MessageStates:
         last = self.latest(received_id)
         if last is None:
             return UNDECIDED
+        if self.closed(last.get("sender")):
+            return BLOCK
         state = RELEASED if last["action"] == HOLD and self._items.get(f"MSG#{received_id}", "RELEASED") else last["action"]
         return HOLD if state in OPEN and self.complaint(received_id) else state
 
@@ -66,6 +69,14 @@ class MessageStates:
             return None
         ended = {row["request"] for row in self._items.query(f"SENDER#{sender}", "ENDED#")}
         return next((row["request"] for row in self._items.query(f"SENDER#{sender}", "HOLD#") if row["request"] not in ended), None)
+
+    def closed(self, sender: str | None):
+        """The request-id of the complaint that closed this address, or None. sender: the hash of the address."""
+        rows = self._items.query(f"SENDER#{sender}", "CLOSED#") if sender else []
+        return rows[0]["request"] if rows else None
+
+    def close_sender(self, sender: str, request_id: str) -> None:
+        self._items.put((f"SENDER#{sender}", f"CLOSED#{request_id}", {"request": request_id}))
 
     def hold_sender(self, sender: str, request_id: str) -> None:
         self._items.put((f"SENDER#{sender}", f"HOLD#{request_id}", {"request": request_id}))
