@@ -303,6 +303,44 @@ paths:
         "404": {$ref: "#/components/responses/Error"}
         "503": {$ref: "#/components/responses/Error"}
 
+  /trusted-sender/addresses:
+    get:
+      operationId: getAddresses
+      summary: Read the addresses a TrustedSender registered
+      description: >
+        A TrustedSender gets its own; your sign-in decides whose. The Host's side names one with trusted_sender. Needs the decision
+        declare-sender. Every reading is logged as RecordAccessed. These are not the allow and block lists: those cannot be read.
+      security:
+        - clientAssertionOAuth: ["preferences:read"]
+      parameters:
+        - {name: trusted_sender, in: query, schema: {type: string}, description: "A trusted-sender-id. For the Host's side, which has to give it."}
+      responses:
+        "200":
+          description: The addresses linked now, the oldest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [trustedSender, addresses]
+                properties:
+                  trustedSender: {type: string}
+                  addresses:
+                    type: array
+                    items:
+                      type: object
+                      required: [address, use, linkStatus, addedBy, since]
+                      properties:
+                        address: {type: [string, "null"], description: "null where no copy was kept"}
+                        use: {type: string}
+                        linkStatus: {type: string, enum: [found, declared, confirmed], description: "found is shown to the Host's side only"}
+                        addedBy: {type: string, enum: [registration-form, contact, maintainer, system, representative]}
+                        since: {type: string, format: date-time}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+        "503": {$ref: "#/components/responses/Error"}
+
   /trusted-sender/preferences:
     get:
       operationId: getPreferences

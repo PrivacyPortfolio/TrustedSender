@@ -117,6 +117,7 @@ def _build():
 
     import dynamodb_send_store as dss
     import message_state
+    import registered_addresses
     import registry
     import stops
     import transport_adapter as ta
@@ -130,7 +131,8 @@ def _build():
     key = hash_key(env)
     client, region = boto3.client("dynamodb"), boto3.session.Session().region_name
     service = tss.TrustedSenderService(dictionary, DynamoDBStore(client, env["EVENTS_TABLE"]), None)
-    intake = registration_intake.Intake(registry.Registry(registry.DynamoItems(client, env["REGISTRY_TABLE"]), key),
+    intake = registration_intake.Intake(registry.Registry(registry.DynamoItems(client, env["REGISTRY_TABLE"]), key,
+                                                          seal=registered_addresses.KmsSeal(boto3.client("kms"), env["ADDRESS_COPY_KEY"])),
                                         service, env["SYSTEM_ENTITY_ID"])
     adapter = ta.SesAdapter(region, env["CONFIG_SET"], dss.DynamoMappingStore(client, env["SEND_STORE_TABLE"]), capture_bcc=env["CAPTURE_BCC"])
     # the closed addresses are kept where the API and the classify step keep them

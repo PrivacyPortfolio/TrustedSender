@@ -33,8 +33,8 @@
     "handler": {
       "version": "1.0.0",
       "path": "code/TrustedSenderService/registration_handler.py",
-      "artifact_id": "01a2c8cb-c1d9-72aa-bf7a-68d5464962f5",
-      "sha256": "1234f8b47aca5b53b7bd146fa694db55f65cea0fd93c69d8b6c2f17b68e88439"
+      "artifact_id": "01a2c94a-681e-7c42-9643-fe2c6f7a9035",
+      "sha256": "95cd693a5c9aed53c308dea091ed55a25a26a745b2555de5d77f0f4eb509ea73"
     },
     "intake": {
       "version": "1.0.0",

@@ -500,7 +500,7 @@ the owner.
     registry find an address by one keyed hash (`registry.list_value`), whole domains included; `address_list.py` shows everything that counts for
     one address in both directions, and stops, resumes and reopens it. The gate drops nobody by address any more. An older list is read, and is put
     right with the next change. Left:
-    - Where an address can still be read, because somebody has to write to it or decide about it: the registration form (`SUB#` in the registry), the
+    - Where an address can still be read, apart from the encrypted copy that a TrustedSender and the Host can open (107), because somebody has to write to it or decide about it: the registration form (`SUB#` in the registry), the
       `parameters` of a request such as `BlockAddress` (requests table), the stored mail, and what the mail provider keeps. Decide how long each stays,
       and whether a request forgets its address once it is done.
     - The hash is keyed (HMAC-SHA-256), which protects better than a plain one. A list from elsewhere that holds plain SHA-256 hashes, as DROP's does,
@@ -509,6 +509,18 @@ the owner.
     - The API can now try whether an address is known, because it has the key. Only the Host's side can make it do so.
     - `hold` entries are still skipped by the classifier (19).
     - A changed key would lose every list, stop and closed address at once. There is no way yet to change it.
+
+107. **What a TrustedSender can configure and monitor** (maintainer: the options the System gives the Host are extended to them; that is the
+    incentive to register). Built, not deployed: activity, preferences, requests, limits, and their registered addresses
+    (`registered_addresses.py`, `address_routes.py`), which the Host's side reads too and every reading of which is logged. Left:
+    - A TrustedSender has no way yet to get a sign-in (56). Until then none of this reaches them.
+    - Registering and leaving with an agent: the endpoints exist for the forms, and the agent calls the same ones.
+    - Declare, correct and remove an address; say which of their own senders may write to the Host (90); who acts for them.
+    - What became of each of their messages and why, in general terms; which of the Host's rules concern them.
+    - The bundler: datasets put together ahead of time for whoever is signed in, also as an answer to a request for information. The parts
+      that read (activity, preferences, limits, addresses) all take (caller, Entity, TrustedSender), so that it can call them.
+    - `RecordAccessed` does not mention `registered-addresses` as a `recordKind`, and has no public evidence: a TrustedSender sees that a record
+      was read, and not which, or whether by the Host. Needs a dictionary change.
 
 ## API, authentication and policy
 

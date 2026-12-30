@@ -32,6 +32,7 @@ Parameters:
     Description: The SES configuration set that requires TLS
   RegistryTableName: {Type: String, Description: "RegistryTableName, an output of the API stack"}
   AddressHashKeyArn: {Type: String, AllowedPattern: '^arn:\S+$', Description: "AddressHashKeyArn, an output of the API stack"}
+  AddressCopyKeyArn: {Type: String, AllowedPattern: '^arn:\S+$', Description: "AddressCopyKeyArn, an output of the API stack"}
   RequestsTableName: {Type: String, Description: "RequestsTableName, an output of the API stack"}
   EventsTableName: {Type: String, Description: "EventsTableName, an output of the events-table stack"}
   SendStoreTableName: {Type: String, Description: "SendStoreTableName, an output of the send-store stack"}
@@ -112,6 +113,11 @@ Resources:
                 Effect: Allow
                 Action: secretsmanager:GetSecretValue
                 Resource: !Ref AddressHashKeyArn
+              - Sid: KeepACopyOfTheAddress       # it cannot open one
+                Effect: Allow
+                Action: kms:Encrypt
+                Resource: !Ref AddressCopyKeyArn
+                Condition: {"Null": {"kms:EncryptionContext:trusted-sender": "false"}}
               - Sid: SendAsTheHostOnly           # SES also checks the recipient's identity if it is one of ours, so not only the sender's
                 Effect: Allow
                 Action: ses:SendEmail
@@ -177,6 +183,7 @@ Resources:
           LIMITS_TABLE: !Ref LimitsTable
           SYSTEM_ENTITY_ID: !Ref SystemEntityId
           HASH_KEY_SECRET: !Ref AddressHashKeyArn
+          ADDRESS_COPY_KEY: !Ref AddressCopyKeyArn
           ALLOWED_ORIGIN: !Ref SiteOrigin
           CONFIRM_URL: !Ref ConfirmUrl
           HOST_VALUES: !Ref HostValues

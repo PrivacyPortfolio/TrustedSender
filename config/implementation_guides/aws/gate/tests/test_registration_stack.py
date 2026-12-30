@@ -57,7 +57,8 @@ class Template(unittest.TestCase):
         self.assertEqual(actions["ConfirmRole"], {"dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:Query", "secretsmanager:GetSecretValue",
                                                   "logs:CreateLogStream", "logs:PutLogEvents"})
         self.assertLess(actions["ConfirmRole"], actions["RegisterRole"])
-        self.assertEqual(actions["RegisterRole"] - actions["ConfirmRole"], {"dynamodb:UpdateItem", "dynamodb:DeleteItem", "ses:SendEmail", "ses:FromAddress", "dynamodb:LeadingKeys"})   # the last two are conditions
+        self.assertEqual(actions["RegisterRole"] - actions["ConfirmRole"], {"dynamodb:UpdateItem", "dynamodb:DeleteItem", "ses:SendEmail", "kms:Encrypt",
+                                                                           "ses:FromAddress", "dynamodb:LeadingKeys", "kms:EncryptionContext"})   # the last three are conditions
         for name in ("RegisterRole", "ConfirmRole"):
             events = self.part(name).split("Sid: EventLogAddAndReadBack")[1].split("- Sid:")[0]
             self.assertIn("Action: [dynamodb:PutItem, dynamodb:GetItem]", events)
@@ -69,6 +70,17 @@ class Template(unittest.TestCase):
         for fact in ("GenerateSecretString", "PasswordLength: 64", "DeletionPolicy: Retain", "UpdateReplacePolicy: Retain"):
             self.assertIn(fact, key)
         self.assertNotIn("SecretString:", key.replace("GenerateSecretString:", ""))
+
+    def test_registration_can_only_encrypt_an_address_and_the_api_only_decrypt_and_nobody_else_has_the_key(self):
+        api = code_of(read(SAM, "template.yaml"))
+        uses = re.findall(r"Action: (\S+)\n +Resource: !GetAtt AddressCopyKey.Arn\n +Condition: (.+)", api)
+        self.assertEqual(uses, [("kms:Decrypt", '{"Null": {"kms:EncryptionContext:trusted-sender": "false"}}')])
+        self.assertEqual(api.count("AddressCopyKey.Arn"), 3)                 # the setting, that permission, the output
+        self.assertEqual(re.findall(r"Action: (\S+)\n +Resource: !Ref AddressCopyKeyArn", self.code), ["kms:Encrypt"])
+        key = api.split("\n  AddressCopyKey:")[1].split("\n\n")[0]
+        self.assertIn("DeletionPolicy: Retain", key)
+        for name in ("feedback-lambda-template.yaml", "capture-template.yaml", "sent-archive-template.yaml"):
+            self.assertNotIn("AddressCopyKey", read(SAM, name))
 
     def test_only_two_posts_are_public_and_only_the_hosts_site_may_read_the_answer(self):
         self.assertEqual(re.findall(r"RouteKey: (.+)", self.code), ["POST /registrations", "POST /registrations/confirm"])
@@ -100,6 +112,7 @@ with mock_aws():
         db.create_table(TableName=name, BillingMode="PAY_PER_REQUEST", AttributeDefinitions=[{"AttributeName": "pk", "AttributeType": "S"}],
                         KeySchema=[{"AttributeName": "pk", "KeyType": "HASH"}])
     boto3.client("secretsmanager").create_secret(Name="key", SecretString="k" * 64)
+    os.environ["ADDRESS_COPY_KEY"] = boto3.client("kms").create_key()["KeyMetadata"]["Arn"]
     boto3.client("sesv2").create_email_identity(EmailIdentity="host.example")
     mailed = []
     import verification
@@ -112,6 +125,7 @@ with mock_aws():
     verification.Verification.request = request
     post = lambda body: {"requestContext": {"http": {"method": "POST", "sourceIp": "192.0.2.1"}}, "body": json.dumps(body)}
     one = registration_handler.lambda_handler(post(json.load(open("submission.json"))), None)["statusCode"]
+    assert [i for i in db.scan(TableName="registry")["Items"] if i["sk"]["S"].startswith("ADDR#") and "sealed" in i], "no copy was kept"
     token = mailed[0]["text"].split("#token=")[1].split()[0]
     two = [confirm_handler.lambda_handler(post({"token": t}), None)["statusCode"] for t in ("wrong", token, token)]
     kinds = sorted(i["type"]["S"] for i in db.scan(TableName="events")["Items"] if "type" in i)
@@ -162,7 +176,7 @@ class FakeAws:
 
     def __init__(self):
         self.production, self.identities = True, [{"IdentityName": "host.example", "SendingEnabled": True}]
-        self.stacks = {"ts-api": ({}, {"RegistryTableName": "registry", "RequestsTableName": "requests", "AddressHashKeyArn": "arn:key"}), "ts-events": ({}, {"EventsTableName": "events"}), "ts-send-store": ({}, {"SendStoreTableName": "sends"}),
+        self.stacks = {"ts-api": ({}, {"RegistryTableName": "registry", "RequestsTableName": "requests", "AddressHashKeyArn": "arn:key", "AddressCopyKeyArn": "arn:copy"}), "ts-events": ({}, {"EventsTableName": "events"}), "ts-send-store": ({}, {"SendStoreTableName": "sends"}),
                        "ts-sent-archive": ({"SystemEntityId": "ent_1"}, {}), "ts-capture": ({"CaptureAddress": CAPTURE}, {}),
                        "ts-feedback": ({"ConfigurationSetName": "tls", "AlarmTopicArn": "arn:topic"}, {})}
 

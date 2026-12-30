@@ -220,6 +220,22 @@ Resources:
       Description: The key TrustedSender hashes addresses with. Do not change or delete it.
       GenerateSecretString: {PasswordLength: 64, ExcludePunctuation: true}
 
+  AddressCopyKey:                   # what a TrustedSender registered, readable for them and the Host: registered_addresses.py
+    Type: AWS::KMS::Key             # without it the copies are lost. The lists and the registry's own look-ups do not use it.
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      Description: TrustedSender registered addresses. Registration encrypts, the API decrypts.
+      EnableKeyRotation: true
+      KeyPolicy:                    # IAM policies on the roles grant the use; the account root manages the key
+        Version: "2012-10-17"
+        Statement:
+          - Sid: AccountAdministration
+            Effect: Allow
+            Principal: {AWS: !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:root"}
+            Action: "kms:*"
+            Resource: "*"
+
   RegistryTable:                    # who is behind an address and what class it has: registry.py, BACKLOG 40
     Type: AWS::DynamoDB::Table      # Registration writes to it; the API only reads it.
     DeletionPolicy: Retain
@@ -352,6 +368,7 @@ Resources:
           REQUESTS_TABLE: !Ref RequestsTable
           REGISTRY_TABLE: !Ref RegistryTable
           HASH_KEY_SECRET: !Ref AddressHashKey
+          ADDRESS_COPY_KEY: !GetAtt AddressCopyKey.Arn
           OWNER_ENTITY_ID: !Ref OwnerEntityId
           SYSTEM_ENTITY_ID: !Ref SystemEntityId
           INTERMEDIARIES: !Ref Intermediaries
@@ -381,7 +398,7 @@ Resources:
               Effect: Allow
               Action: [dynamodb:PutItem, dynamodb:GetItem, dynamodb:Query]
               Resource: !GetAtt RequestsTable.Arn
-            - Sid: WhoIsBehindAnAddress          # reads only. No address is in the table except in SUB#, the forms, which it cannot read
+            - Sid: WhoIsBehindAnAddress          # reads only. An address can be read only in SUB#, the forms, which it cannot read
               Effect: Allow
               Action: [dynamodb:GetItem, dynamodb:Query]
               Resource: !GetAtt RegistryTable.Arn
@@ -390,6 +407,11 @@ Resources:
               Effect: Allow
               Action: secretsmanager:GetSecretValue
               Resource: !Ref AddressHashKey
+            - Sid: OpenRegisteredAddresses       # it cannot make a copy. Each one opens only for the TrustedSender it was made for
+              Effect: Allow
+              Action: kms:Decrypt
+              Resource: !GetAtt AddressCopyKey.Arn
+              Condition: {"Null": {"kms:EncryptionContext:trusted-sender": "false"}}
             - Sid: PolicySpecs
               Effect: Allow
               Action: [s3:PutObject, s3:GetObject]
@@ -624,6 +646,7 @@ Outputs:
   TokenSigningKeyId: {Value: !Ref TokenSigningKey}
   RegistryTableName: {Value: !Ref RegistryTable}
   AddressHashKeyArn: {Value: !Ref AddressHashKey}
+  AddressCopyKeyArn: {Value: !GetAtt AddressCopyKey.Arn}
   ApplierFunctionName:
     Condition: ApplierEnabled
     Value: !Ref ApplierFunction

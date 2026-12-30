@@ -12,6 +12,7 @@ Two ways to wire it:
                         is, and the actor that logs them; without them the request routes answer 503
       REGISTRY_TABLE, HASH_KEY_SECRET   optional, both: the registry and the key that addresses are hashed with. Without them the
                         address lists cannot be changed: 503
+      ADDRESS_COPY_KEY  optional: the KMS key that opens the registered addresses; without it GET /trusted-sender/addresses answers 503
       INTERMEDIARIES    optional: who handles the owner's messages, as name=vendor; name=vendor (limits.py)
       CLASSIFY_QUEUE_URL  optional: the queue the classify step reads; without it POST /trusted-sender/classify answers 503
 
@@ -26,6 +27,7 @@ import time
 
 import activity
 import activity_routes
+import address_routes
 import carry_out
 import classify_routes
 import complaints
@@ -36,6 +38,7 @@ import message_state
 import policy_routes
 import preference_routes
 import preferences
+import registered_addresses
 import request_desk
 import request_routes
 import trusted_sender_service as tss
@@ -46,7 +49,7 @@ from registry import Directory, DynamoItems, Registry, hash_key
 from representation_store import DynamoRepresentations
 
 OPERATIONS: list[Operation] = [*policy_routes.OPERATIONS, *classify_routes.OPERATIONS, *request_routes.OPERATIONS, *preference_routes.OPERATIONS,
-                               *activity_routes.OPERATIONS, *limit_routes.OPERATIONS]    # one list per module that owns operations
+                               *activity_routes.OPERATIONS, *limit_routes.OPERATIONS, *address_routes.OPERATIONS]    # one list per module that owns operations
 _log = logging.getLogger("api")
 _router: Router | None = None
 
@@ -63,7 +66,7 @@ def build_deps(*, ddb, s3, events_table: str, state_table: str, bucket: str, dic
     events = DynamoDBStore(ddb, events_table)
     service = tss.TrustedSenderService(dictionary, events, None,
                                        DynamoRepresentations(ddb, state_table), clock=clock)
-    desk, kept, seen, limited, specs, heads = None, None, None, None, S3SpecStore(s3, bucket, kms_key_id), DynamoPolicyHeads(ddb, state_table)
+    desk, kept, seen, limited, shown, specs, heads = None, None, None, None, None, S3SpecStore(s3, bucket, kms_key_id), DynamoPolicyHeads(ddb, state_table)
     if requests_table and owner and system:
         items = DynamoItems(ddb, requests_table)                       # the classify step has to note its decisions in the same table
         lists = carry_out.AddressLists(service, heads, specs, owner, registry)
@@ -79,7 +82,9 @@ def build_deps(*, ddb, s3, events_table: str, state_table: str, bucket: str, dic
                                         complaints=complaints.Complaints(events, states, directory),
                                         clock_ms=clock or (lambda: time.time_ns() // 1_000_000))
         seen = activity.Activity(service, events, dictionary, owner, system, clock or (lambda: time.time_ns() // 1_000_000), directory, desk)
-    return Deps(service=service, desk=desk, preferences=kept, activity=seen, limits=limited, registry=registry, specs=specs, heads=heads, log=log,
+        if registry and registry.seal:
+            shown = registered_addresses.RegisteredAddresses(service, registry, owner, system, clock or (lambda: time.time_ns() // 1_000_000))
+    return Deps(service=service, desk=desk, preferences=kept, activity=seen, limits=limited, registry=registry, addresses=shown, specs=specs, heads=heads, log=log,
                 reclassify=classify_routes.sqs_requester(sqs, classify_queue_url) if sqs and classify_queue_url else None)
 
 
@@ -98,7 +103,8 @@ def from_env() -> Router:  # pragma: no cover - needs AWS
                       classify_queue_url=os.environ.get("CLASSIFY_QUEUE_URL"),
                       requests_table=os.environ.get("REQUESTS_TABLE"), owner=os.environ.get("OWNER_ENTITY_ID"),
                       system=os.environ.get("SYSTEM_ENTITY_ID"), registry_table=os.environ.get("REGISTRY_TABLE"),
-                      registry=Registry(DynamoItems(boto3.client("dynamodb"), os.environ["REGISTRY_TABLE"]), hash_key(os.environ))
+                      registry=Registry(DynamoItems(boto3.client("dynamodb"), os.environ["REGISTRY_TABLE"]), hash_key(os.environ),
+                                        seal=registered_addresses.KmsSeal(boto3.client("kms"), os.environ["ADDRESS_COPY_KEY"]) if os.environ.get("ADDRESS_COPY_KEY") else None)
                       if os.environ.get("REGISTRY_TABLE") and os.environ.get("HASH_KEY_SECRET") else None,
                       intermediaries=limits.parse_intermediaries(os.environ.get("INTERMEDIARIES", "")))
     return build_router(deps, os.environ.get("API_BASE_PATH", ""))
