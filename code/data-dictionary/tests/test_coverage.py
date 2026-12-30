@@ -1,6 +1,8 @@
 """The report must not say that something is built when it is only mentioned, nor miss what is built."""
 import os
+import subprocess
 import sys
+import tempfile
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -26,6 +28,22 @@ WANTED = "by-name"
 """, 'ELSEWHERE = "FromAnotherModule"'])
         self.assertEqual({n for n in logged if n[0].isupper()}, {"ByConstant", "InATable", "ByDict", "FromAnotherModule", "ByCall"})
         self.assertEqual(asked, {"asked-for", "by-name"})
+
+
+class Files(unittest.TestCase):
+    def test_only_what_is_in_git_is_read(self):
+        with tempfile.TemporaryDirectory() as root:
+            for name, text in (("code/a/ours.py", "ours"), ("code/a/tests/helper.py", "a test"), ("code/a/test_x.py", "a test"),
+                               ("code/a/gone.py", "deleted, not committed yet"), ("code/a/note.txt", "no code")):
+                os.makedirs(os.path.dirname(os.path.join(root, name)), exist_ok=True)
+                with open(os.path.join(root, name), "w", encoding="utf-8") as f:
+                    f.write(text)
+            for command in (["init", "-q"], ["add", "."]):
+                subprocess.run(["git", *command], cwd=root, check=True, capture_output=True)
+            os.remove(os.path.join(root, "code", "a", "gone.py"))
+            with open(os.path.join(root, "code", "a", "mine.py"), "w", encoding="utf-8") as f:
+                f.write("curl --request GET \\\n  https://host.example")          # somebody's own note, and no Python
+            self.assertEqual(list(coverage.sources(root)), ["ours"])
 
 
 class Report(unittest.TestCase):

@@ -11,10 +11,11 @@ status that somebody wrote down. Advice: nothing here fails a check.
   route        in the OpenAPI file and served by the API's router
   map          an action in eventActions that nothing carries out: a promise that should not be there
 
-It says that the code exists. Whether it is right is for the tests, and nothing here says that it is deployed."""
+A new file counts once it is added to git. It says that the code exists. Whether it is right is for the tests, and nothing here says that it is deployed."""
 import ast
 import json
 import os
+import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -22,14 +23,14 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 PREFERENCES_API = os.path.join(ROOT, "code", "TrustedSenderPreferences")
 
 
-def sources():
-    for top in ("code", "config"):
-        for folder, inside, files in os.walk(os.path.join(ROOT, top)):
-            inside[:] = [d for d in inside if d not in ("tests", "examples", "node_modules", "build", "__pycache__")]
-            for name in files:
-                if name.endswith(".py") and not name.startswith("test_"):
-                    with open(os.path.join(folder, name), encoding="utf-8") as f:
-                        yield f.read()
+def sources(root=ROOT):
+    """The text of each Python file that is in git, tests and examples left out. Whatever else lies in the folder is not the repository's."""
+    listed = subprocess.run(["git", "ls-files", "-z", "--", "code", "config"], cwd=root, capture_output=True, check=True).stdout
+    for name in listed.decode("utf-8").split("\0"):
+        path, parts = os.path.join(root, name), name.split("/")
+        if name.endswith(".py") and not parts[-1].startswith("test_") and not {"tests", "examples"} & set(parts) and os.path.exists(path):
+            with open(path, encoding="utf-8") as f:
+                yield f.read()
 
 
 def _constants(tree) -> dict:
