@@ -3,16 +3,18 @@
 One door out: allowed() is asked for every message, and transport_adapter.py sends to nobody whom it did not clear. What it asks:
   closed       a phishing complaint closed the address (complaints.py). Nothing goes there, whatever it is. An address of a TrustedSender in
                good standing is never closed.
-  stopped      somebody unsubscribed the address, or it was stopped for another reason
+  stopped      somebody unsubscribed the address, marked a message as spam, or it was stopped for another reason
   limited      a TrustedSender said not to use this channel or this intermediary (limits.py)
 If one of these cannot be asked, nothing is sent. It cannot see what the Host sends with another program.
 
 A stop belongs to one address or phone number and to nobody else: a colleague's or a provider's address is not affected. It is
-about the owner's own mail. Messages of the TrustedSender Program go to registered contacts whether or not their other mail is
-stopped, because they are ended in another way: by ending the registration (unsubscribe.py, universal). After that the address
-is not registered, and that is why they stop.
+about the owner's own mail. After an unsubscribe, messages of the TrustedSender Program still go to registered contacts, because they are
+ended in another way: by ending the registration (unsubscribe.py, universal). After that the address is not registered, and that is why
+they stop. Whoever marks a message as spam gets nothing more at all (maintainer), and nor does an address that does not exist or one
+that the owner stopped: those stops cover every message.
 
-A stop ends when the contact registers again and confirms the address. Nothing else here ends it.
+A stop ends when the contact registers again and confirms the address, or when the owner in person resumes it (stop_list.py): somebody
+who contacted them. The owner's own stop ends only the second way.
 
 What is stored comes first and the event second. If the event could not be logged, the stop is in force all the same, and the next
 attempt logs it."""
@@ -24,6 +26,7 @@ import registry as rg
 import trusted_sender_service as tss
 
 STOPPED, RESUMED = "stopped", "resumed"
+EVERYTHING = ("complaint", "bounce", "owner")          # the reasons that cover the messages of the Program too
 
 
 class Withheld(Exception):
@@ -67,26 +70,33 @@ class Stops:
     def _change(self, identifier, state, reason, cause):
         """True if it changed something. Repeating it finishes what a crash left half done."""
         row = self._row(identifier)
-        changed = (row["state"] if row else RESUMED) != state
+        now = row["state"] if row else RESUMED
+        changed = now != state or (state == STOPPED and reason in EVERYTHING and row["reason"] not in EVERYTHING)      # it covers more now
         if changed:
             row = {"state": state, "id": idmint.mint_event_id()[0], "reason": reason, "cause": cause, "at": rg.now(), "logged": False}
             self._reg.items.put((f"IDN#{identifier}", "STOP", row))
         if row and not row["logged"]:
-            self.log("SuppressionChanged", f"stop:{row['id']}", {"change": row["state"], "scope": "all", "reason": row["reason"],
-                                                                 "causeEventId": row["cause"]}, identifier=identifier)
+            told = {"change": row["state"], "scope": "all", "reason": row["reason"], "causeEventId": row.get("cause")}
+            self.log("SuppressionChanged", f"stop:{row['id']}", {k: v for k, v in told.items() if v}, identifier=identifier)
             self._reg.items.put((f"IDN#{identifier}", "STOP", dict(row, logged=True)))
         return changed
 
-    def stop(self, identifier: str, cause: str, reason: str = "unsubscribe") -> bool:
+    def stop(self, identifier: str, cause: str | None, reason: str = "unsubscribe") -> bool:
         return self._change(identifier, STOPPED, reason, cause)
 
     def resume(self, address: str, cause: str) -> bool:
-        """The contact registered again. Only an unsubscribe is lifted: a bounce or the owner's own stop is not theirs to lift."""
+        """The contact registered again and pressed the button in a message to this address: they want its mail, and it arrives there. The
+        owner's own stop is not theirs to lift."""
         identifier = self._reg.find(address)
         row = self._row(identifier) if identifier else None
-        if not row or row["reason"] != "unsubscribe":
+        if not row or row["reason"] == "owner":
             return False
-        return self._change(identifier, RESUMED, "unsubscribe", cause)
+        return self._change(identifier, RESUMED, row["reason"], cause)
+
+    def resume_by_host(self, address: str) -> bool:
+        """For a person of the Host's, whatever the reason was."""
+        identifier = self._reg.find(address)
+        return bool(identifier and self._row(identifier)) and self._change(identifier, RESUMED, "owner", None)
 
     def stopped(self, address: str):
         """The stop in force for this address, or None."""
@@ -126,12 +136,15 @@ class Stops:
             cause = self.closed(plain)
             if cause:
                 reason = "closed"
-            elif program:
-                reason = self._reg.withhold_reason(plain)
             elif not asked:
                 row = self.stopped(plain)
-                cause = row["cause"] if row else self.limited(plain, channel, vendor)
-                reason = "suppressed" if cause else None
+                if row and (not program or row["reason"] in EVERYTHING):
+                    cause, reason = row.get("cause"), "suppressed"
+                elif program:
+                    reason = self._reg.withhold_reason(plain)
+                else:
+                    cause = self.limited(plain, channel, vendor)
+                    reason = "suppressed" if cause else None
             if reason is None:
                 return True
             who = self._reg.resolve_or_create(plain)

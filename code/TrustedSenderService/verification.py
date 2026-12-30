@@ -60,9 +60,10 @@ class Verification:
 
     def request(self, tsid):
         """True if a message was handed to send()."""
-        if self.intake.registry.status(tsid) != "pending":
+        status, address, now = self.intake.registry.status(tsid), self._address(tsid), self.clock()
+        # somebody who is registered and whose mail was stopped asks for it again in the same way
+        if status != "pending" and not (status == "accepted" and self.intake.stops.stopped(address)):
             return False
-        address, now = self._address(tsid), self.clock()
         pk = f"IDN#{self.intake.registry.find(address)}"
         last = self.items.get(pk, "VSENT")
         if last and _text(now - RESEND_AFTER) < last["at"]:

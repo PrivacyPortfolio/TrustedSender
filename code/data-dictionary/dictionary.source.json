@@ -1,6 +1,6 @@
 {
   "$comment": "Source of truth. Placeholder keys are GENERATED from this file by dictlint.py; never hand-edit a generated list. Semver: MINOR = additions, MAJOR = removal/rename/meaning change, PATCH = wording. Released keys are deprecated, never repurposed.",
-  "dictionaryVersion": "8.4.0",
+  "dictionaryVersion": "8.5.0",
   "budget": {
     "maxPlaceholderKeys": 96,
     "maxEventTypes": 32,
@@ -530,7 +530,7 @@
         "reason",
         "causeEventId"
       ],
-      "meaning": "The owner's own mail to an address was stopped or resumed. After an unsubscribe it is resumed only when somebody registers the address again and submits the confirm form that the emailed link opens. identifier = the address, by internal id. change = stopped | resumed. scope = all | the channel. reason = owner | bounce | complaint | unsubscribe | unconfirmed-address. causeEventId = the event that led to it. When a person or agent asks for the change, the API first checks that they hold change-mail-policy."
+      "meaning": "The owner's own mail to an address was stopped or resumed. After an unsubscribe, a complaint or a bounce it is resumed when somebody registers the address again and submits the confirm form that the emailed link opens. The Host in person can resume any. A stop for a complaint, a bounce or by the owner covers the messages of the Program too; one for an unsubscribe does not. identifier = the address, by internal id. change = stopped | resumed. scope = all | the channel. reason = owner | bounce | complaint | unsubscribe | unconfirmed-address. causeEventId = the event that led to it. When a person or agent asks for the change, the API first checks that they hold change-mail-policy."
     },
     "ClientChanged": {
       "logType": "client.changed",
@@ -1336,6 +1336,13 @@
       "changes": [
         "Merged withheld-closed.patch.json: 1 change(s).",
         "replace events.SendWithheld.meaning"
+      ]
+    },
+    {
+      "version": "8.5.0",
+      "changes": [
+        "Merged spam-report-stops.patch.json: 1 change(s).",
+        "replace events.SuppressionChanged.meaning"
       ]
     }
   ],

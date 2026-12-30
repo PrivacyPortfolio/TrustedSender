@@ -36,7 +36,7 @@ ARCHIVE_MODULES = {INTAKE: ["sent_archive", "sns_intake"], os.path.dirname(INTAK
 ARCHIVE_REQUIREMENTS = ["dkimpy", "dnspython"]
 # What feedback_log imports. No library beyond what the Lambda runtime has.
 FEEDBACK_MODULES = {INTAKE: ["feedback_log", "sns_intake"],
-                    SERVICE: ["dynamodb_send_store", "dynamodb_store", "idmint", "sent_log", "transport_adapter", "trusted_sender_service"]}
+                    SERVICE: ["dynamodb_send_store", "dynamodb_store", "idmint", "registry", "sent_log", "stops", "transport_adapter", "trusted_sender_service"]}
 # What registration_handler and confirm_handler import. The email template and its manifest keep their places relative to each other.
 REGISTRATION_MODULES = {SERVICE: ["confirm_handler", "dynamodb_send_store", "dynamodb_store", "idmint", "message_state", "registration_handler", "registration_intake",
                                   "registry", "sent_log", "stops", "transport_adapter", "trusted_sender_service", "verification"],

@@ -25,9 +25,21 @@ Parameters:
     Type: String
     AllowedPattern: '^\S+$'
     Description: The actor on every event this step logs. The same id everywhere, not a new one.
+  RegistryTableName:
+    Type: String
+    Default: ""
+    Description: RegistryTableName, an output of the API stack. Without it and the next one, nobody who marks a message as spam is put on the stop list.
+  AddressHashKeyArn:
+    Type: String
+    Default: ""
+    AllowedPattern: '^(arn:\S+)?$'
+    Description: AddressHashKeyArn, an output of the registration stack
   LogRetentionDays:
     Type: Number
     Default: 90
+
+Conditions:
+  CanStop: !And [!Not [!Equals [!Ref RegistryTableName, ""]], !Not [!Equals [!Ref AddressHashKeyArn, ""]]]
 
 Resources:
   FeedbackLogs:
@@ -61,6 +73,20 @@ Resources:
                 Effect: Allow
                 Action: [dynamodb:PutItem, dynamodb:GetItem]
                 Resource: !Sub "arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${EventsTableName}"
+              - !If
+                - CanStop
+                - Sid: StopList
+                  Effect: Allow
+                  Action: [dynamodb:PutItem, dynamodb:GetItem]
+                  Resource: !Sub "arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${RegistryTableName}"
+                - !Ref "AWS::NoValue"
+              - !If
+                - CanStop
+                - Sid: HashKey
+                  Effect: Allow
+                  Action: secretsmanager:GetSecretValue
+                  Resource: !Ref AddressHashKeyArn
+                - !Ref "AWS::NoValue"
               - Sid: WriteItsOwnLog
                 Effect: Allow
                 Action: [logs:CreateLogStream, logs:PutLogEvents]
@@ -83,6 +109,8 @@ Resources:
           SEND_STORE_TABLE: !Ref SendStoreTableName
           SYSTEM_ENTITY_ID: !Ref SystemEntityId
           CAPTURE_BCC: !Ref CaptureAddress
+          REGISTRY_TABLE: !Ref RegistryTableName
+          HASH_KEY_SECRET: !Ref AddressHashKeyArn
           DICTIONARY_PATH: /var/task/dictionary.source.json
 
   FeedbackQueueMapping:
