@@ -166,6 +166,11 @@ class Registry:
         digest = hmac.new(self.key, kind.encode() + b"\0" + value.encode(), hashlib.sha256).hexdigest()
         return f"LOOKUP#{self.key_id}#{digest}"
 
+    def sender_key(self, address) -> str:
+        """The same for every message from an address, and useless without the key. Unlike an identifier it needs no row, so asking for it
+        does not make an unknown sender known."""
+        return self._lookup_key(address).removeprefix("LOOKUP#")
+
     def find(self, address):
         row = self.items.get(self._lookup_key(address), "-")
         return row["identifier_id"] if row else None
@@ -326,6 +331,16 @@ class Registry:
         # a shared address (an ESP, say) is trusted, but its verdicts are shown to nobody
         visible = next(iter(accepted)) if len(accepted) == 1 and all(accepted.values()) else None
         return Match("TrustedSender", identifier_id, visible)
+
+    def in_good_standing(self, address) -> bool:
+        """Whether a TrustedSender whose registration is accepted has confirmed this address. Such an address is never locked out, so the
+        Host's own block does not count here: to end it, suspend the registration (standing.py)."""
+        try:
+            identifier_id = self.find(address)
+        except ValueError:
+            return False
+        return any(b["use"] == "sent-from" and _link_status(b) == "confirmed" and self._accepted(b)
+                   for b in self._current(identifier_id, now())) if identifier_id else False
 
     def _accepted(self, binding):
         """The trusted-sender-id behind a binding if its registration is accepted, else None."""

@@ -98,6 +98,81 @@ class DecisionTests(StepBase):
             self.assertEqual((states.now(eid), states.latest(eid)["event_id"]), (want, logged[-1]))
         self.assertEqual((logged[0], logged[3], len(set(logged))), (logged[1], logged[4], 3))        # asked again: the same event; changed back: a new one
 
+    def test_the_decision_keeps_who_sent_it_as_a_hash_and_makes_nobody_known(self):
+        states, two = message_state.MessageStates(reg.MemoryItems()), b"From: a@example.org\r\nFrom: b@example.org\r\nSubject: s\r\n\r\nbody\r\n"
+        found = []
+        for raw in (ttc.signed(f"A <{ALLOWED}>", "example.org"), ttc.msg(ALLOWED.upper()), ttc.signed(UNKNOWN, "unknown.test"), two):
+            eid, _ = self.receive(raw)
+            step = self.step()
+            step._states = states
+            step.process(eid)
+            found.append(states.latest(eid)["sender"])
+        self.assertEqual((found[0], found[3], len(set(found))), (found[1], "", 3))           # one address, one hash, however it is written
+        self.assertNotIn("@", "".join(found))
+        self.assertEqual(self.registry.items.items, {})                                        # a stranger who writes stays a stranger
+
+    def test_a_closed_address_is_blocked_whatever_the_lists_say_and_the_log_says_why(self):
+        states, step = message_state.MessageStates(reg.MemoryItems()), self.step()
+        step._states = states
+        eid, _ = self.receive(ttc.signed(f"A <{ALLOWED}>", "example.org"))
+        before = self.classified(step.process(eid))["evidence"]
+        states.close(eid, "the-complaint")
+        for message in (eid, self.receive(ttc.signed(f"A <{ALLOWED}>", "example.org"))[0]):          # classified again, and a new one
+            ev = self.classified(step.process(message))["evidence"]
+            self.assertEqual((ev["action"], ev["reasonCode"]), ("block", "closed-by-complaint"))
+        self.assertNotEqual(ev["rulesSha256"], before["rulesSha256"])
+        self.assertEqual(json.loads(self.kept[ev["rulesSha256"]])["closedBy"], "the-complaint")
+        other, _ = self.receive(ttc.signed(UNKNOWN, "unknown.test"))
+        self.assertEqual(self.classified(step.process(other))["evidence"]["reasonCode"], "not-on-allow-list")
+
+    def join(self, address, status="accepted", **how):
+        tsid = self.registry.add_trusted_sender(status)
+        self.registry.bind(address, tsid, added_by="contact", **{"confirmed": True, **how})
+        return tsid
+
+    def outcome(self, raw, step=None):
+        ev = self.classified((step or self.step()).process(self.receive(raw)[0]))["evidence"]
+        return ev["action"], ev["reasonCode"]
+
+    def test_a_trusted_sender_in_good_standing_is_never_locked_out(self):
+        states = message_state.MessageStates(reg.MemoryItems())
+        real, forged, blocked = ttc.signed(UNKNOWN, "unknown.test"), ttc.msg(UNKNOWN), ttc.lists(("block", "address", UNKNOWN), ("block", "domain", "unknown.test"))
+        def step(lists=None):
+            made = self.step(lists=lists)
+            made._states = states
+            return made
+        first, _ = self.receive(real)
+        step().process(first)
+        states.close(first, "a-complaint")                                                          # closed before they registered
+        self.assertEqual(self.outcome(real, step()), ("block", "closed-by-complaint"))
+        tsid = self.join(UNKNOWN)
+        for lists in (None, blocked):                                                                 # on no list, and on the block list twice
+            self.assertEqual(self.outcome(real, step(lists)), ("allow", "good-standing"))
+            self.assertEqual(self.outcome(forged, step(lists)), ("hold", "good-standing-unauthenticated"))
+        self.registry.set_block(UNKNOWN)
+        eid, _ = self.receive(real)
+        ev = self.classified(step().process(eid))["evidence"]
+        self.assertEqual((ev["action"], "closedBy" in json.loads(self.kept[ev["rulesSha256"]])), ("allow", False))
+        self.assertEqual((states.latest(eid)["standing"], states.now(eid)), (True, "allow"))
+        self.registry.set_status(tsid, "suspended")                                                   # the one way for the Host to end it
+        self.assertEqual(self.outcome(real, step(blocked)), ("block", "closed-by-complaint"))
+
+    def test_only_an_accepted_registration_with_a_confirmed_address_is_good_standing(self):
+        raw = ttc.signed(UNKNOWN, "unknown.test")
+        for how in ({"status": "pending"}, {"confirmed": False}, {"link_status": "found", "confirmed": False}, {"use": "contact"}):
+            self.registry = reg.Registry(reg.MemoryItems(), key=b"k" * 32)
+            self.join(UNKNOWN, **how)
+            self.assertEqual(self.outcome(raw), ("hold", "not-on-allow-list"), how)
+            self.assertEqual(self.outcome(raw, self.step(lists=ttc.lists(("block", "address", UNKNOWN)))), ("block", "blocked"), how)
+
+    def test_a_message_is_judged_anew_when_its_sender_comes_into_good_standing(self):
+        eid, _ = self.receive(ttc.signed(UNKNOWN, "unknown.test"))
+        before = self.classified(self.step().process(eid))["evidence"]
+        self.join(UNKNOWN)
+        after = self.classified(self.step().process(eid))["evidence"]
+        self.assertEqual((before["action"], after["action"]), ("hold", "allow"))
+        self.assertTrue(json.loads(self.kept[after["rulesSha256"]])["goodStanding"])
+
     def test_unknown_sender_is_held(self):
         eid, _ = self.receive(ttc.signed(UNKNOWN, "unknown.test"))
         ev = self.classified(self.step().process(eid))["evidence"]

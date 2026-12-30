@@ -120,7 +120,7 @@ yours to do or decide. What future work should know, but nobody has to fix, is u
     `event_id`, and logs `MessageClassified`; the public schema may show that it happened, but not the result. To do:
     - Decide how the sender lookup, `lookup()` in `code/TrustedSenderService/registry.py`, and the classifier's lists
       combine (19). The step records the lookup's `senderClass` and `trustedSenderId` on the event for the explanation, but
-      the lists alone decide, so a registered TrustedSender who is not on the allow list is held.
+      the lists alone decide, except for a TrustedSender in good standing (103).
     - A message the step cannot read, or whose bytes no longer match the hash on its `EmailReceived` event, gets no
       `MessageClassified` event: the step raises and the message stays undecided. Log `MessageUndecided`, and wire it to a retry, a dead-letter queue
       and an alarm (70).
@@ -290,9 +290,8 @@ the owner.
     the alarm in item 70 can count it. Decide whether the codes become dictionary vocabulary.
 81. **Decision-factor ids have no home in the dictionary.** The current list is the v2 Decision-Factors worksheet: 23
     factors in four groups, ids like `auth-spf` and `inf-tls`, labels Validated, Observed, Inferred and Unknown. The v2
-    file is `artifacts/templates/TrustedSender_Decision-Factors_Template_v2.html`, and a test keeps its ids equal to `factors.py`. The dictionary has
-    three `decision_factor_*` keys (reciprocity, friction, dpa), which are tri-state registration answers and a
-    different thing. `code/EmailAnalysis/verify` holds the ids in `factors.py`, five checks that need only the message
+    file is `artifacts/templates/TrustedSender_Decision-Factors_Template_v2.html`, and a test keeps its ids equal to `factors.py`. The dictionary has none
+    of them. `code/EmailAnalysis/verify` holds the ids in `factors.py`, five checks that need only the message
     (`id-reply`, `con-links`, `con-files`, `trk-open`, `opt-out`), two that look up DNS and run only with `--live`
     (`auth-spf`, `auth-dkim`) and the label rules: an AI cannot claim Validated, and only a passing check awards it. A
     check that finds nothing cannot contradict a claim; the status is UNCONFIRMED. `share.py` builds the shareable
@@ -308,9 +307,9 @@ the owner.
 82. **Decision-Impacts has no concept.** The page says TrustedSenders can input and query the decision-impacts of named
     stakeholders and that both sides log the events. The dictionary has only the Stakeholder Party role (`SP`). Decide
     whether this becomes events and an API, or the page stops promising it.
-83. **The budgets.** Defined today: 71 of 96 placeholder keys, 30 of 32 event types, 19 of 24 action types. Trimmed in 5.0.0 while nothing
-    outside depended on it. An intermediary (`IP_`) and a stakeholder (`SP_`) have five keys each. Most of the rest are still used by no form,
-    page or template; look again when the sets (95) are made.
+83. **The budgets.** Defined today: 21 of 96 placeholder keys, 30 of 32 event types, 19 of 24 action types. Trimmed in 5.0.0, and in 8.0.0
+    by the 50 keys that nothing used (maintainer); an intermediary (`IP_`) and a stakeholder (`SP_`) have none now. A key comes back when a form,
+    page or template uses it. The patch is `code/data-dictionary/patches/applied/unused-placeholder-keys.patch.json`.
 
 92. **Events for requests and mail operations: what is still to build.** In the dictionary since 3.7.0, all agreed with the
     maintainer: `RequestRecorded`, `RequestStatusChanged`, `MessageReleased`, `MessageDelivered`, `MessageUndecided`,
@@ -381,7 +380,7 @@ the owner.
     `registration_setup.py` for the parameters and the Host's own pages: a public API with two routes, two Lambdas, the registry's hash
     key in Secrets Manager, and two limits (posts an hour for a visitor, emails a day in all). Not deployed yet. The main API does not
     use the registry yet; when it does it needs this same key (output `AddressHashKeyArn`). Left: a receipt with the registration's id and an unsubscribe link, which the old page
-    promised and nothing sends. Universal unsubscribe has a set without its handler and send template. The dictionary has room for 25 more placeholder keys.
+    promised and nothing sends. Universal unsubscribe has a set without its handler and send template.
     Decided (maintainer): only generic pages, forms and templates are in the repo, named by pattern (request, response, notice, report) and
     not by subject; a Host's own versions stay in its private folder, and it may publish them itself. `artifact_id` replaces
     `formVersion` in submissions (4). A form's address stays empty until the API has a route for it; `Code.gs` is the backup.
@@ -448,6 +447,43 @@ the owner.
     - Nothing tells a TrustedSender that the Host is about to use a new intermediary, so that they can object first.
     - Of such an agreement the System does not cover: purposes, retention and deletion (`RequestDeletion` is a placeholder), audits, and what an
       intermediary does by itself.
+101. **From an event to an action: one pattern** (maintainer). AGENTS.md has the five steps. Built, not deployed: the map (`eventActions`,
+    dictionary 8.1.0), its check (`event_actions.py`), and the report of what the code does (`coverage.py`). Left:
+    - Step 4, asking a preference. The first action that needs it is an agent reading a message; `message_reader.py` asks `agents-read-body` by
+      itself today. The values to add are a default and "ask": me, or us together (maintainer). It needs an order from strict to loose (98).
+    - A check for stop words, health information among them, that makes a message `restrict` (74). It comes first (maintainer). A match has to be
+      remembered when the message is held, because a release opens it to agents. No match proves nothing.
+    - Which analysis of a message runs by itself, and for which senders: not decided (maintainer). The more a check reveals, and to more people,
+      the less it should run by itself.
+    - Due dates: nothing acts when one passes, and nothing tells a TrustedSender that something waits for them.
+    - `ContactReacted` has no meaning and nothing logs it: define it or take it out.
+102. **Complaints.** Built, not deployed: `complaints.py`; the example is `code/examples/report_phishing`. A phishing complaint about a message holds
+    all mail from that From address at once. Refused by a person of the Host's, or withdrawn by the TrustedSender or Recipient who complained, it opens
+    again. Done, it stays closed to everyone, whoever complained (maintainer): new mail is classified `block`, reason `closed-by-complaint`, and
+    neither a release nor `AllowAddress` opens it. Any other complaint is recorded and answered. Left:
+    - An investigation, audit or assessment is a process of its own, to be added on (maintainer). It is the only thing that could open an
+      address again, apart from registering and confirming it (103).
+    - Whoever complained is reached through another channel or an intermediary, not at the closed address (maintainer). Nothing stops the Host's own
+      mail to it yet: that needs the stop list (`stops.py`), which goes by the address, and a complaint knows only its hash.
+    - To deploy: the classify step has to be updated with the API, because it notes who sent a message. One that was classified before has to be
+      classified again before it can be reported.
+    - It holds an address, not a domain or messages that look alike. A sender who changes the address gets past it.
+    - Whatever delivers mail to a person's mailbox has to ask `message_state.py`. Nothing does, because delivery is not built (74).
+    - Nothing tells the owner that a complaint waits, and nothing gives a TrustedSender the event-id of a message that was forged in their name.
+    - A Recipient can report any message whose event-id they know, because no event says whose mailbox it was for.
+    - The hash of an address changes with the registry's key, so neither a hold nor a closed address outlasts a new key. For a closed one that matters: move
+      them when the key is changed.
+103. **No lock-out: a TrustedSender in good standing always gets through** (maintainer: anything else is a catastrophic failure). Good standing =
+    the registration is accepted and the address confirmed. Built, not deployed: `registry.in_good_standing`, the classify step, `complaints.py`,
+    and `standing.py`, with which the Host suspends a registration and gives it back. Left, and until then the promise is not kept:
+    - A plain `block` entry in the addresses policy is enforced by the mail gate, before the classify step can know better. The gate must not be
+      told to drop anybody by address, or not without this check. (The applier that tells it is off by default.)
+    - `BlockAddress` for such an address is accepted and says `done`, and has no effect on real mail: the API cannot look an address up.
+    - Mail sent for a TrustedSender by a service that signs with its own domain is held, because it looks like a forgery (67).
+    - Nobody is told that a message was held. The registered contact has to hear of it, not at the address that may be forged, and be able to see
+      a safe copy (maintainer).
+    - Whoever registers and confirms an address is in good standing under the `open` admission policy, also at an address that a complaint
+      closed. A Host that wants to look first needs an admission policy that waits for a person.
 
 ## API, authentication and policy
 

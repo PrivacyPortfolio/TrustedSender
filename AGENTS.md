@@ -1,7 +1,7 @@
 # AGENTS.md
 
 For AI agents reading or changing this repository. Curated by Claude at the maintainer's request.
-Last reviewed: 2026-12-14.
+Last reviewed: 2026-12-30.
 
 ## What this is
 
@@ -44,6 +44,9 @@ The dictionary lint reports 0 errors. Keep it that way, and do not silence the l
 
 - TrustedSender stands alone. It has no hard-coded dependency on the maintainer's business or on any
   Host's platform, so another organization can run it, including as an Intermediary Party (like an ESP).
+- A TrustedSender in good standing is never locked out (maintainer): the registration is accepted and the address confirmed. Mail that is
+  really theirs is let in, mail that may be forged in their name is held and not blocked, and no list, complaint or agent changes that. Only a
+  person of the Host's ends it, by suspending the registration (`standing.py`). A change that could lock one out is wrong, whatever else it does.
 - The repository names no Host: use `host.example` for a domain, `person@host.example` for a mailbox, and `trustedsender-` as the prefix of
   a resource. A real value comes from the environment or a deploy parameter.
 - `x-endpoint`, `x-schema-ref` and `x-agent-card` are set by whoever generates an artifact, so it can be traced
@@ -71,6 +74,24 @@ registered and given a role.
 
 An agent is judged by the role it holds, never by its name, its address or what it says about itself. TrustedSenders and other
 parties have the same boundary on their side.
+
+## Adding an event, action, preference or route
+
+One pattern, so that nothing is built by hand each time (maintainer):
+
+1. Record the event (`process_event`).
+2. Look up what can be asked about it: `eventActions` in the dictionary, checked by `event_actions.py`.
+3. Check what no preference can change: the state of the message, stops, limits, and the role of whoever asks.
+4. Ask the preference that governs the action: yes, no, or ask a person or their agent. Not built: no row names a preference yet, and a row
+   that does is refused.
+5. Carry it out and log what came of it.
+
+A preference can permit an action. It never gives the authority for it: a role or an approved request does.
+
+So a patch that adds one of these also adds its row, the code that carries it out and its tests, or an item in `BACKLOG.md` that says what
+is left. A row goes into `eventActions` only together with the code. Every action is asked for at `/trusted-sender/action`, so a new one
+needs no route. `python check.py` prints lines that begin with `built`: what the code really logs, carries out, asks and serves
+(`code/data-dictionary/coverage.py`). They are advice, and the place to look before saying that something works.
 
 ## Conventions
 

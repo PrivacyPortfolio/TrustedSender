@@ -1,0 +1,4 @@
+{
+  "$comment": "Done closes the address to everyone, whoever complained (maintainer, 2026-12-30).",
+  "requests.whilePending": "The Maintainer's decision stands while a request is open. The exception is a phishing complaint, which holds similar mail at once: all mail from the same address, until the complaint is refused or withdrawn. If it is done, mail from that address stays closed to everyone."
+}

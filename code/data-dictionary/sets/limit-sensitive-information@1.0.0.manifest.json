@@ -20,15 +20,15 @@
       "version": "1.0.0",
       "path": "artifacts/pages/limit-sensitive-information.html",
       "servedAs": "limit-sensitive-information.html",
-      "artifact_id": "01a2c4ff-d2f6-765f-941d-f25c0cb5a9c4",
-      "sha256": "deeba314c2f04ef55f1b66f1317290838d663c12e337c5ec073f4ad877e9a8af"
+      "artifact_id": "01a2c823-fab1-7402-bd42-be652f424880",
+      "sha256": "853f1d09b775edd364c1634c4dc4da5ed4e1e9d0ba3d280195278e5a852d1922"
     },
     "confirmPage": {
       "version": "1.0.0",
       "path": "artifacts/pages/limit-sensitive-information-confirm.html",
       "servedAs": "limit-sensitive-information-confirm.html",
-      "artifact_id": "01a2c4fe-16ef-7b12-bf89-5f49f671b581",
-      "sha256": "a930bd9992ee35366e7bb509257aad52e7976e47cd0d1a651d2421883a657766"
+      "artifact_id": "01a2c823-fab1-7402-bd42-be6557286993",
+      "sha256": "9a4af4e8de3d7a2e450ee06a1ca13dcc6a1454349a52ed0ef9c8996f82a10a4c"
     },
     "submitScript": {
       "version": "1.0.0",
@@ -40,8 +40,8 @@
     "sendTemplate": {
       "version": "1.0.0",
       "path": "artifacts/templates/limit-withdraw-request.html",
-      "artifact_id": "01a2c4fe-16f0-7343-8691-d72d778c95ca",
-      "sha256": "d63f7a9313e8eb054ec17ce8368db33637742146967846fcaff6199cae139862"
+      "artifact_id": "01a2c823-fab1-7402-bd42-be658e93da9a",
+      "sha256": "b5a8e276ee865da0ea2c6eaf8fe7bb7e8653692d1f0f6301c9755f0659ba156b"
     },
     "handler": {
       "version": "1.0.0",
@@ -62,10 +62,10 @@
       "sha256": "6cef5966c3b65bbb359be318ddc6b51480b890c63411e9af8f960e423e6e880f"
     },
     "dictionary": {
-      "version": "7.2.0",
+      "version": "8.3.0",
       "path": "code/data-dictionary/dictionary.source.json",
       "artifact_id": "01a2bef5-bb74-787e-89d2-74bb40907a9c",
-      "sha256": "9a7c34b5d22ca2c434303589e0ae7b2a8975988cf99b256e41f0c49fec4781c8"
+      "sha256": "a0685db9d0db214ab00bd840d74b4ef574df01478f5c7422d88ab41f4235071e"
     }
   }
 }

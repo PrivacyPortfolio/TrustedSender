@@ -16,7 +16,7 @@ def page_text(page):
 class Dictionary(unittest.TestCase):
     def test_keys_match_generated_file(self):
         gen = json.load(open(os.path.join(ROOT, "code", "data-dictionary", "generated-keys.json")))["keys"]
-        self.assertEqual(sorted(R.generate_keys(D)), sorted(gen)); self.assertEqual(len(gen), 71)
+        self.assertEqual(sorted(R.generate_keys(D)), sorted(gen)); self.assertEqual(len(gen), 21)
     def test_pin_mismatch(self):
         with self.assertRaises(R.DictionaryMismatch): render("html", pin="2.0.1")
     def test_manifest_requirement(self):

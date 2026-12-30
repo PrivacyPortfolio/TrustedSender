@@ -1,6 +1,6 @@
 {
   "$comment": "Source of truth. Placeholder keys are GENERATED from this file by dictlint.py; never hand-edit a generated list. Semver: MINOR = additions, MAJOR = removal/rename/meaning change, PATCH = wording. Released keys are deprecated, never repurposed.",
-  "dictionaryVersion": "7.2.0",
+  "dictionaryVersion": "8.3.0",
   "budget": {
     "maxPlaceholderKeys": 96,
     "maxEventTypes": 32,
@@ -15,10 +15,14 @@
   "placeholderEntities": {
     "Party": {
       "prefix": "{ROLE}_",
-      "$comment": "One entity, four roles. 'roles' lists which roles get the key; omitted = all four. Restrictions marked ASSUMPTION are proposals to hit the key budget, change them freely.",
+      "$comment": "One entity, four roles. 'roles' lists which roles get the key; omitted = all four, [] = none. Add a key back when a form, page or template uses it.",
       "attributes": {
         "sender_email": {
-          "description": "Mailbox sent from (current Identifier: kind=email, use=sent-from)"
+          "description": "Mailbox sent from (current Identifier: kind=email, use=sent-from)",
+          "roles": [
+            "CP",
+            "CTP"
+          ]
         },
         "sender_email_display_name": {
           "description": "Display name sent from",
@@ -27,25 +31,8 @@
             "CTP"
           ]
         },
-        "caller_phone": {
-          "description": "Phone number called from (current Identifier: kind=phone, use=called-from)",
-          "roles": [
-            "CP",
-            "CTP"
-          ]
-        },
-        "caller_phone_display_name": {
-          "description": "Phone display name called from",
-          "roles": [
-            "CP",
-            "CTP"
-          ]
-        },
         "contact_email": {
-          "description": "Mailbox to contact (current Identifier: kind=email, use=contact)"
-        },
-        "contact_email_display_name": {
-          "description": "Display name to contact",
+          "description": "Mailbox to contact (current Identifier: kind=email, use=contact)",
           "roles": [
             "CP",
             "CTP"
@@ -54,85 +41,49 @@
         "contact_phone": {
           "description": "Phone number to contact (current Identifier: kind=phone, use=contact)",
           "roles": [
-            "CP",
-            "CTP"
-          ]
-        },
-        "contact_phone_display_name": {
-          "description": "Phone display name to contact",
-          "roles": [
-            "CP",
             "CTP"
           ]
         },
         "sender_prior_email": {
           "description": "Prior mailbox sent from (expired Identifier)",
           "roles": [
-            "CP",
-            "CTP"
-          ],
-          "assumption": true
-        },
-        "sender_prior_email_display_name": {
-          "description": "Prior display name sent from",
-          "roles": [
-            "CP",
-            "CTP"
-          ],
-          "assumption": true
-        },
-        "caller_prior_phone": {
-          "description": "Prior phone number called from",
-          "roles": [
-            "CP",
-            "CTP"
-          ],
-          "assumption": true
-        },
-        "caller_prior_phone_display_name": {
-          "description": "Prior phone display name called from",
-          "roles": [
-            "CP",
-            "CTP"
+            "CP"
           ],
           "assumption": true
         },
         "location": {
           "description": "Street address, city, state, postal code, country",
           "roles": [
+            "CP"
+          ]
+        },
+        "domain": {
+          "description": "TLD affiliated with, or registered to",
+          "roles": [
+            "CP"
+          ]
+        },
+        "org_name": {
+          "description": "Organization name",
+          "roles": [
             "CP",
             "CTP"
           ]
         },
-        "domain": {
-          "description": "TLD affiliated with, or registered to"
-        },
-        "org_name": {
-          "description": "Organization name; falls back to {ROLE}_OBO if no organization"
-        },
         "OBO": {
-          "description": "Person or organization represented"
-        },
-        "type": {
-          "description": "Entity type: Person|Organization (same meaning for every role)",
-          "values": [
-            "Person",
-            "Organization"
-          ],
+          "description": "Person or organization represented",
           "roles": [
-            "CP",
-            "CTP"
+            "CP"
           ]
         },
         "trusted_sender_tag": {
           "description": "Trust tag of the Identifier this Party used in the current Message. Tags belong to channel Identifiers, never to a Party.",
           "roles": [
-            "CP",
             "CTP"
           ]
         },
         "channel_preferences": {
-          "description": "Allowed/preferred channels",
+          "description": "The channels to choose from. Not a placeholder: no role has it, so it makes no key",
           "values": [
             "email",
             "sms",
@@ -143,65 +94,7 @@
             "usps",
             "api"
           ],
-          "roles": [
-            "CP",
-            "CTP"
-          ]
-        },
-        "decision_factor_reciprocity": {
-          "description": "yes|no|maybe (tri-state). DRAFT CHANGE from true|false; if released, treat as MAJOR.",
-          "roles": [
-            "CP",
-            "CTP"
-          ],
-          "assumption": true,
-          "values": [
-            "yes",
-            "no",
-            "maybe"
-          ]
-        },
-        "decision_factor_friction": {
-          "description": "yes|no|maybe (tri-state). DRAFT CHANGE from true|false; if released, treat as MAJOR.",
-          "roles": [
-            "CP",
-            "CTP"
-          ],
-          "assumption": true,
-          "values": [
-            "yes",
-            "no",
-            "maybe"
-          ]
-        },
-        "decision_factor_dpa": {
-          "description": "yes|no|maybe (tri-state). DRAFT CHANGE from true|false; if released, treat as MAJOR.",
-          "roles": [
-            "CP",
-            "CTP"
-          ],
-          "assumption": true,
-          "values": [
-            "yes",
-            "no",
-            "maybe"
-          ]
-        },
-        "contact_name": {
-          "description": "Contact's name (person)",
-          "roles": [
-            "CP",
-            "CTP"
-          ],
-          "assumption": true
-        },
-        "jurisdiction": {
-          "description": "Jurisdiction, free text (country, or country and state/region)",
-          "roles": [
-            "CP",
-            "CTP"
-          ],
-          "assumption": true
+          "roles": []
         }
       }
     },
@@ -217,18 +110,8 @@
         "sent_date": {
           "description": "Date sent (or submitted)"
         },
-        "event_date": {
-          "description": "Date referenced"
-        },
-        "message_content": {
-          "description": "HTML content snippet"
-        },
         "correlation_id": {
           "description": "Workflow ID linking related messages across domains",
-          "status": "new"
-        },
-        "unsubscribe_url": {
-          "description": "One-click URL bound to (recipient Party, this Message). Never print or log the raw token elsewhere.",
           "status": "new"
         }
       },
@@ -252,17 +135,8 @@
         "resource_type": {
           "description": "Data|Tool|Service|Product"
         },
-        "resource_label": {
-          "description": "Governance tag"
-        },
         "resource_url": {
           "description": "Location"
-        },
-        "resource_owner": {
-          "description": "Person|Organization"
-        },
-        "resource_consumer": {
-          "description": "Person|Organization"
         }
       }
     }
@@ -919,7 +793,7 @@
           "action": "FileComplaint"
         }
       },
-      "description": "about = message | decision. For a message, complaint = spam | phishing | inappropriate | other. For a decision, false-positive | missed-threat | other."
+      "description": "about = message | decision. For a message, event_id = its EmailReceived event and complaint = spam | phishing | inappropriate | other. For a decision, event_id = the MessageClassified event and complaint = false-positive | missed-threat | other. A TrustedSender can complain only about mail from an address it confirmed as its own."
     },
     "ReleaseMessage": {
       "params": [
@@ -1014,7 +888,8 @@
     "THREADS: being copied on a message registers nobody. An unregistered address that answers in a thread is let in only if it was a recipient of the earlier message and that message is recent: 30 days, unless the deployment sets another limit.",
     "SIGN-IN CODES: a sign-in code that authenticates is never held, because it expires. It is classified restrict: the owner sees it and no agent may read it. The owner is told of every code, because one they did not ask for may mean that someone else is signing in.",
     "SIGN-IN CODES FOR AGENTS: this replaces the SIGN-IN CODES rule above where they differ. A code that authenticates is still never held, and is classified restrict. (1) Expected: before signing in, an agent records the service, the workflow and a time limit of 10 minutes, unless the deployment sets another. A code from that service, authenticated and in time, goes to that agent at once, for the agent's own accounts only, and RecordAccessed is logged. (2) Unexpected: no agent may read it and the owner is alerted, because someone else may be signing in. (3) Always the owner's: password resets, changes to recovery details or security settings, and payments, expected or not. What cannot be matched with certainty is unexpected.",
-    "CONFIRMING IS NOT IDENTITY: pressing the button behind an emailed link means that a form was submitted, with a token that was sent to one address. It says nothing about who pressed it. The artifact-id of the page says what they were shown."
+    "CONFIRMING IS NOT IDENTITY: pressing the button behind an emailed link means that a form was submitted, with a token that was sent to one address. It says nothing about who pressed it. The artifact-id of the page says what they were shown.",
+    "NO LOCK-OUT: a TrustedSender in good standing (the Registration is accepted and the address confirmed) is never locked out. Mail that authenticates as theirs is allowed. Mail that does not may be forged: it is held, never blocked. No list, complaint or agent changes that. Only a person of the Host's ends it, by suspending the Registration."
   ],
   "changelog": [
     {
@@ -1390,6 +1265,70 @@
         "Merged limit-sensitive-information.patch.json: 2 change(s).",
         "replace actions.LimitProcessing.params",
         "replace actions.LimitProcessing.description"
+      ]
+    },
+    {
+      "version": "8.0.0",
+      "changes": [
+        "Merged unused-placeholder-keys.patch.json: 33 change(s).",
+        "remove placeholderEntities.Party.attributes.caller_phone REMOVES it",
+        "remove placeholderEntities.Party.attributes.caller_phone_display_name REMOVES it",
+        "remove placeholderEntities.Party.attributes.contact_email_display_name REMOVES it",
+        "remove placeholderEntities.Party.attributes.contact_phone_display_name REMOVES it",
+        "remove placeholderEntities.Party.attributes.sender_prior_email_display_name REMOVES it",
+        "remove placeholderEntities.Party.attributes.caller_prior_phone REMOVES it",
+        "remove placeholderEntities.Party.attributes.caller_prior_phone_display_name REMOVES it",
+        "remove placeholderEntities.Party.attributes.type REMOVES it",
+        "remove placeholderEntities.Party.attributes.decision_factor_reciprocity REMOVES it",
+        "remove placeholderEntities.Party.attributes.decision_factor_friction REMOVES it",
+        "remove placeholderEntities.Party.attributes.decision_factor_dpa REMOVES it",
+        "remove placeholderEntities.Party.attributes.contact_name REMOVES it",
+        "remove placeholderEntities.Party.attributes.jurisdiction REMOVES it",
+        "remove placeholderEntities.Message.attributes.event_date REMOVES it",
+        "remove placeholderEntities.Message.attributes.message_content REMOVES it",
+        "remove placeholderEntities.Message.attributes.unsubscribe_url REMOVES it",
+        "remove placeholderEntities.Resource.attributes.resource_label REMOVES it",
+        "remove placeholderEntities.Resource.attributes.resource_owner REMOVES it",
+        "remove placeholderEntities.Resource.attributes.resource_consumer REMOVES it",
+        "add placeholderEntities.Party.attributes.sender_email.roles",
+        "add placeholderEntities.Party.attributes.contact_email.roles",
+        "replace placeholderEntities.Party.attributes.contact_phone.roles REMOVES ['CP']",
+        "replace placeholderEntities.Party.attributes.sender_prior_email.roles REMOVES ['CTP']",
+        "replace placeholderEntities.Party.attributes.location.roles REMOVES ['CTP']",
+        "add placeholderEntities.Party.attributes.domain.roles",
+        "add placeholderEntities.Party.attributes.org_name.roles",
+        "add placeholderEntities.Party.attributes.OBO.roles",
+        "replace placeholderEntities.Party.attributes.trusted_sender_tag.roles REMOVES ['CP']",
+        "replace placeholderEntities.Party.attributes.channel_preferences.roles REMOVES ['CP', 'CTP']",
+        "replace placeholderEntities.Party.attributes.org_name.description",
+        "replace placeholderEntities.Party.attributes.channel_preferences.description",
+        "replace placeholderEntities.Party.$comment",
+        "replace idKinds.trusted-sender-id.exposure"
+      ]
+    },
+    {
+      "version": "8.1.0",
+      "changes": [
+        "Merged event-actions.patch.json: 3 change(s).",
+        "add eventActions",
+        "replace actions.FileComplaint.description",
+        "replace requests.whilePending"
+      ]
+    },
+    {
+      "version": "8.2.0",
+      "changes": [
+        "Merged complaint-done-closes.patch.json: 1 change(s).",
+        "replace requests.whilePending"
+      ]
+    },
+    {
+      "version": "8.3.0",
+      "changes": [
+        "Merged no-lock-out.patch.json: 3 change(s).",
+        "replace principles",
+        "replace registration.admission.$comment",
+        "replace requests.whilePending"
       ]
     }
   ],
@@ -2027,7 +1966,7 @@
         }
       ],
       "lifecycle": "immutable and never reused; revoking the Registration changes its status, not its ID",
-      "exposure": "a name, not a credential: it says whose program is meant and grants nothing. Reading a registration's activity needs authentication. A Person can be the registrant, so it carries no embedded time and is used for nothing else (never a login or session value). Links embed it through M_unsubscribe_url, so it needs no placeholder of its own."
+      "exposure": "a name, not a credential: it says whose program is meant and grants nothing. Reading a registration's activity needs authentication. A Person can be the registrant, so it carries no embedded time and is used for nothing else (never a login or session value). Links carry it, so it needs no placeholder of its own."
     },
     "registration-id": {
       "class": "primary",
@@ -2208,7 +2147,7 @@
     "senders": "Each Sender Identifier the registrant vouches for is an identifier-id bound to the registrant's Entity with use sent-from and OBO set.",
     "unsubscribeScope": "program = (identifier-id, trusted-sender-id): stops all mail from Sender Identifiers bound to the Registration.",
     "admission": {
-      "$comment": "Admission is configuration: each deployment of the TrustedSender Program picks its own policy. A Registration records the policy it was admitted under. Under a policy that requires nothing, a Registration is created pending and accepted in the same step, so both transitions are logged. Admission is not trust: classification is a separate decision.",
+      "$comment": "Admission is configuration: each deployment of the TrustedSender Program picks its own policy. A Registration records the policy it was admitted under. Under a policy that requires nothing, a Registration is created pending and accepted in the same step, so both transitions are logged. Being let in is not being trusted with more: what agents may read or do is decided separately. See NO LOCK-OUT in the principles.",
       "default": "open",
       "recordedAs": "admitted_under",
       "proofs": {
@@ -2541,7 +2480,7 @@
         "next": []
       }
     },
-    "whilePending": "The Maintainer's decision stands while a request is open. The exception is a phishing complaint, which holds similar mail at once."
+    "whilePending": "The Maintainer's decision stands while a request is open. The exception is a phishing complaint, which holds similar mail at once: all mail from the same address, until the complaint is refused or withdrawn. If it is done, mail from that address stays closed to everyone. If the address is that of a TrustedSender in good standing, only the message itself is held or closed."
   },
   "messageKinds": {
     "$comment": "Not placeholders. What sort of message this is, judged from its headers, its structure and then its subject. Only 'personal' can be an answer to a request.",
@@ -2621,5 +2560,30 @@
       "maintainer": "Maintainer, of an installation. 'repository maintainer', of this repository.",
       "trusted (of a person)": "'Trusted address'. Trust attaches to an address, never to a person."
     }
+  },
+  "eventActions": {
+    "$comment": "Not placeholders. For each event, the actions that somebody can ask for about it by its event_id. 'when' = the parameters for which the row holds. 'preference' = the registration.preferences name that governs the action, or null if none does. An event that is not here offers none. A row belongs here only when code carries the action out.",
+    "EmailReceived": [
+      {
+        "action": "ReleaseMessage",
+        "preference": null
+      },
+      {
+        "action": "FileComplaint",
+        "when": {
+          "about": "message"
+        },
+        "preference": null
+      }
+    ],
+    "MessageClassified": [
+      {
+        "action": "FileComplaint",
+        "when": {
+          "about": "decision"
+        },
+        "preference": null
+      }
+    ]
   }
 }

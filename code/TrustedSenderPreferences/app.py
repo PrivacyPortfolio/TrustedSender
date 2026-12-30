@@ -26,6 +26,8 @@ import activity
 import activity_routes
 import carry_out
 import classify_routes
+import complaints
+import event_actions
 import limit_routes
 import limits
 import message_state
@@ -63,13 +65,16 @@ def build_deps(*, ddb, s3, events_table: str, state_table: str, bucket: str, dic
     if requests_table and owner and system:
         items = DynamoItems(ddb, requests_table)                       # the classify step has to note its decisions in the same table
         lists = carry_out.AddressLists(service, heads, specs, owner, registry)
-        releases = carry_out.Releases(service, events, message_state.MessageStates(items), owner, system)
+        states = message_state.MessageStates(items)
+        releases = carry_out.Releases(service, events, states, owner, system)
         directory = registry or (Directory(DynamoItems(ddb, registry_table)) if registry_table else None)
         kept = preferences.Preferences(service, items, dictionary, owner, directory, **({"clock_ms": clock} if clock else {}))
         limited = limits.Limits(service, items, owner, system, intermediaries, directory)
         desk = request_desk.RequestDesk(service, items, owner, system, dictionary["requests"]["statuses"],
                                         decider=decider,
                                         registry=directory, carriers={a: c for c in (lists, releases) for a in c.ACTIONS}, limits=limited,
+                                        offers=event_actions.EventActions(dictionary, events, owner, system),
+                                        complaints=complaints.Complaints(events, states, directory),
                                         clock_ms=clock or (lambda: time.time_ns() // 1_000_000))
         seen = activity.Activity(service, events, dictionary, owner, system, clock or (lambda: time.time_ns() // 1_000_000), directory, desk)
     return Deps(service=service, desk=desk, preferences=kept, activity=seen, limits=limited, specs=specs, heads=heads, log=log,

@@ -113,6 +113,8 @@ class Releases:
             raise NotDone(409, "undecided", "nothing was decided about this message yet; have it classified first")
         if now != message_state.HOLD:
             raise NotDone(409, "not_held", f"only a held message can be released, and the decision about this one is '{now}'")
+        if self._states.complaint(received_id):
+            raise NotDone(409, "under_complaint", "a phishing complaint holds mail from this sender; answer the complaint first")
         if received["evidence"].get("virusVerdict") == "FAIL":
             raise NotDone(409, "virus_found", "the virus check failed for this message, so it cannot be released")
         return received, self._states.latest(received_id)

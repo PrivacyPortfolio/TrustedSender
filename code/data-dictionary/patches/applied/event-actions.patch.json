@@ -1,0 +1,30 @@
+{
+  "$comment": "The map from an event to the actions that can be asked for about it, so that this is in one place and not in the code (maintainer, 2026-12-30). A row is added together with the code that carries the action out. It also says what 'similar mail' is.",
+  "eventActions": {
+    "$comment": "Not placeholders. For each event, the actions that somebody can ask for about it by its event_id. 'when' = the parameters for which the row holds. 'preference' = the registration.preferences name that governs the action, or null if none does. An event that is not here offers none. A row belongs here only when code carries the action out.",
+    "EmailReceived": [
+      {
+        "action": "ReleaseMessage",
+        "preference": null
+      },
+      {
+        "action": "FileComplaint",
+        "when": {
+          "about": "message"
+        },
+        "preference": null
+      }
+    ],
+    "MessageClassified": [
+      {
+        "action": "FileComplaint",
+        "when": {
+          "about": "decision"
+        },
+        "preference": null
+      }
+    ]
+  },
+  "actions.FileComplaint.description": "about = message | decision. For a message, event_id = its EmailReceived event and complaint = spam | phishing | inappropriate | other. For a decision, event_id = the MessageClassified event and complaint = false-positive | missed-threat | other. A TrustedSender can complain only about mail from an address it confirmed as its own.",
+  "requests.whilePending": "The Maintainer's decision stands while a request is open. The exception is a phishing complaint, which holds similar mail at once: all mail from the same address, until the complaint is refused, withdrawn or done."
+}

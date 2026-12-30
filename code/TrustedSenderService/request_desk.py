@@ -8,6 +8,8 @@ A TrustedSender's LimitProcessing is an instruction about reaching itself, not a
 at once and then accepted, which here means in force. Only the TrustedSender can end it, by withdrawing it. The same action asked
 of a TrustedSender is a request like any other.
 
+A phishing complaint holds mail while it waits (complaints.py). An action about an event is checked against the event first (event_actions.py).
+
 Who is calling (Caller, worked out from the token and the roles held, never from the request):
   owner         a person with the owner role for the installation's owner. Their own decisions are accepted at once.
   helper        someone or something that acts for the owner with a lesser role (manager), and any agent whatever its role.
@@ -31,6 +33,7 @@ import json
 from dataclasses import dataclass
 
 import carry_out
+import complaints
 import permissions
 import trusted_sender_service as tss
 from registry import Exists
@@ -67,16 +70,23 @@ def _iso(ms: int) -> str:
 
 class RequestDesk:
     def __init__(self, service, items, owner: str, system: str, statuses: dict, *, decider=None, registry=None,
-                 answer_days: dict | None = None, carriers: dict | None = None, limits=None, clock_ms):
+                 answer_days: dict | None = None, carriers: dict | None = None, limits=None, offers=None, complaints=None, clock_ms):
         """owner, system: entity-ids. statuses: the dictionary's requests.statuses. decider: a permissions.Default, Permissions or
         Connected. registry: turns a trusted-sender-id into an entity; without it the owner's side cannot ask a TrustedSender.
         answer_days: {action: days} the owner allows for an answer; an action that is not named has no due date.
-        carriers: {action: a carrier from carry_out.py}. limits: a limits.Limits; without it a limit waits for the owner."""
+        carriers: {action: a carrier from carry_out.py}. limits: a limits.Limits; without it a limit waits for the owner.
+        offers: an event_actions.EventActions. complaints: a complaints.Complaints, which needs offers; without it a complaint is only recorded."""
         self._svc, self._items, self._owner = service, items, owner
         self._system = tss.Principal(system, "system")
         self._statuses, self._decider = statuses, decider or permissions.Default()
         self._registry, self._days, self._clock = registry, answer_days or {}, clock_ms
         self._carriers, self._limits = carriers or {}, limits
+        self._offers, self._complaints = offers, complaints
+
+    @property
+    def carried_out(self) -> set:
+        """The actions that something is done about. Any other is recorded and answered, and that is all."""
+        return {*self._carriers, *(part.ACTION for part in (self._limits, self._complaints) if part)}
 
     # ------------------------------------------------------------------ who is calling
     def caller(self, principal: tss.Principal, acted_for: str | None) -> Caller:
@@ -104,6 +114,9 @@ class RequestDesk:
         other = self._other_side(caller, action, to)
         if action in self._carriers:
             self._carried(self._carriers[action].check, params)
+        about = self._carried(self._offers.check, action, params) if self._offers else None
+        if self._complains(action):
+            self._carried(self._complaints.check, caller.side, caller.party, to, params, about)
         if self._instructs(caller.side, action):
             self._carried(self._limits.check, params)
         digest = hashlib.sha256(json.dumps([body, workflow_id], sort_keys=True, ensure_ascii=False).encode()).hexdigest()
@@ -114,12 +127,14 @@ class RequestDesk:
             if stored:
                 if stored["digest"] != digest:
                     raise Refused(409, "idempotency_conflict", "this Idempotency-Key was already used for a different request")
+                self._begin(logged["event_id"], stored)
                 if caller.side == "owner" and self._now(stored, self._steps(logged["event_id"]))[0] == "accepted":
                     self._finish(logged["event_id"], stored, caller.principal)      # begun, and stopped before it was done
                 if self._instructs(caller.side, action):
                     self._take_effect(logged["event_id"], stored)
                 return self._view(caller, logged["event_id"])
             row = self._store(logged, caller, body, digest, other)
+            self._begin(logged["event_id"], row)
             if self._instructs(caller.side, action):
                 self._take_effect(logged["event_id"], row)
             return self._view(caller, logged["event_id"])
@@ -132,6 +147,8 @@ class RequestDesk:
                         answer.decision, "counterparty" if asked == "counterparty" else "nobody")}
         if action == "FileComplaint":
             evidence["reason"] = params["complaint"]                   # one of the schema's fixed values
+        if about:
+            evidence["sourceEventId"] = about["event_id"]
         if due:
             evidence["dueAt"] = _iso(self._clock() + due * 86_400_000)
         event = {"type": "RequestRecorded", "idempotency_key": log_key, "actor_type": "system", "actor": self._system.entity_id,
@@ -140,12 +157,13 @@ class RequestDesk:
             event["workflow"] = workflow_id
         request_id = self._svc.process_event(event, principal=self._system)["event_id"]
         row = self._store(self._svc.find_logged(log_key, principal=self._system), caller, body, digest, other)
+        self._begin(request_id, row)
         if caller.side in ("owner", "helper"):
             by = "owner" if caller.side == "owner" or answer.reason == "granted" else "rule"
             if answer.decision == permissions.NO:
                 self._step(request_id, row, "refused", "nobody", by, "not-permitted", "The implementer's decision-maker said no.")
             elif answer.decision == permissions.YES and asked == "owner":
-                self._step(request_id, row, "accepted", "nobody", by,       # decided; the system has to do it, not a person
+                self._step(request_id, row, "accepted", "owner" if self._holds(row) else "nobody", by,       # decided; the system has to do it, not a person
                            None if caller.side == "owner" else "permission-" + answer.reason.split(":")[0])
                 self._finish(request_id, row, caller.principal)
         if self._instructs(caller.side, action):
@@ -155,6 +173,17 @@ class RequestDesk:
     def _instructs(self, side, action) -> bool:
         """Whether this takes effect without being asked of anyone."""
         return self._limits is not None and side == "counterparty" and action == self._limits.ACTION
+
+    def _complains(self, action) -> bool:
+        return self._complaints is not None and action == self._complaints.ACTION
+
+    def _holds(self, row) -> bool:
+        """Whether this request holds mail until somebody ends it."""
+        return self._complains(row["action"]) and self._complaints.holds(json.loads(row["parameters"]))
+
+    def _begin(self, request_id, row):
+        if self._holds(row):
+            self._complaints.begins(request_id, json.loads(row["parameters"]))
 
     def _take_effect(self, request_id, row):
         """Goes on from wherever an earlier try stopped."""
@@ -174,6 +203,8 @@ class RequestDesk:
             if to is not None:
                 raise Refused(400, "invalid_request", "this action is carried out here, so it is not sent to anyone")
             return None
+        if to is None and self._complains(action):                     # the Host's side complains to the Host
+            return None
         if action not in BETWEEN_PARTIES:
             raise Refused(403, "action_not_allowed", "this action is not open to this caller")
         if to is None:
@@ -190,7 +221,7 @@ class RequestDesk:
             return permissions.Answer(permissions.YES, "owner")
         if self._instructs(caller.side, action):
             return permissions.Answer(permissions.YES, "instruction")
-        if caller.side in ("recipient", "counterparty"):
+        if caller.side in ("recipient", "counterparty") or (self._complains(action) and other is None):    # whoever complains, the owner decides
             return permissions.Answer(permissions.ASK, "asks-the-owner")
         if caller.principal.actor_type != "agent":                     # a person with a lesser role
             return self._unless_it_needs_more(caller, action) or permissions.Default().decide(permissions.Ask(caller.principal.entity_id, self._owner, action, other, workflow_id))
@@ -278,6 +309,11 @@ class RequestDesk:
     def answer(self, caller: Caller, request_id: str, status: str, reason: str | None = None, valid_until: str | None = None) -> dict:
         row, steps = self._load(caller, request_id)
         now, waiting = self._now(row, steps)
+        ending = status in complaints.FINAL and self._holds(row)
+        if ending and caller.side == "helper":
+            raise Refused(403, "person_needed", "this complaint holds mail, and only the owner in person decides about that")
+        if self._holds(row) and now in complaints.FINAL:               # said before; finishes what a crash may have left
+            self._complaints.ends(request_id, json.loads(row["parameters"]), now)
         if not caller.may_write:
             raise Refused(403, "forbidden", "this role can read requests, not answer them")
         if status == "withdrawn":
@@ -319,6 +355,8 @@ class RequestDesk:
             self._finish(request_id, row, caller.principal)
         if instruction:
             self._limits.lift(request_id, row["party"])
+        if ending:                                                     # after it is logged: whatever fails in between, the mail stays held
+            self._complaints.ends(request_id, json.loads(row["parameters"]), status)
         return self._view(caller, request_id)
 
     def _step(self, request_id, row, status, waiting, by, code=None, reason=None, valid_until=None, by_agent=False, source=None):

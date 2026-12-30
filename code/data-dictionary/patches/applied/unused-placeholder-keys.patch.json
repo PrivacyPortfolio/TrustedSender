@@ -1,0 +1,59 @@
+{
+  "$comment": "Takes out the 50 placeholder keys that no form, page, template or manifest uses and that nothing plans to use (maintainer, 2026-12-30). 21 are left. channel_preferences stays as the list of channels that the channels preference reads, and makes no key.",
+  "$remove": [
+    "placeholderEntities.Party.attributes.caller_phone",
+    "placeholderEntities.Party.attributes.caller_phone_display_name",
+    "placeholderEntities.Party.attributes.contact_email_display_name",
+    "placeholderEntities.Party.attributes.contact_phone_display_name",
+    "placeholderEntities.Party.attributes.sender_prior_email_display_name",
+    "placeholderEntities.Party.attributes.caller_prior_phone",
+    "placeholderEntities.Party.attributes.caller_prior_phone_display_name",
+    "placeholderEntities.Party.attributes.type",
+    "placeholderEntities.Party.attributes.decision_factor_reciprocity",
+    "placeholderEntities.Party.attributes.decision_factor_friction",
+    "placeholderEntities.Party.attributes.decision_factor_dpa",
+    "placeholderEntities.Party.attributes.contact_name",
+    "placeholderEntities.Party.attributes.jurisdiction",
+    "placeholderEntities.Message.attributes.event_date",
+    "placeholderEntities.Message.attributes.message_content",
+    "placeholderEntities.Message.attributes.unsubscribe_url",
+    "placeholderEntities.Resource.attributes.resource_label",
+    "placeholderEntities.Resource.attributes.resource_owner",
+    "placeholderEntities.Resource.attributes.resource_consumer"
+  ],
+  "placeholderEntities.Party.attributes.sender_email.roles": [
+    "CP",
+    "CTP"
+  ],
+  "placeholderEntities.Party.attributes.contact_email.roles": [
+    "CP",
+    "CTP"
+  ],
+  "placeholderEntities.Party.attributes.contact_phone.roles": [
+    "CTP"
+  ],
+  "placeholderEntities.Party.attributes.sender_prior_email.roles": [
+    "CP"
+  ],
+  "placeholderEntities.Party.attributes.location.roles": [
+    "CP"
+  ],
+  "placeholderEntities.Party.attributes.domain.roles": [
+    "CP"
+  ],
+  "placeholderEntities.Party.attributes.org_name.roles": [
+    "CP",
+    "CTP"
+  ],
+  "placeholderEntities.Party.attributes.OBO.roles": [
+    "CP"
+  ],
+  "placeholderEntities.Party.attributes.trusted_sender_tag.roles": [
+    "CTP"
+  ],
+  "placeholderEntities.Party.attributes.channel_preferences.roles": [],
+  "placeholderEntities.Party.attributes.org_name.description": "Organization name",
+  "placeholderEntities.Party.attributes.channel_preferences.description": "The channels to choose from. Not a placeholder: no role has it, so it makes no key",
+  "placeholderEntities.Party.$comment": "One entity, four roles. 'roles' lists which roles get the key; omitted = all four, [] = none. Add a key back when a form, page or template uses it.",
+  "idKinds.trusted-sender-id.exposure": "a name, not a credential: it says whose program is meant and grants nothing. Reading a registration's activity needs authentication. A Person can be the registrant, so it carries no embedded time and is used for nothing else (never a login or session value). Links carry it, so it needs no placeholder of its own."
+}

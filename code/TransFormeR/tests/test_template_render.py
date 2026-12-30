@@ -11,10 +11,10 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import template_render as tr
 
 MANIFEST = {"message_type": "template:answer@1.2.0", "files": {"template": "t.html"},
-            "keys": {"CP_org_name": "host", "CP_contact_email": "host", "R_resource_url": "system", "M_message_content": "agent"}}
+            "keys": {"CP_org_name": "host", "CP_contact_email": "host", "R_resource_url": "system", "CTP_org_name": "agent"}}
 PAGE = (b'<html><head><title>From {{CP_org_name}}</title><meta name="x-artifact" content="an-id"><style>p{}</style></head><body><!-- note --><h1>Hello</h1>\r\n'
-        b'<p>{{ M_message_content }}</p><p><a title="{{CP_org_name}}" href="{{R_resource_url}}">Open</a> or <a href="{{R_resource_url}}">{{R_resource_url}}</a></p><p>{{CP_contact_email}}</p></body></html>')
-HOST, SYSTEM, AGENT = {"CP_org_name": "A & B", "CP_contact_email": "me@host.example"}, {"R_resource_url": "https://host.example/r?a=1&b=2"}, {"M_message_content": "Your request is done."}
+        b'<p>{{ CTP_org_name }}</p><p><a title="{{CP_org_name}}" href="{{R_resource_url}}">Open</a> or <a href="{{R_resource_url}}">{{R_resource_url}}</a></p><p>{{CP_contact_email}}</p></body></html>')
+HOST, SYSTEM, AGENT = {"CP_org_name": "A & B", "CP_contact_email": "me@host.example"}, {"R_resource_url": "https://host.example/r?a=1&b=2"}, {"CTP_org_name": "Your request is done."}
 
 
 class Filling(unittest.TestCase):
@@ -38,7 +38,7 @@ class Filling(unittest.TestCase):
             self.render(anyone={})
 
     def test_nothing_is_half_filled_in(self):
-        for missing in ({"host": {"CP_org_name": "x"}}, {"agent": {}}, {"agent": {"M_message_content": " "}}, {"agent": {"M_message_content": None}}):
+        for missing in ({"host": {"CP_org_name": "x"}}, {"agent": {}}, {"agent": {"CTP_org_name": " "}}, {"agent": {"CTP_org_name": None}}):
             with self.assertRaisesRegex(tr.Refused, "no value"):
                 self.render(**missing)
         with self.assertRaisesRegex(tr.Refused, "does not list"):
@@ -48,12 +48,12 @@ class Filling(unittest.TestCase):
                 self.render(PAGE + code)
 
     def test_a_value_is_text_and_cannot_become_anything_else(self):
-        out = self.render(agent={"M_message_content": '<script>x</script>"onload="'})
+        out = self.render(agent={"CTP_org_name": '<script>x</script>"onload="'})
         self.assertNotIn("<script>", out)
         self.assertNotIn('"onload', out)
         for bad in ("{{R_resource_url}}", "two\nlines", "two\r\nBcc: x@y.example", "x" * 2001, "a\u2028b"):
             with self.assertRaises(tr.Refused, msg=repr(bad)):
-                self.render(agent={"M_message_content": bad})
+                self.render(agent={"CTP_org_name": bad})
         for bad in ("http://host.example", "javascript:alert(1)", 'https://x"y', "https://x y"):
             with self.assertRaises(tr.Refused, msg=bad):
                 self.render(system={"R_resource_url": bad})
@@ -66,7 +66,7 @@ class Filling(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             values, out = os.path.join(tmp, "v.json"), os.path.join(tmp, "page.html")
             with open(values, "w", encoding="utf-8") as f:
-                json.dump({**HOST, "CP_domain": "host.example", "CP_contact_phone": "for another template"}, f)
+                json.dump({**HOST, "CP_domain": "host.example", "CTP_contact_phone": "for another template"}, f)
             args, said = ["--manifest", manifest, "--values", values, "--out", out, "--endpoint", "https://api.host.example/registrations"], io.StringIO()
             with contextlib.redirect_stdout(said), contextlib.redirect_stderr(said):
                 self.assertEqual((tr.main(args), tr.main(args)), (0, 1))                 # it does not write over a page

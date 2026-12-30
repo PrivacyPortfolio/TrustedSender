@@ -129,6 +129,9 @@ def main(argv=None) -> int:
     import check_private
     for where, what in check_private.in_repository():       # advice, not a failure: the pre-push hook is what stops it
         print(f"look {where}: {what}")
+    covered = subprocess.run([PY, "coverage.py"], cwd=os.path.join(ROOT, "code", "data-dictionary"), capture_output=True, text=True)
+    for line in covered.stdout.splitlines() if covered.returncode == 0 else ["could not be worked out: " + (covered.stderr.strip().splitlines() or ["?"])[-1]]:
+        print("built " + line)                              # advice too: what is planned and not built, by what the code does
     if failed:
         print(f"\n{failed} check(s) failed.")
     elif SKIPPED:

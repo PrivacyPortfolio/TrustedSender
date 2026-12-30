@@ -21,7 +21,7 @@ The log actor for both forms is **system**. The filler is unauthenticated and as
 
 | Payload field | Maps to |
 |---|---|
-| `contactName` | RegisterParty `contact`; Party `contact_name` |
+| `contactName` | RegisterParty `contact` |
 | `contactEmail` | RegisterParty `contact`; Identifier kind `email`, use `contact` (normalized, resolve-or-create, always a new binding, never "find the Entity by email") |
 | `entityRepresented` | RegisterParty `type` (person→Person, organization→Organization) |
 | `organizationName` | RegisterParty `organization`; `org_name` |
