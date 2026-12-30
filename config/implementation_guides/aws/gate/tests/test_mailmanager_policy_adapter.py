@@ -220,31 +220,22 @@ class AdapterTests(unittest.TestCase):
         self.assertNotIn("create_address_list", fake.calls)
         self.assertEqual(fake.calls.count("list_address_lists"), 2)
 
-    def test_only_the_difference_is_sent_to_the_address_list(self):
-        fake = FakeMM(existing_lists=[CFG.block_list_name], members=["keep@x.example", "old1@x.example", "old2@x.example"])
-        a = self.adapter(fake)
-        result = a.apply(pa.AddressPolicy(block=["keep@x.example", "new@x.example"]))
-        self.assertEqual(result.outcome, "applied")
-        self.assertEqual(sorted(fake.members), ["keep@x.example", "new@x.example"])
-        self.assertEqual((fake.calls.count("register_member_to_address_list"), fake.calls.count("deregister_member_from_address_list")), (1, 2))
+    def test_nobody_is_dropped_by_address_and_what_was_on_the_gate_comes_off(self):
+        fake = FakeMM(existing_lists=[CFG.block_list_name], members=["old1@x.example", "old2@x.example", "@old.example"])
+        a, policy = self.adapter(fake), pa.AddressPolicy(allow=["a@x.example"], hold=["h@x.example"], block=["b@x.example", "@bad.example"])
+        result = a.apply(policy)
+        self.assertEqual((result.outcome, fake.members, len(result.notes)), ("applied", [], 1))
+        self.assertIn("no effect at this gateway", result.notes[0])
         fake.calls.clear()
-        self.assertEqual(a.apply(pa.AddressPolicy(block=["keep@x.example", "new@x.example"])).outcome, "unchanged")
+        self.assertEqual(a.apply(policy).outcome, "unchanged")
         self.assertFalse([c for c in fake.calls if c.startswith(("register", "deregister"))])
 
-    def test_allow_and_hold_are_reported_as_not_applicable(self):
-        fake = FakeMM(existing_lists=[CFG.block_list_name])
-        result = self.adapter(fake).apply(pa.AddressPolicy(allow=["a@x.example"], hold=["h@x.example"], block=["b@x.example"]))
-        self.assertEqual(fake.members, ["b@x.example"])
-        self.assertEqual(len(result.notes), 1)
-        self.assertIn("no edge effect", result.notes[0])
-
     def test_too_many_changes_is_refused_not_attempted(self):
-        fake = FakeMM(existing_lists=[CFG.block_list_name])
-        block = [f"u{i}@x.example" for i in range(mm_adapter.MAX_MEMBER_CHANGES + 1)]
+        members = [f"u{i}@x.example" for i in range(mm_adapter.MAX_MEMBER_CHANGES + 1)]
+        fake = FakeMM(existing_lists=[CFG.block_list_name], members=members)
         with self.assertRaises(pa.PermanentError) as cm:
-            self.adapter(fake).apply(pa.AddressPolicy(block=block))
-        self.assertEqual(cm.exception.reason_code, "too_many_changes")
-        self.assertEqual(fake.members, [])
+            self.adapter(fake).apply(pa.AddressPolicy())
+        self.assertEqual((cm.exception.reason_code, fake.members), ("too_many_changes", members))
 
     def test_aws_errors_are_classified(self):
         for code, expected in (("ThrottlingException", pa.TransientError), ("InternalServerException", pa.TransientError),
@@ -290,7 +281,7 @@ class EndToEndTests(unittest.TestCase):
         reps, store = tss.MemoryRepresentations(), tss.MemoryStore()
         reps.add(owner, org, "owner", now - 1)
         svc = tss.TrustedSenderService(self.D, store, None, reps, clock=lambda: now + 10)
-        specs, fake = pa.MemorySpecStore(), FakeMM(existing_lists=[CFG.block_list_name])
+        specs, fake = pa.MemorySpecStore(), FakeMM(existing_lists=[CFG.block_list_name], members=["old@x.example"])
         applier = pa.PolicyApplier(svc, mm_adapter.AwsMailManagerAdapter(fake, CFG), specs, pa.MemoryAppliedStore(), system)
         policy = pa.AddressPolicy(block=["spam@x.example"])
         sha = specs.put(policy)
@@ -298,7 +289,7 @@ class EndToEndTests(unittest.TestCase):
                                      "evidence": pa.changed_evidence(policy, previous_sha256=None, spec_uri=f"mem://{sha}")},
                                     principal=tss.Principal(owner, "human"))
         applier.handle(store.get(receipt["event_id"]))
-        self.assertEqual(fake.members, ["spam@x.example"])
+        self.assertEqual(fake.members, [])
         applied = [e for e in store._events.values() if e["type"] == pa.APPLIED][0]["evidence"]
         self.assertEqual((applied["outcome"], applied["implementation"], applied["appliedSha256"]), ("applied", "aws-ses-mailmanager", sha))
         self.assertNotIn("id-ts-block", json.dumps(applied))               # no vendor resource ids in the log

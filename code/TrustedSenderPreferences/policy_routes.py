@@ -89,6 +89,18 @@ def get_policy(req: Request, deps: Deps) -> Response:
                           "event_id": head["event_id"], "policy": policy.to_spec()}, _etag_header(head["sha256"]))
 
 
+def _hashed(registry, policy):
+    """No list keeps an address that can be read. One that can never be blocked is refused here, while it still can."""
+    if registry is None:
+        raise ApiError(503, "registry_unavailable", "this deployment has no key for its address lists")
+    blocked = [*policy.block, *(e["value"] for e in policy.entry_dicts() if e["action"] == "block")]
+    never = [v for v in blocked if not v.startswith("@") and not pa.HASHED.fullmatch(v) and registry.in_good_standing(v)]
+    if never:
+        raise ApiError(409, "in_good_standing", f"{len(never)} of the blocked addresses belong to a TrustedSender in good standing, whose mail is never "
+                       "blocked. To end that, a person of the Host's suspends the registration")
+    return pa.hashed(policy, registry.list_value)
+
+
 def put_policy(req: Request, deps: Deps) -> Response:
     kind = _kind(req)
     body = req.body
@@ -106,6 +118,8 @@ def put_policy(req: Request, deps: Deps) -> Response:
         policy = pa.policy_from_spec(kind, body["policy"])
     except pa.PolicyError as exc:
         raise ApiError(400, "invalid_policy", str(exc)[:300])
+    if kind == "addresses":
+        policy = _hashed(deps.registry, policy)
     sha = pa.digest(policy)
     head = deps.heads.get(entity, kind)
 
@@ -131,6 +145,8 @@ def put_policy(req: Request, deps: Deps) -> Response:
     if head is not None:
         text = deps.specs.get(kind, head["sha256"])
         previous = pa.parse_canonical(text) if text else None
+        if previous and kind == "addresses":
+            previous = pa.hashed(previous, deps.registry.list_value)
     deps.specs.put(policy)                                                 # the spec exists before the log refers to it
     evidence = pa.changed_evidence(policy, previous_sha256=head["sha256"] if head else None,
                                    spec_uri=deps.specs.uri(kind, sha), previous=previous)

@@ -52,6 +52,7 @@ OUTCOMES = ("applied", "unchanged", "superseded", "failed")
 CHANGED, APPLIED = "MailPolicyChanged", "MailPolicyApplied"
 _ADDRESS = re.compile(r"^[a-z0-9._%+'-]+@[a-z0-9-]+(\.[a-z0-9-]+)+$")
 _DOMAIN = re.compile(r"^@[a-z0-9-]+(\.[a-z0-9-]+)+$")
+HASHED = re.compile(r"@?k\w*#[0-9a-f]{64}")          # an address or a domain as registry.list_value() makes it
 
 
 class PolicyError(ValueError):
@@ -73,7 +74,7 @@ class PermanentError(Exception):
 # ------------------------------------------------------------------ the policy
 def _address(value: str) -> str:
     v = str(value).strip().lower()
-    if not (_ADDRESS.match(v) or _DOMAIN.match(v)):
+    if not (_ADDRESS.match(v) or _DOMAIN.match(v) or HASHED.fullmatch(v)):
         raise PolicyError(f"not an address or @domain: {value!r}")
     return v
 
@@ -254,6 +255,13 @@ def parse_canonical(text: str):
         raise
     except (KeyError, TypeError, ValueError) as exc:
         raise PolicyError(f"not a policy spec: {exc}") from exc
+
+
+def hashed(policy: AddressPolicy, list_value) -> AddressPolicy:
+    """The same lists with every address and domain as its keyed hash. list_value: registry.Registry.list_value. What is a hash already stays."""
+    spec = policy.to_spec()
+    return policy_from_spec("addresses", {**{name: [list_value(v) for v in spec[name]] for name in ("allow", "hold", "block")},
+                                          "entries": [{**e, "value": list_value(e["value"])} for e in spec.get("entries", [])]})
 
 
 def summarize(old, new) -> str:

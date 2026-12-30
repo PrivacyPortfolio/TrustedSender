@@ -76,7 +76,7 @@ def build(service, store, s3, registry, heads, specs, env: dict, *, log=None, dn
     """The wiring, apart from AWS clients, so a test can supply fakes."""
     own = [d.strip() for d in env["OWN_DOMAINS"].split(",") if d.strip()]
     step = cs.ClassifyStep(
-        service, store, s3, registry, pl.PolicyLists(heads, specs, env["OWNER_ENTITY_ID"], log=log), own,
+        service, store, s3, registry, pl.PolicyLists(heads, specs, env["OWNER_ENTITY_ID"], registry.list_value, log=log), own,
         env["SYSTEM_ENTITY_ID"], ra.S3RulesArchive(s3, env["RULES_BUCKET"], env.get("RULES_PREFIX", "rules/")),
         log=log, dnsfunc=dnsfunc, states=states)
     return ChainIntake(service, s3, env["RAW_BUCKET"], env.get("RAW_PREFIX", "raw/inbound/"), env["SYSTEM_ENTITY_ID"],

@@ -2,7 +2,8 @@
 
 A phishing complaint about a message holds mail from the same address at once: what came before, that message, and what comes next. Nothing
 from it is open to an agent while the complaint waits (message_state.py). Refused or withdrawn, it opens again. Done, it stays closed to
-everyone, whoever complained (maintainer): no release and no allow list opens it. A person decides that. An agent of the Host can complain
+everyone, whoever complained (maintainer): no release and no allow list opens it. A person decides that, and can reopen the address if it was
+a mistake (address_list.py). An agent of the Host can complain
 and cannot end it, not even its own complaint. Any other complaint changes nothing while it waits.
 
 A TrustedSender in good standing is never locked out (maintainer). If the From address is theirs, forged or not, the complaint holds and

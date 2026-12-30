@@ -65,7 +65,7 @@ class Template(unittest.TestCase):
         self.assertIn('Condition: {StringEquals: {"ses:FromAddress": !Ref Sender}}', self.part("RegisterRole"))
 
     def test_the_hash_key_is_made_by_aws_and_outlives_the_stack(self):
-        key = self.part("AddressHashKey")
+        key = read(SAM, "template.yaml").split("\n  AddressHashKey:")[1].split("\n\n")[0]                # in the API stack: every part needs it
         for fact in ("GenerateSecretString", "PasswordLength: 64", "DeletionPolicy: Retain", "UpdateReplacePolicy: Retain"):
             self.assertIn(fact, key)
         self.assertNotIn("SecretString:", key.replace("GenerateSecretString:", ""))
@@ -162,7 +162,7 @@ class FakeAws:
 
     def __init__(self):
         self.production, self.identities = True, [{"IdentityName": "host.example", "SendingEnabled": True}]
-        self.stacks = {"ts-api": ({}, {"RegistryTableName": "registry", "RequestsTableName": "requests"}), "ts-events": ({}, {"EventsTableName": "events"}), "ts-send-store": ({}, {"SendStoreTableName": "sends"}),
+        self.stacks = {"ts-api": ({}, {"RegistryTableName": "registry", "RequestsTableName": "requests", "AddressHashKeyArn": "arn:key"}), "ts-events": ({}, {"EventsTableName": "events"}), "ts-send-store": ({}, {"SendStoreTableName": "sends"}),
                        "ts-sent-archive": ({"SystemEntityId": "ent_1"}, {}), "ts-capture": ({"CaptureAddress": CAPTURE}, {}),
                        "ts-feedback": ({"ConfigurationSetName": "tls", "AlarmTopicArn": "arn:topic"}, {})}
 

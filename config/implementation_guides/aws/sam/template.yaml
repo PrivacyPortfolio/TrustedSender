@@ -211,8 +211,17 @@ Resources:
         - {AttributeName: pk, KeyType: HASH}
         - {AttributeName: sk, KeyType: RANGE}
 
+  # Made by AWS and never shown. Every part that reads the registry or a list needs this same key. Without it no address can be found again.
+  AddressHashKey:
+    Type: AWS::SecretsManager::Secret
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      Description: The key TrustedSender hashes addresses with. Do not change or delete it.
+      GenerateSecretString: {PasswordLength: 64, ExcludePunctuation: true}
+
   RegistryTable:                    # who is behind an address and what class it has: registry.py, BACKLOG 40
-    Type: AWS::DynamoDB::Table      # Registration writes to it; the API only looks up a trusted-sender-id.
+    Type: AWS::DynamoDB::Table      # Registration writes to it; the API only reads it.
     DeletionPolicy: Retain
     UpdateReplacePolicy: Retain
     Properties:
@@ -342,6 +351,7 @@ Resources:
           POLICY_KMS_KEY_ARN: !If [HasPolicyKey, !Ref PolicyKmsKeyArn, !Ref "AWS::NoValue"]
           REQUESTS_TABLE: !Ref RequestsTable
           REGISTRY_TABLE: !Ref RegistryTable
+          HASH_KEY_SECRET: !Ref AddressHashKey
           OWNER_ENTITY_ID: !Ref OwnerEntityId
           SYSTEM_ENTITY_ID: !Ref SystemEntityId
           INTERMEDIARIES: !Ref Intermediaries
@@ -371,11 +381,15 @@ Resources:
               Effect: Allow
               Action: [dynamodb:PutItem, dynamodb:GetItem, dynamodb:Query]
               Resource: !GetAtt RequestsTable.Arn
-            - Sid: WhichTrustedSender            # only trusted-sender-id to entity and back; an address can be neither read nor listed
+            - Sid: WhoIsBehindAnAddress          # reads only. No address is in the table except in SUB#, the forms, which it cannot read
               Effect: Allow
-              Action: dynamodb:GetItem
+              Action: [dynamodb:GetItem, dynamodb:Query]
               Resource: !GetAtt RegistryTable.Arn
-              Condition: {"ForAllValues:StringLike": {"dynamodb:LeadingKeys": ["TS#*", "ENT#*"]}, "Null": {"dynamodb:LeadingKeys": "false"}}
+              Condition: {"ForAllValues:StringLike": {"dynamodb:LeadingKeys": ["TS#*", "ENT#*", "LOOKUP#*", "IDN#*"]}, "Null": {"dynamodb:LeadingKeys": "false"}}
+            - Sid: HashKey                       # to hash what goes on a list, and to know a TrustedSender in good standing
+              Effect: Allow
+              Action: secretsmanager:GetSecretValue
+              Resource: !Ref AddressHashKey
             - Sid: PolicySpecs
               Effect: Allow
               Action: [s3:PutObject, s3:GetObject]
@@ -609,6 +623,7 @@ Outputs:
   PolicyBucketName: {Value: !Ref PolicyBucket}
   TokenSigningKeyId: {Value: !Ref TokenSigningKey}
   RegistryTableName: {Value: !Ref RegistryTable}
+  AddressHashKeyArn: {Value: !Ref AddressHashKey}
   ApplierFunctionName:
     Condition: ApplierEnabled
     Value: !Ref ApplierFunction

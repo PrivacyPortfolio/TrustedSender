@@ -21,9 +21,9 @@ WHO, OTHER = "someone@sender.example", "another@sender.example"
 
 
 class World(base.Desk):
-    def __init__(self, registry=False):
+    def __init__(self):
         super().__init__()
-        self.lists = carry_out.AddressLists(self.service, self.heads, self.specs, self.org, self.registry if registry else None,
+        self.lists = carry_out.AddressLists(self.service, self.heads, self.specs, self.org, self.registry,
                                             sleep=self.wait)
         self.desk._carriers = dict.fromkeys(self.lists.ACTIONS, self.lists)
 
@@ -36,8 +36,12 @@ class World(base.Desk):
 
     def on(self):
         """{address: list} as the classifier would read it."""
-        p = self.policy()
-        return {**{v: n for n in ("allow", "hold", "block") for v in getattr(p, n)}, **{e["value"]: e["action"] for e in p.entry_dicts()}} if p else {}
+        p, known = self.policy(), {self.registry.list_value(v): v for v in (WHO, OTHER, "keep@a.example", "@bad.example", "put@sender.example", "replace@sender.example")}
+        return {known[v]: n for v, n in self.written(p).items()} if p else {}
+
+    @staticmethod
+    def written(p):
+        return {**{v: n for n in ("allow", "hold", "block") for v in getattr(p, n)}, **{e["value"]: e["action"] for e in p.entry_dicts()}}
 
 
 class CarriedOut(unittest.TestCase):
@@ -67,6 +71,39 @@ class CarriedOut(unittest.TestCase):
         self.w.ask("owner", "BlockAddress", address=WHO)
         self.w.ask("owner", "AllowAddress", address=WHO)
         self.assertEqual(self.w.on(), {"keep@a.example": "allow", "@bad.example": "block", OTHER: "block", WHO: "allow"})
+
+    def join(self, address=WHO):
+        tsid = self.w.registry.add_trusted_sender("accepted")
+        self.w.registry.bind(address, tsid, added_by="contact", confirmed=True)
+        return tsid
+
+    def test_a_trusted_sender_in_good_standing_cannot_be_blocked_and_it_says_so(self):
+        waiting = self.w.ask("helper", "BlockAddress", address=WHO).body["requestId"]
+        tsid = self.join()
+        for who in ("owner", "helper"):
+            r = self.w.ask(who, "BlockAddress", address=WHO.upper())
+            self.assertEqual((r.status, r.body["code"]), (409, "in_good_standing"), who)
+        self.assertEqual(self.w.answer("owner", waiting, "accepted").body["code"], "in_good_standing")          # they registered while it waited
+        self.assertEqual((self.w.get("owner", waiting).body["status"], self.w.on()), ("accepted", {}))
+        for spec in ({"block": [WHO]}, {"entries": [{"action": "block", "value": WHO, "reason": "r"}]}):
+            r = self.w.put(self.w.person, "addresses", spec)
+            self.assertEqual((r.status, r.body["code"], WHO in json.dumps(r.body)), (409, "in_good_standing", False))
+        self.assertEqual(self.w.put(self.w.person, "addresses", {"allow": [WHO], "block": [OTHER, "@sender.example"]}).status, 202)
+        self.w.registry.set_status(tsid, "suspended")
+        self.assertEqual(self.w.ask("owner", "BlockAddress", address=WHO).body["status"], "done")
+
+    def test_no_list_keeps_an_address_and_an_older_one_is_put_right(self):
+        old = pa.AddressPolicy(allow=[OTHER], block=["@bad.example"])
+        self.w.heads.advance(self.w.org, "addresses", s.idmint.mint_event_id(s.NOW - 1000)[0], self.w.specs.put(old))
+        self.w.ask("owner", "BlockAddress", address=WHO)
+        self.assertEqual(self.w.on(), {OTHER: "allow", "@bad.example": "block", WHO: "block"})
+        self.assertNotIn("example", pa.canonical_json(self.w.policy()))
+
+    def test_without_the_key_nothing_is_changed(self):
+        self.w.lists._registry = self.w.deps.registry = None
+        for r in (self.w.ask("owner", "BlockAddress", address=WHO), self.w.put(self.w.person, "addresses", {"block": [WHO]})):
+            self.assertEqual((r.status, r.body["code"]), (503, "registry_unavailable"))
+        self.assertEqual((self.w.events("RequestRecorded"), self.w.events("MailPolicyChanged")), ([], []))
 
     def test_what_is_so_already_is_done_without_a_change(self):
         self.w.ask("owner", "BlockAddress", address=WHO)
@@ -135,8 +172,12 @@ class CarriedOut(unittest.TestCase):
             self.assertEqual((r.status, r.body["code"]), (400, code), r.body)
         self.assertEqual(self.w.events("RequestRecorded"), [])
 
-    def test_a_registry_adds_which_identifier_moved(self):
-        w = World(registry=True)
+    def test_the_registry_adds_which_identifier_moved_and_makes_nobody_known(self):
+        w = World()
+        known = len(w.registry.items.items)
+        w.ask("owner", "BlockAddress", address=OTHER)
+        self.assertEqual((len(w.registry.items.items), "identifierChanges" in w.events("MailPolicyChanged")[0]["evidence"]), (known, False))
+        w.registry.resolve_or_create(WHO)
         w.ask("owner", "BlockAddress", address=WHO)
         w.ask("owner", "AllowAddress", address=WHO)
         who = w.registry.find(WHO)
@@ -351,7 +392,7 @@ class Deployed(unittest.TestCase):
 
 
 class AddressingATrustedSender(unittest.TestCase):
-    """The deployed API can find who a trusted-sender-id is, and nothing else in the registry."""
+    """The deployed API reads the registry and never writes to it. Without the key it can find who a trusted-sender-id is, and nothing else."""
 
     @unittest.skipUnless(boto3, "needs boto3 and moto")
     def test_as_it_is_put_together(self):
@@ -376,8 +417,8 @@ class AddressingATrustedSender(unittest.TestCase):
             api = f.read().split("\n  ApiFunction:")[1].split("\n  AuthorizerInvokePermission:")[0]
         self.assertIn("REGISTRY_TABLE: !Ref RegistryTable", api)
         [statement] = [x for x in api.split("- Sid: ") if "RegistryTable.Arn" in x]
-        self.assertIn("Action: dynamodb:GetItem\n", statement)
-        self.assertIn('"dynamodb:LeadingKeys": ["TS#*", "ENT#*"]', statement)
+        self.assertIn("Action: [dynamodb:GetItem, dynamodb:Query]\n", statement)
+        self.assertIn('"dynamodb:LeadingKeys": ["TS#*", "ENT#*", "LOOKUP#*", "IDN#*"]', statement)            # not SUB#: the forms, with the addresses
 
 
 if __name__ == "__main__":

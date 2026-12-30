@@ -10,6 +10,8 @@ Two ways to wire it:
       API_BASE_PATH     the stage prefix if the API uses a named stage, e.g. /prod (default none)
       REQUESTS_TABLE, OWNER_ENTITY_ID, SYSTEM_ENTITY_ID  optional, all three: where requests are kept, whose installation this
                         is, and the actor that logs them; without them the request routes answer 503
+      REGISTRY_TABLE, HASH_KEY_SECRET   optional, both: the registry and the key that addresses are hashed with. Without them the
+                        address lists cannot be changed: 503
       INTERMEDIARIES    optional: who handles the owner's messages, as name=vendor; name=vendor (limits.py)
       CLASSIFY_QUEUE_URL  optional: the queue the classify step reads; without it POST /trusted-sender/classify answers 503
 
@@ -40,7 +42,7 @@ import trusted_sender_service as tss
 from api_router import Deps, Operation, Router
 from dynamodb_store import DynamoDBStore
 from policy_stores import DynamoPolicyHeads, S3SpecStore
-from registry import Directory, DynamoItems
+from registry import Directory, DynamoItems, Registry, hash_key
 from representation_store import DynamoRepresentations
 
 OPERATIONS: list[Operation] = [*policy_routes.OPERATIONS, *classify_routes.OPERATIONS, *request_routes.OPERATIONS, *preference_routes.OPERATIONS,
@@ -77,7 +79,7 @@ def build_deps(*, ddb, s3, events_table: str, state_table: str, bucket: str, dic
                                         complaints=complaints.Complaints(events, states, directory),
                                         clock_ms=clock or (lambda: time.time_ns() // 1_000_000))
         seen = activity.Activity(service, events, dictionary, owner, system, clock or (lambda: time.time_ns() // 1_000_000), directory, desk)
-    return Deps(service=service, desk=desk, preferences=kept, activity=seen, limits=limited, specs=specs, heads=heads, log=log,
+    return Deps(service=service, desk=desk, preferences=kept, activity=seen, limits=limited, registry=registry, specs=specs, heads=heads, log=log,
                 reclassify=classify_routes.sqs_requester(sqs, classify_queue_url) if sqs and classify_queue_url else None)
 
 
@@ -96,6 +98,8 @@ def from_env() -> Router:  # pragma: no cover - needs AWS
                       classify_queue_url=os.environ.get("CLASSIFY_QUEUE_URL"),
                       requests_table=os.environ.get("REQUESTS_TABLE"), owner=os.environ.get("OWNER_ENTITY_ID"),
                       system=os.environ.get("SYSTEM_ENTITY_ID"), registry_table=os.environ.get("REGISTRY_TABLE"),
+                      registry=Registry(DynamoItems(boto3.client("dynamodb"), os.environ["REGISTRY_TABLE"]), hash_key(os.environ))
+                      if os.environ.get("REGISTRY_TABLE") and os.environ.get("HASH_KEY_SECRET") else None,
                       intermediaries=limits.parse_intermediaries(os.environ.get("INTERMEDIARIES", "")))
     return build_router(deps, os.environ.get("API_BASE_PATH", ""))
 

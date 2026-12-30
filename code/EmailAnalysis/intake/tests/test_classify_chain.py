@@ -74,8 +74,9 @@ class Chain(tcs.StepBase):
         sha = self.decision()["rulesSha256"]
         body = self.s3.get_object(Bucket=RULES, Key=f"rules/{sha}.json")["Body"].read()
         self.assertEqual(hashlib.sha256(body).hexdigest(), sha)
-        self.assertIn("blocked.test", body.decode())            # the archive holds the entries; the event holds only the hash
-        self.assertNotIn("blocked.test", json.dumps(self.decision()))
+        self.assertIn(self.registry.list_value("@blocked.test")[1:], body.decode())     # the archive holds the entries, and no address that can be read
+        for private in ("blocked.test", ALLOWED):
+            self.assertNotIn(private, body.decode() + json.dumps(self.decision()))
 
     def test_no_policy_holds_everything_it_cannot_block(self):
         self.send(ttc.signed(f"A <{ALLOWED}>", "example.org"))

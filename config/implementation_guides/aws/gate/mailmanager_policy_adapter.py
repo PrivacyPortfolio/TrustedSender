@@ -14,8 +14,7 @@ How the three policy kinds map:
                                            minimum TLS; DENY statements for refused IP ranges; the size limit
   handling   -> UpdateRuleSet              rule 1 copies EVERY message (WriteToS3, then PublishToSns, both CONTINUE);
                                            the rules after it act on blocked senders (Drop, or Bounce then Drop)
-  addresses  -> Register/DeregisterMember  the block list is an address list the rules refer to; only the difference
-                                           from what is there is sent
+  addresses  -> DeregisterMember           nobody is dropped by address: the block list that the rules refer to is kept empty
 
 What the gateway does NOT do, on purpose: classify, hold, or deliver. It stores and announces every message; this
 service judges it; delivery from S3 is a separate path (see the gate README's cutover checklist). So the 'allow' and
@@ -157,18 +156,14 @@ class AwsMailManagerAdapter(pa.PolicyAdapter):
 
     def _addresses(self, policy):
         list_id, _ = self._block_list()
-        have, want = set(self._members(list_id)), set(policy.block)
-        add, remove = sorted(want - have), sorted(have - want)
-        notes = []
-        if policy.allow or policy.hold:
-            notes.append("allow and hold lists have no edge effect on this gateway: it stores every message and delivery is withheld elsewhere")
-        if len(add) + len(remove) > MAX_MEMBER_CHANGES:
-            raise pa.PermanentError("too_many_changes")      # an import job is the right tool; not built
-        for address in add:
-            self._mm.register_member_to_address_list(AddressListId=list_id, Address=address)
-        for address in remove:
+        # The gate drops nobody by address: it cannot know who is a TrustedSender in good standing, and the lists hold hashes. Every message is
+        # stored, and the classify step blocks. What an earlier version put on the gate's list comes off.
+        old = sorted(self._members(list_id))
+        if len(old) > MAX_MEMBER_CHANGES:
+            raise pa.PermanentError("too_many_changes")      # empty the list by hand
+        for address in old:
             self._mm.deregister_member_from_address_list(AddressListId=list_id, Address=address)
-        return pa.ApplyResult("applied" if add or remove else "unchanged", tuple(notes))
+        return pa.ApplyResult("applied" if old else "unchanged", ("the lists have no effect at this gateway: it stores every message, and the classify step judges it",))
 
     # -------------------------------------------------------------- helpers
     def _block_list(self) -> tuple[str, str]:

@@ -49,11 +49,12 @@ class Installation:
         self.log = tss.MemoryStore()
         service = tss.TrustedSenderService(dictionary, self.log, None, roles)
         heads, specs = policy_stores.MemoryPolicyHeads(), policy_adapter.MemorySpecStore()
-        lists = carry_out.AddressLists(service, heads, specs, self.owner)
+        people = registry.Registry(registry.MemoryItems(), b"demo-key")
+        lists = carry_out.AddressLists(service, heads, specs, self.owner, people)
         desk = request_desk.RequestDesk(service, registry.MemoryItems(), self.owner, system, dictionary["requests"]["statuses"],
                                         carriers=dict.fromkeys(lists.ACTIONS, lists), clock_ms=service._clock)
         self.api = Router(request_routes.OPERATIONS, Deps(service, specs, heads, desk=desk))
-        self.read_lists = policy_lists.PolicyLists(heads, specs, self.owner)
+        self.read_lists = policy_lists.PolicyLists(heads, specs, self.owner, people.list_value)
         self.calls = 0
 
     def call(self, who, method, path, body=None):

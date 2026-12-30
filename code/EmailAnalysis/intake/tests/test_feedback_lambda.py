@@ -154,11 +154,12 @@ class Parameters(unittest.TestCase):
         self.assertEqual(set(self.run_it()), needed)
         self.assertNotIn(tfl.CAPTURE, self.screen.getvalue())
 
-    def test_the_stop_list_needs_both_stacks_or_neither(self):
-        self.stacks.update(p=({}, {"RegistryTableName": "registry"}), r=({}, {"AddressHashKeyArn": "arn:key"}))
-        with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()), contextlib.redirect_stdout(io.StringIO()):
-            self.fp.main([*self.ARGS, "--api-stack", "p", "--out", self.out], cfn=FakeCloudFormation(self.stacks))
-        self.ARGS = [*self.ARGS, "--api-stack", "p", "--registration-stack", "r"]
+    def test_the_stop_list_comes_with_the_api_stack(self):
+        self.stacks["p"] = ({}, {"RegistryTableName": "registry"})
+        self.ARGS = [*self.ARGS, "--api-stack", "p"]
+        with self.assertRaisesRegex(SystemExit, "stack p has no AddressHashKeyArn"):              # an older version of it
+            self.run_it()
+        self.stacks["p"][1]["AddressHashKeyArn"] = "arn:key"
         got = self.run_it()
         self.assertEqual((got["RegistryTableName"], got["AddressHashKeyArn"]), ("registry", "arn:key"))
 

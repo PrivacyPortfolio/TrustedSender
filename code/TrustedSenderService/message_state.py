@@ -6,7 +6,7 @@ the decision, and a keyed hash of the sender's address (registry.sender_key), no
 
 A phishing complaint (complaints.py) puts HOLD#<request>, then ENDED#<request> or CLOSED#<request>, with the message and also with
 SENDER#<that hash>, so that it counts for all mail from the address. If it ends, the decisions count again as they were made. Closed is
-block, and nothing here opens it. For a TrustedSender in good standing it is put with the message alone: their address is never held or closed.
+block. A person can open the address again (address_list.py), not the message. For a TrustedSender in good standing it is put with the message alone: their address is never held or closed.
 
 now() is one of
   allow | hold | block | restrict     the latest decision; hold also while a phishing complaint that counts for
@@ -78,8 +78,12 @@ class MessageStates:
         return next((row["request"] for row in self._items.query(place, "HOLD#") if row["request"] not in ended), None)
 
     def _closed(self, place):
-        rows = self._items.query(place, "CLOSED#")
-        return rows[0]["request"] if rows else None
+        reopened = {row["request"] for row in self._items.query(place, "REOPENED#")}
+        return next((row["request"] for row in self._items.query(place, "CLOSED#") if row["request"] not in reopened), None)
+
+    def reopen(self, sender: str, request_id: str) -> None:
+        """The address, and not the message that the complaint was about."""
+        self._items.put(*((f"SENDER#{sender}", f"{mark}#{request_id}", {"request": request_id}) for mark in ("ENDED", "REOPENED")))
 
     def complaint(self, received_id: str):
         """The request-id of a phishing complaint that holds this message, or None."""

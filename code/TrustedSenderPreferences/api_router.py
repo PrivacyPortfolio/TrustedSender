@@ -73,6 +73,7 @@ class Deps:
     preferences: object | None = None  # preferences.Preferences; None = not configured
     activity: object | None = None     # activity.Activity; None = not configured
     limits: object | None = None       # limits.Limits; None = not configured
+    registry: object | None = None     # registry.Registry, with the key that hashes addresses; None = not configured
 
 
 @dataclass(frozen=True)

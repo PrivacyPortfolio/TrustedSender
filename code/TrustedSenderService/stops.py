@@ -13,7 +13,7 @@ ended in another way: by ending the registration (unsubscribe.py, universal). Af
 they stop. Whoever marks a message as spam gets nothing more at all (maintainer), and nor does an address that does not exist or one
 that the owner stopped: those stops cover every message.
 
-A stop ends when the contact registers again and confirms the address, or when the owner in person resumes it (stop_list.py): somebody
+A stop ends when the contact registers again and confirms the address, or when the owner in person resumes it (address_list.py): somebody
 who contacted them. The owner's own stop ends only the second way.
 
 What is stored comes first and the event second. If the event could not be logged, the stop is in force all the same, and the next

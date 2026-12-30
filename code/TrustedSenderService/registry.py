@@ -5,7 +5,8 @@
 
 One Registry, two stores: MemoryItems for tests and examples, DynamoItems for one DynamoDB table
 (partition key `pk`, sort key `sk`). This table is separate from the event log: it changes over time and holds
-personal data. Phone numbers (+ and the country code) are kept only so that a request to stop can be honored; senders are looked
+personal data. An address is kept only as a keyed hash; the one place where it can be read is the form its contact sent in, because the
+Host has to be able to write to them. Phone numbers (+ and the country code) are kept only so that a request to stop can be honored; senders are looked
 up by email address. Changes are not yet recorded as events.
 """
 from __future__ import annotations
@@ -42,6 +43,7 @@ def normalize_email(address: str) -> str:
     return local + "@" + domain.encode("idna").decode("ascii")
 
 
+HASHED = re.compile(r"@?k\w*#[0-9a-f]{64}")          # what list_value() makes
 _PHONE = re.compile(r"\+[1-9][0-9]{6,14}")
 
 
@@ -175,9 +177,17 @@ class Registry:
 
     # -- addresses
     def _lookup_key(self, address):
-        kind, value = normalize(address)
-        digest = hmac.new(self.key, kind.encode() + b"\0" + value.encode(), hashlib.sha256).hexdigest()
-        return f"LOOKUP#{self.key_id}#{digest}"
+        return "LOOKUP#" + self._hash(*normalize(address))
+
+    def _hash(self, kind, value):
+        return f"{self.key_id}#" + hmac.new(self.key, kind.encode() + b"\0" + value.encode(), hashlib.sha256).hexdigest()
+
+    def list_value(self, value: str) -> str:
+        """An address or an @domain as a list keeps it: the keyed hash, with the @ in front for a domain. A hash stays as it is. A domain name is
+        easier to guess than an address, but without the key a guess cannot be tried."""
+        if HASHED.fullmatch(value):
+            return value
+        return "@" + self._hash("domain", value[1:].lower()) if value.startswith("@") else self.sender_key(value)
 
     def sender_key(self, address) -> str:
         """The same for every message from an address, and useless without the key. Unlike an identifier it needs no row, so asking for it
@@ -193,10 +203,10 @@ class Registry:
         if found:
             return found
         identifier_id = "idn_" + idmint._b32(secrets.token_bytes(16))
-        kind, value = normalize(address)
+        kind, _ = normalize(address)
         try:
             self.items.put((self._lookup_key(address), "-", {"identifier_id": identifier_id}),
-                           (f"IDN#{identifier_id}", "-", {"kind": kind, "value": value, "blocked": False}), new=True)
+                           (f"IDN#{identifier_id}", "-", {"kind": kind, "blocked": False}), new=True)
         except Exists:  # someone else created it first
             return self.find(address)
         return identifier_id
