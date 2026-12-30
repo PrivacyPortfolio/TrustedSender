@@ -32,9 +32,9 @@ class SendAndLog(unittest.TestCase):
         self.store, self.ses, self.entity = tss.MemoryStore(), FakeSes(), idmint.mint_entity_id()
         self.service = tss.TrustedSenderService(dictionary, self.store, None)
         self.adapter = ta.SesAdapter("us-east-1", "tls", ta.InMemoryStore(), client=self.ses,
-                                     capture_bcc="capture@example.test", is_suppressed=lambda a: False)
+                                     capture_bcc="capture@example.test")
         self.request = ta.SendRequest(task_id=TASK, message_id=MESSAGE, idempotency_key="k1", sender="a@example.org",
-                                      to=["b@example.test"], subject="s", text="t")
+                                      to=["b@example.test"], subject="s", text="t", cleared=frozenset(["b@example.test"]))
 
     def send(self):
         return sent_log.send_and_log(self.adapter, self.service, self.request, system_entity=self.entity, region="us-east-1")

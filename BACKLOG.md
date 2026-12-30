@@ -396,7 +396,7 @@ the owner.
     - The deployment: a template, `package_lambda.py`, a limits table. The registry table and hash key are those of `ts-registration`.
     - The pages: the first universal page and the general page need their `artifact-id`, and their schemas `artifactId` in place of `formVersion`.
       The general page needs a set of its own.
-    - Everything that sends to others has to go through `Unsubscribe.send`. Today nothing does: `send_one.py` sends to own domains only.
+    - News and other mail to others goes out through `Unsubscribe.send`, which adds the one-click link. Nothing does yet.
     - Check with a real message that SES signs both List-Unsubscribe headers, as RFC 8058 requires.
     - The universal page answers a little later when it has an email to send, which could show who is registered. Send from a queue.
     - A TrustedSender whose registration ended can still sign in to the API until the Host revokes the sign-in (`sign_ins.py`).
@@ -463,8 +463,8 @@ the owner.
     neither a release nor `AllowAddress` opens it. Any other complaint is recorded and answered. Left:
     - An investigation, audit or assessment is a process of its own, to be added on (maintainer). It is the only thing that could open an
       address again, apart from registering and confirming it (103).
-    - Whoever complained is reached through another channel or an intermediary, not at the closed address (maintainer). Nothing stops the Host's own
-      mail to it yet: that needs the stop list (`stops.py`), which goes by the address, and a complaint knows only its hash.
+    - Whoever complained is reached through another channel or an intermediary, not at the closed address (maintainer). The System sends nothing
+      there (104); there is no other channel yet.
     - To deploy: the classify step has to be updated with the API, because it notes who sent a message. One that was classified before has to be
       classified again before it can be reported.
     - It holds an address, not a domain or messages that look alike. A sender who changes the address gets past it.
@@ -482,8 +482,15 @@ the owner.
     - Mail sent for a TrustedSender by a service that signs with its own domain is held, because it looks like a forgery (67).
     - Nobody is told that a message was held. The registered contact has to hear of it, not at the address that may be forged, and be able to see
       a safe copy (maintainer).
-    - Whoever registers and confirms an address is in good standing under the `open` admission policy, also at an address that a complaint
-      closed. A Host that wants to look first needs an admission policy that waits for a person.
+    - Whoever registers and confirms an address is in good standing under the `open` admission policy. An address that a complaint closed gets no
+      confirm link (104), so its holder cannot register at all, not even if the complaint was a mistake: nothing opens it again yet (102).
+104. **One door out** (maintainer: matters most). Built, not deployed: `stops.Stops.allowed` checks every message for closed addresses, stops and
+    limits, and `transport_adapter.py`, the only code that calls the mail provider, refuses a recipient that was not checked. Left:
+    - A bounce or a complaint that the mail provider reports (`feedback_log.py`) does not stop the address. Somebody who marks the Host's mail as
+      spam gets the next one too.
+    - It cannot see what the Host sends with its own mail program. The provider's own suppression list would cover more, and is not filled.
+    - The preferences for outgoing mail (`channels`, `replies`, `phi-to-baa-holders`) are not asked here yet (98, 101).
+    - To deploy: `ts-registration` has a new parameter, `RequestsTableName`; `registration_setup.py` fills it in.
 
 ## API, authentication and policy
 

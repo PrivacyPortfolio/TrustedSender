@@ -1,6 +1,6 @@
 {
   "$comment": "Source of truth. Placeholder keys are GENERATED from this file by dictlint.py; never hand-edit a generated list. Semver: MINOR = additions, MAJOR = removal/rename/meaning change, PATCH = wording. Released keys are deprecated, never repurposed.",
-  "dictionaryVersion": "8.3.0",
+  "dictionaryVersion": "8.4.0",
   "budget": {
     "maxPlaceholderKeys": 96,
     "maxEventTypes": 32,
@@ -551,7 +551,7 @@
         "taskId",
         "templateId"
       ],
-      "meaning": "A message, or its copy to one recipient, was not sent. to-identifier = the recipient, by internal id. reason = suppressed | preference | no-agreement | not-templated | unconfirmed-address | unregistered-address | limit. preference = the registration.preferences name, when reason is preference. causeEventId = the event that explains it. It is a choice made before sending, never a delivery failure."
+      "meaning": "A message, or its copy to one recipient, was not sent. to-identifier = the recipient, by internal id. reason = suppressed | preference | no-agreement | not-templated | unconfirmed-address | unregistered-address | limit | closed. preference = the registration.preferences name, when reason is preference. closed = a phishing complaint closed the address. causeEventId = the event that explains it. It is a choice made before sending, never a delivery failure."
     }
   },
   "actions": {
@@ -1329,6 +1329,13 @@
         "replace principles",
         "replace registration.admission.$comment",
         "replace requests.whilePending"
+      ]
+    },
+    {
+      "version": "8.4.0",
+      "changes": [
+        "Merged withheld-closed.patch.json: 1 change(s).",
+        "replace events.SendWithheld.meaning"
       ]
     }
   ],

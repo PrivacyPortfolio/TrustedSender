@@ -57,7 +57,7 @@ class Template(unittest.TestCase):
         self.assertEqual(actions["ConfirmRole"], {"dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:Query", "secretsmanager:GetSecretValue",
                                                   "logs:CreateLogStream", "logs:PutLogEvents"})
         self.assertLess(actions["ConfirmRole"], actions["RegisterRole"])
-        self.assertEqual(actions["RegisterRole"] - actions["ConfirmRole"], {"dynamodb:UpdateItem", "dynamodb:DeleteItem", "ses:SendEmail", "ses:FromAddress"})   # the last is the condition
+        self.assertEqual(actions["RegisterRole"] - actions["ConfirmRole"], {"dynamodb:UpdateItem", "dynamodb:DeleteItem", "ses:SendEmail", "ses:FromAddress", "dynamodb:LeadingKeys"})   # the last two are conditions
         for name in ("RegisterRole", "ConfirmRole"):
             events = self.part(name).split("Sid: EventLogAddAndReadBack")[1].split("- Sid:")[0]
             self.assertIn("Action: [dynamodb:PutItem, dynamodb:GetItem]", events)
@@ -95,7 +95,7 @@ from moto import mock_aws
 import confirm_handler, dynamodb_store, registration_handler, registry
 with mock_aws():
     db = boto3.client("dynamodb")
-    dynamodb_store.create_table(db, "events"); registry.DynamoItems.create_table(db, "registry")
+    dynamodb_store.create_table(db, "events"); registry.DynamoItems.create_table(db, "registry"); registry.DynamoItems.create_table(db, "requests")
     for name in ("sends", "limits"):
         db.create_table(TableName=name, BillingMode="PAY_PER_REQUEST", AttributeDefinitions=[{"AttributeName": "pk", "AttributeType": "S"}],
                         KeySchema=[{"AttributeName": "pk", "KeyType": "HASH"}])
@@ -143,7 +143,7 @@ class Package(unittest.TestCase):
                 json.dump(payload, f)
             env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
             env.update(AWS_DEFAULT_REGION="us-east-1", AWS_ACCESS_KEY_ID="x", AWS_SECRET_ACCESS_KEY="x", DICTIONARY_PATH="dictionary.source.json",
-                       MANIFESTS_PATH=os.path.join("code", "data-dictionary", "manifests"), REGISTRY_TABLE="registry", EVENTS_TABLE="events", SEND_STORE_TABLE="sends",
+                       MANIFESTS_PATH=os.path.join("code", "data-dictionary", "manifests"), REGISTRY_TABLE="registry", REQUESTS_TABLE="requests", EVENTS_TABLE="events", SEND_STORE_TABLE="sends",
                        LIMITS_TABLE="limits", SYSTEM_ENTITY_ID="ent_" + "0" * 26, HASH_KEY_SECRET="key", ALLOWED_ORIGIN="https://www.host.example", CONFIRM_URL=SITE + "/registration-confirm.html",
                        HOST_VALUES=json.dumps(HOST), KNOWN_ARTIFACTS="", SENDER=HOST["CP_contact_email"], CAPTURE_BCC=CAPTURE, CONFIG_SET="tls", VISITOR_HOURLY="5", TOTAL_DAILY="9",
                        OURS=",".join(n for names in pl.REGISTRATION_MODULES.values() for n in names))
@@ -162,7 +162,7 @@ class FakeAws:
 
     def __init__(self):
         self.production, self.identities = True, [{"IdentityName": "host.example", "SendingEnabled": True}]
-        self.stacks = {"ts-api": ({}, {"RegistryTableName": "registry"}), "ts-events": ({}, {"EventsTableName": "events"}), "ts-send-store": ({}, {"SendStoreTableName": "sends"}),
+        self.stacks = {"ts-api": ({}, {"RegistryTableName": "registry", "RequestsTableName": "requests"}), "ts-events": ({}, {"EventsTableName": "events"}), "ts-send-store": ({}, {"SendStoreTableName": "sends"}),
                        "ts-sent-archive": ({"SystemEntityId": "ent_1"}, {}), "ts-capture": ({"CaptureAddress": CAPTURE}, {}),
                        "ts-feedback": ({"ConfigurationSetName": "tls", "AlarmTopicArn": "arn:topic"}, {})}
 

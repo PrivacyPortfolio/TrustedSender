@@ -73,11 +73,11 @@ def _known(payload, keys):
 class Unsubscribe:
     def __init__(self, registry, service, system_entity: str, send=None, *, one_click_url="https://example.invalid/unsubscribe",
                  confirm_url="https://example.invalid/confirm", host=None, clock=lambda: datetime.now(timezone.utc),
-                 manifests=os.path.join(HERE, "..", "data-dictionary", "manifests"), limits=None):
+                 manifests=os.path.join(HERE, "..", "data-dictionary", "manifests"), limits=None, states=None):
         """send(message): as for verification.py. Only universal() uses it. host: what the email says about the Host.
-        limits: a limits.Limits, asked before anything is sent."""
+        limits, states: as for stops.Stops, asked before anything is sent."""
         self.registry, self.items, self.service, self.system = registry, registry.items, service, system_entity
-        self.stops = stops.Stops(registry, service, system_entity, limits)
+        self.stops = stops.Stops(registry, service, system_entity, limits, states)
         self._send, self._one_click, self._confirm = send, one_click_url, confirm_url
         self._host, self._clock, self._manifests, self._tokens = host, clock, manifests, _Tokens(self.items)
 
@@ -159,7 +159,10 @@ class Unsubscribe:
             "R_resource_url": f"{self._confirm}#token={token}", "M_message_uuid": message_id, "M_message_type": manifest["message_type"]})
         self.items.put((f"UNIV#{ut.token_hash(token)}", "-", {"identifier_id": identifier, "ends": " ".join(ending),
                                                                "expires_at": _text(now + LIFETIME)}), new=True)
-        self._send({"to": address, "message_id": message_id, **message})
+        try:
+            self._send({"to": address, "message_id": message_id, **message})
+        except stops.Withheld:
+            return False
         self.items.put((f"IDN#{identifier}", "USENT", {"at": _text(now)}))
         self.stops.log("FormSubmitted", f"universal-unsubscribe:{ut.token_hash(token)}",
                        {"artifactId": payload["artifactId"]} if payload.get("artifactId") else {}, identifier=identifier)

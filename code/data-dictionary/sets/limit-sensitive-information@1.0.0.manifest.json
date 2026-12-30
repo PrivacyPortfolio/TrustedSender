@@ -52,8 +52,8 @@
     "limitForm": {
       "version": "1.0.0",
       "path": "code/TrustedSenderService/limit_form.py",
-      "artifact_id": "01a2c4fe-16f0-74ad-a5ab-857da6138f83",
-      "sha256": "de518fa08dc4b1cd813e15341242f52f9d73d6d9c53469859dab738cf731cdef"
+      "artifact_id": "01a2c8cb-c20f-794f-bd46-48b3023823b8",
+      "sha256": "a293f7095e579ca9ede3e516fd2a1d773e40c03f547a89a20c731a5ef70982ff"
     },
     "limits": {
       "version": "1.0.0",
@@ -62,10 +62,10 @@
       "sha256": "6cef5966c3b65bbb359be318ddc6b51480b890c63411e9af8f960e423e6e880f"
     },
     "dictionary": {
-      "version": "8.3.0",
+      "version": "8.4.0",
       "path": "code/data-dictionary/dictionary.source.json",
       "artifact_id": "01a2bef5-bb74-787e-89d2-74bb40907a9c",
-      "sha256": "a0685db9d0db214ab00bd840d74b4ef574df01478f5c7422d88ab41f4235071e"
+      "sha256": "0f711c0fd7fde1572b643adf13f0ccfa569a7edf047d22020a2f378ebb3487d0"
     }
   }
 }

@@ -18,6 +18,8 @@ import sys
 CODE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(CODE, "TrustedSenderService"))
 import idmint
+import limits
+import message_state
 import registration_intake
 import registry
 import transport_adapter
@@ -49,9 +51,11 @@ class Host:
         self.intake = registration_intake.Intake(self.registry, service, system)
         self.checks = verification.Verification(self.intake, self.mail.append, url=f"{SITE}/confirm")
         self.leave = unsubscribe.Unsubscribe(self.registry, service, system, self.mail.append, host=verification.MADE_UP_HOST,
-                                             one_click_url="https://api.host.example/unsubscribe/one-click", confirm_url=f"{SITE}/leave")
+                                             one_click_url="https://api.host.example/unsubscribe/one-click", confirm_url=f"{SITE}/leave",
+                                             limits=limits.Limits(service, registry.MemoryItems(), idmint.mint_entity_id(), system),
+                                             states=message_state.MessageStates(registry.MemoryItems()))
         self.adapter = transport_adapter.SesAdapter("us-east-1", "tls-required", transport_adapter.InMemoryStore(), client=self.ses,
-                                                    capture_bcc="capture@host.example", is_suppressed=lambda address: False)
+                                                    capture_bcc="capture@host.example")
 
     def _link(self):
         return re.search(r"#token=(\S+)", self.mail[-1]["text"]).group(1)

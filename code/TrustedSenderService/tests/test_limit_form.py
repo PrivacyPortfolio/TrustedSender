@@ -186,6 +186,15 @@ class TakingBack(Case):
         ask(SAM)
         self.assertEqual(len(self.outbox), 2)
 
+    def test_a_link_that_may_not_be_sent_shows_nobody_why(self):
+        import stops
+
+        def withheld(message):
+            raise stops.Withheld()
+        self.send()
+        self.form._send = withheld
+        self.assertEqual((self.send("withdraw"), self.held()), (200, True))
+
     def test_asking_changes_nothing_and_the_link_expires(self):
         self.send(), self.send("withdraw")
         self.assertTrue(self.held())

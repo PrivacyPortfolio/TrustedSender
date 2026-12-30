@@ -9,6 +9,7 @@ from datetime import datetime, timedelta, timezone
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # the code under test
 import idmint
 import limits
+import message_state
 import registration_intake as ri
 import registry as rg
 import test_registration_set as pages
@@ -49,10 +50,11 @@ class Case(unittest.TestCase):
         self.intake = ri.Intake(self.registry, self.service, self.system)
         self.checks = vf.Verification(self.intake, self.asked.append, url=SITE + "/registration-confirm.html", clock=lambda: self.now)
         self.leave = un.Unsubscribe(self.registry, self.service, self.system, self.outbox.append, one_click_url=API + "/one-click",
-                                    confirm_url=SITE + "/universal-unsubscribe-confirm.html", host=vf.MADE_UP_HOST, clock=lambda: self.now)
+                                    confirm_url=SITE + "/universal-unsubscribe-confirm.html", host=vf.MADE_UP_HOST, clock=lambda: self.now,
+                                    limits=limits.Limits(self.service, rg.MemoryItems(), idmint.mint_entity_id(), self.system),
+                                    states=message_state.MessageStates(rg.MemoryItems()))
         self.ses = Ses()
-        self.adapter = ta.SesAdapter("us-east-1", "tls", ta.InMemoryStore(), client=self.ses, capture_bcc="capture@host.example",
-                                     is_suppressed=lambda a: False)
+        self.adapter = ta.SesAdapter("us-east-1", "tls", ta.InMemoryStore(), client=self.ses, capture_bcc="capture@host.example")
 
     def register(self, address=PAT):
         payload = {"formType": "trusted-sender-registration", "artifactId": idmint.mint_event_id()[0], "contactName": "Pat", "contactEmail": address,
@@ -228,6 +230,15 @@ class Universal(Case):
         self.now += timedelta(minutes=11)
         self.http("POST", "/universal", self.ASK)
         self.assertEqual(len(self.outbox), 2)
+
+    def test_a_link_that_may_not_be_sent_shows_nobody_why(self):
+        self.register()
+
+        def withheld(message):
+            raise un.stops.Withheld()
+        self.leave._send = withheld
+        self.assertEqual(self.http("POST", "/universal", {"formType": "universal-unsubscribe", "contactEmail": PAT})["statusCode"], 200)
+        self.assertEqual([e for e in self.events("FormSubmitted") if e.get("identifier")], [])
 
     def test_a_missing_or_odd_page_id_stops_nobody_from_leaving(self):
         for n, more in enumerate(({}, {"artifactId": "x"}, {"artifactId": ["a"]}, {"artifactId": None})):

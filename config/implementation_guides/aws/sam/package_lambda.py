@@ -38,7 +38,7 @@ ARCHIVE_REQUIREMENTS = ["dkimpy", "dnspython"]
 FEEDBACK_MODULES = {INTAKE: ["feedback_log", "sns_intake"],
                     SERVICE: ["dynamodb_send_store", "dynamodb_store", "idmint", "sent_log", "transport_adapter", "trusted_sender_service"]}
 # What registration_handler and confirm_handler import. The email template and its manifest keep their places relative to each other.
-REGISTRATION_MODULES = {SERVICE: ["confirm_handler", "dynamodb_send_store", "dynamodb_store", "idmint", "registration_handler", "registration_intake",
+REGISTRATION_MODULES = {SERVICE: ["confirm_handler", "dynamodb_send_store", "dynamodb_store", "idmint", "message_state", "registration_handler", "registration_intake",
                                   "registry", "sent_log", "stops", "transport_adapter", "trusted_sender_service", "verification"],
                         os.path.join(REPO, "code", "TransFormeR"): ["form_render", "page_parts", "template_render"]}
 REGISTRATION_FILES = ["code/data-dictionary/manifests/template-registration-confirm-request@1.0.0.manifest.json",
