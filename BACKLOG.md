@@ -521,7 +521,13 @@ the owner.
       (`agentEndpoint` in the registration form) could carry it, once we fetch one safely.
     - Registering and leaving with an agent: the endpoints exist for the forms, and the agent calls the same ones.
     - Declare, correct and remove an address; say which of their own senders may write to the Host (90); who acts for them.
-    - What became of each of their messages and why, in general terms; which of the Host's rules concern them.
+    - What became of each message: `messages.py`, `message_routes.py`, for the addresses that they confirmed and share with nobody, since the
+      classify step notes whose mail it is. The four parts of step 4, approved (maintainer, 2026-12-31): this; a safe copy of a held message; a
+      signed-in person says that it was theirs and it is released at once, an agent asks the Host; a notice by email without a link, once a day
+      at most, that they can turn off (`message-notices`), and `CorrectRecord`. Built: `safe_copy.py`, `messages.may_confirm`, `request_desk.py`,
+      `notices.py` (an hourly part of the registration stack), and the dictionary (8.8.0, 8.9.0). `CorrectRecord` is a request that the Host answers and
+      then does by hand. Left: remember for a service that signs with its own domain that its mail was theirs (67); a second channel. To deploy, the API stack needs `MailBucket` and `GateKmsArn` for the copy.
+    - Which of the Host's rules concern them.
     - The bundler: datasets put together ahead of time for whoever is signed in, also as an answer to a request for information. The parts
       that read (activity, preferences, limits, addresses) all take (caller, Entity, TrustedSender), so that it can call them.
     - Sign-in, approved (maintainer, 2026-12-31): a person with a passkey, set up from the page that confirms their address; an agent with its
@@ -538,6 +544,11 @@ the owner.
       - Somebody who lost the mailbox too registers anew with another address, and the Host ends the old registration. Moving one to a new
         address does not exist. A suspended TrustedSender who lost the device has to write to the Host.
       - The copy of the email that the Host keeps holds the link. It works once and for an hour, and the Host can do anything anyway.
+
+## API, authentication and policy
+
+22. **Add one end-to-end example:** request, resulting event, response. The policy route can serve as it is.
+42. **Registration intake: deploy it.** Built in `code/TrustedSenderService/registration_intake.py`, in memory only.
     - Decide: acceptance waits until the contact address is verified, which differs from `form-payload-mapping.md`.
       Accepting at once would let anyone register another person's address as trusted. Confirm, then update the mapping.
     - To build: deploy the confirm page and `confirm_handler.py` (set the page's `data-endpoint` and the link URL; API

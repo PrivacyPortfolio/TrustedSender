@@ -8,6 +8,9 @@ A TrustedSender's LimitProcessing is an instruction about reaching itself, not a
 at once and then accepted, which here means in force. Only the TrustedSender can end it, by withdrawing it. The same action asked
 of a TrustedSender is a request like any other.
 
+A TrustedSender can ask for ReleaseMessage for a held message sent from an address of its own (messages.py). If the contact says so in person it
+is done at once; an agent's request goes to the owner like any other.
+
 A phishing complaint holds mail while it waits (complaints.py). An action about an event is checked against the event first (event_actions.py).
 
 Who is calling (Caller, worked out from the token and the roles held, never from the request):
@@ -34,6 +37,7 @@ from dataclasses import dataclass
 
 import carry_out
 import complaints
+import messages
 import permissions
 import trusted_sender_service as tss
 from registry import Exists
@@ -70,18 +74,19 @@ def _iso(ms: int) -> str:
 
 class RequestDesk:
     def __init__(self, service, items, owner: str, system: str, statuses: dict, *, decider=None, registry=None,
-                 answer_days: dict | None = None, carriers: dict | None = None, limits=None, offers=None, complaints=None, clock_ms):
+                 answer_days: dict | None = None, carriers: dict | None = None, limits=None, offers=None, complaints=None, mail=None, clock_ms):
         """owner, system: entity-ids. statuses: the dictionary's requests.statuses. decider: a permissions.Default, Permissions or
         Connected. registry: turns a trusted-sender-id into an entity; without it the owner's side cannot ask a TrustedSender.
         answer_days: {action: days} the owner allows for an answer; an action that is not named has no due date.
         carriers: {action: a carrier from carry_out.py}. limits: a limits.Limits; without it a limit waits for the owner.
-        offers: an event_actions.EventActions. complaints: a complaints.Complaints, which needs offers; without it a complaint is only recorded."""
+        offers: an event_actions.EventActions. complaints: a complaints.Complaints, which needs offers; without it a complaint is only recorded.
+        mail: a messages.Messages; without it no TrustedSender can ask to have a message released."""
         self._svc, self._items, self._owner = service, items, owner
         self._system = tss.Principal(system, "system")
         self._statuses, self._decider = statuses, decider or permissions.Default()
         self._registry, self._days, self._clock = registry, answer_days or {}, clock_ms
         self._carriers, self._limits = carriers or {}, limits
-        self._offers, self._complaints = offers, complaints
+        self._offers, self._complaints, self._mail = offers, complaints, mail
 
     @property
     def carried_out(self) -> set:
@@ -112,6 +117,11 @@ class RequestDesk:
         if not caller.may_write:
             raise Refused(403, "forbidden", "this role can read requests, not make them")
         other = self._other_side(caller, action, to)
+        if self._own_mail(caller.side, action):                        # before anything else is said about the message
+            try:
+                self._mail.check_release(caller.party, params["event_id"])
+            except messages.Refused as r:
+                raise Refused(r.status, r.code, r.message) from None
         if action in self._carriers:
             self._carried(self._carriers[action].check, action, params)
         about = self._carried(self._offers.check, action, params) if self._offers else None
@@ -128,7 +138,9 @@ class RequestDesk:
                 if stored["digest"] != digest:
                     raise Refused(409, "idempotency_conflict", "this Idempotency-Key was already used for a different request")
                 self._begin(logged["event_id"], stored)
-                if caller.side == "owner" and self._now(stored, self._steps(logged["event_id"]))[0] == "accepted":
+                if self._own_mail(caller.side, action) and self._now(stored, self._steps(logged["event_id"]))[0] == "open" and self._mail.may_confirm(caller.principal, caller.party):
+                    self._step(logged["event_id"], stored, "accepted", "owner", "rule", self._carriers[action].CONFIRMED)      # stopped before that
+                if (caller.side == "owner" or self._own_mail(caller.side, action)) and self._now(stored, self._steps(logged["event_id"]))[0] == "accepted":
                     self._finish(logged["event_id"], stored, caller.principal)      # begun, and stopped before it was done
                 if self._instructs(caller.side, action):
                     self._take_effect(logged["event_id"], stored)
@@ -166,9 +178,16 @@ class RequestDesk:
                 self._step(request_id, row, "accepted", "owner" if self._holds(row) else "nobody", by,       # decided; the system has to do it, not a person
                            None if caller.side == "owner" else "permission-" + answer.reason.split(":")[0])
                 self._finish(request_id, row, caller.principal)
+        elif answer.decision == permissions.YES and self._own_mail(caller.side, action):
+            self._step(request_id, row, "accepted", "owner", "rule", answer.reason)
+            self._finish(request_id, row, caller.principal)
         if self._instructs(caller.side, action):
             self._take_effect(request_id, row)
         return self._view(caller, request_id)
+
+    def _own_mail(self, side, action) -> bool:
+        """A TrustedSender asks to have a message released that was sent from its own address."""
+        return self._mail is not None and side == "counterparty" and action == "ReleaseMessage" and action in self._carriers
 
     def _instructs(self, side, action) -> bool:
         """Whether this takes effect without being asked of anyone."""
@@ -196,7 +215,7 @@ class RequestDesk:
         if caller.side in ("recipient", "counterparty"):
             if to is not None:
                 raise Refused(400, "invalid_request", "only the owner's side says who a request is to")
-            if action not in BETWEEN_PARTIES and not (caller.side == "recipient" and action in RECIPIENT_ONLY):
+            if action not in BETWEEN_PARTIES and not self._own_mail(caller.side, action) and not (caller.side == "recipient" and action in RECIPIENT_ONLY):
                 raise Refused(403, "action_not_allowed", "this action is not open to this caller")
             return None
         if action in OWN_SYSTEM:
@@ -221,6 +240,8 @@ class RequestDesk:
             return permissions.Answer(permissions.YES, "owner")
         if self._instructs(caller.side, action):
             return permissions.Answer(permissions.YES, "instruction")
+        if self._own_mail(caller.side, action) and self._mail.may_confirm(caller.principal, caller.party):
+            return permissions.Answer(permissions.YES, self._carriers[action].CONFIRMED)
         if caller.side in ("recipient", "counterparty") or (self._complains(action) and other is None):    # whoever complains, the owner decides
             return permissions.Answer(permissions.ASK, "asks-the-owner")
         if caller.principal.actor_type != "agent":                     # a person with a lesser role

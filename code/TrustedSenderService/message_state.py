@@ -8,6 +8,9 @@ A phishing complaint (complaints.py) puts HOLD#<request>, then ENDED#<request> o
 SENDER#<that hash>, so that it counts for all mail from the address. If it ends, the decisions count again as they were made. Closed is
 block. A person can open the address again (address_list.py), not the message. For a TrustedSender in good standing it is put with the message alone: their address is never held or closed.
 
+MAIL#<entity> -> the EmailReceived event-ids of the messages sent from a TrustedSender's address, for messages.py. NOTICE -> an entity, if something was held
+that it has to hear of (notices.py).
+
 now() is one of
   allow | hold | block | restrict     the latest decision; hold also while a phishing complaint that counts for
                                       the message waits, and block after it is done
@@ -65,6 +68,24 @@ class MessageStates:
             return BLOCK
         state = RELEASED if last["action"] == HOLD and self._items.get(f"MSG#{received_id}", "RELEASED") else last["action"]
         return HOLD if state in OPEN and any(self._held(place) for place in places) else state
+
+    # ------------------------------------------------------------------ whose mail it is
+    def belongs(self, received_id: str, entity: str) -> None:
+        """It was sent from an address of this TrustedSender's. Safe to repeat."""
+        self._items.put((f"MAIL#{entity}", received_id, {}))
+
+    def notice(self, entity: str, decision_id: str) -> None:
+        """There is something to tell this TrustedSender: notices.py. decision_id: the MessageClassified that held a message of theirs."""
+        row = self._items.get("NOTICE", entity)
+        if not row or row["decision"] < decision_id:                   # an event-id begins with its time: an older one is no news
+            self._items.put(("NOTICE", entity, {"decision": decision_id}))
+
+    def mail_of(self, entity: str, before: str | None, limit: int) -> list[str]:
+        """Newest first: an event-id begins with its time."""
+        return [row["sk"] for row in self._items.latest(f"MAIL#{entity}", before, limit)]
+
+    def is_mail_of(self, entity: str, received_id: str) -> bool:
+        return self._items.get(f"MAIL#{entity}", received_id) is not None
 
     # ------------------------------------------------------------------ phishing complaints
     @staticmethod

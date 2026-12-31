@@ -122,9 +122,9 @@ def handle_link(event, links, origin, log=lambda line: print(json.dumps(line)), 
     return _reply(200, origin, True)
 
 
-def ses_send(adapter, service, sender, system_entity, region, check):
+def ses_send(adapter, service, sender, system_entity, region, check, program=False):
     """send(message) for verification.py: through SES, with the capture copy, logged with the template it was made from. check: a stops.Stops.
-    Raises stops.Withheld if the address is closed."""
+    Raises stops.Withheld if the address is closed. program: nobody asked for this one, so a stop counts, and whether they are registered."""
     import sent_log
     import stops
     import transport_adapter as ta
@@ -132,7 +132,7 @@ def ses_send(adapter, service, sender, system_entity, region, check):
     def send(m):
         request = ta.SendRequest(task_id=str(uuid.uuid4()), message_id=m["message_id"], idempotency_key=f"registration|{m['message_id']}",
                                  sender=sender, to=[m["to"]], subject=m["subject"], text=m["text"], html=m["html"])
-        request = check.allowed(request, asked=True, template=m["template"], channel=adapter.channel, vendor=adapter.vendor)
+        request = check.allowed(request, asked=not program, program=program, template=m["template"], channel=adapter.channel, vendor=adapter.vendor)
         if request is None:
             raise stops.Withheld()
         sent, _ = sent_log.send_and_log(adapter, service, request, system_entity=system_entity, region=region, template=m["template"])

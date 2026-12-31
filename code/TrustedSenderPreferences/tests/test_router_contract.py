@@ -12,7 +12,7 @@ import sign_in
 
 YAML = os.path.join(s.HERE, "..", "trustedsender-preferences-api.yaml")
 # Operations the contract lists that another Lambda serves. Moving one into the router means deleting its line here.
-SERVED_ELSEWHERE = {("post", "/oauth/token"), *(("post", p) for p in sign_in.ROUTES), ("get", "/trusted-sender/status/{sender_email}")}
+SERVED_ELSEWHERE = {("post", "/oauth/token"), *(("post", p) for p in sign_in.ROUTES)}
 
 
 class ContractTests(unittest.TestCase):

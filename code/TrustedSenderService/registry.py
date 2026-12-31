@@ -87,6 +87,11 @@ class MemoryItems:
     def query(self, pk, prefix):
         return [dict(v) for (p, s), v in sorted(self.items.items()) if p == pk and s.startswith(prefix)]
 
+    def latest(self, pk, before, limit):
+        """Up to limit items, the last by sort key first, from the one before `before` on."""
+        found = sorted((s for p, s in self.items if p == pk and (before is None or s < before)), reverse=True)
+        return [dict(self.items[(pk, s)]) for s in found[:limit]]
+
     def put(self, *rows, new=False):
         """Write rows of (pk, sk, item) together. With new=True, none is written if any already exists."""
         if new and any((pk, sk) in self.items for pk, sk, _ in rows):
@@ -123,6 +128,14 @@ class DynamoItems:
             KeyConditionExpression="pk = :p AND begins_with(sk, :s)",
             ExpressionAttributeValues={":p": {"S": pk}, ":s": {"S": prefix}})
         return [self._plain(i) for page in pages for i in page["Items"]]
+
+    def latest(self, pk, before, limit):
+        condition, values = "pk = :p", {":p": {"S": pk}}
+        if before is not None:
+            condition, values = condition + " AND sk < :b", {**values, ":b": {"S": before}}
+        r = self.client.query(TableName=self.table, ConsistentRead=True, KeyConditionExpression=condition, ExpressionAttributeValues=values,
+                              ScanIndexForward=False, Limit=limit)
+        return [self._plain(i) for i in r["Items"]]
 
     def put(self, *rows, new=False):
         writes = []
@@ -374,18 +387,34 @@ class Registry:
             return Match("UnknownSender")
         if self.items.get(f"IDN#{identifier_id}", "-")["blocked"]:
             return Match("UnTrustedSender", identifier_id)
-        accepted = {}  # trusted-sender-id -> has this contact confirmed the address
-        for b in self._current(identifier_id, at or now()):
+        accepted = self._senders(identifier_id, at or now())
+        return Match("TrustedSender", identifier_id, self._only(accepted)) if accepted else Match("VisitingSender", identifier_id)
+
+    def _senders(self, identifier_id, at) -> dict:
+        """{trusted-sender-id: has this contact confirmed the address}, for those whose registration is accepted."""
+        accepted = {}
+        for b in self._current(identifier_id, at):
             if b["use"] != "sent-from" or _link_status(b) == "found":     # a found address is a guess, not a link to trust
                 continue
             tsid = self._accepted(b)
             if tsid:
                 accepted[tsid] = accepted.get(tsid, False) or _link_status(b) == "confirmed"
-        if not accepted:
-            return Match("VisitingSender", identifier_id)
-        # a shared address (an ESP, say) is trusted, but its verdicts are shown to nobody
-        visible = next(iter(accepted)) if len(accepted) == 1 and all(accepted.values()) else None
-        return Match("TrustedSender", identifier_id, visible)
+        return accepted
+
+    @staticmethod
+    def _only(accepted):
+        """A shared address (an ESP, say) is trusted, but what happens to its mail is shown to nobody."""
+        return next(iter(accepted)) if len(accepted) == 1 and all(accepted.values()) else None
+
+    def shown_to(self, address) -> str | None:
+        """The Entity that may see what became of mail from this address: the one TrustedSender who confirmed it, if nobody else has it. The Host's
+        own block does not count here, as it does not for in_good_standing."""
+        try:
+            identifier_id = self.find(address)
+        except ValueError:
+            return None
+        tsid = self._only(self._senders(identifier_id, now())) if identifier_id else None
+        return self._root(tsid)["entity_id"] if tsid else None
 
     def in_good_standing(self, address) -> bool:
         """Whether a TrustedSender whose registration is accepted has confirmed this address. Such an address is never locked out, so the

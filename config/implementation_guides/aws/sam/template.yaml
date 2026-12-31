@@ -185,6 +185,7 @@ Rules:
 Conditions:
   HasSite: !Not [!Equals [!Ref SiteOrigin, ""]]
   HasOtherSite: !And [!Condition HasSite, !Not [!Equals [!Ref OtherSiteOrigin, ""]]]
+  HasMail: !And [!Not [!Equals [!Ref MailBucket, ""]], !Not [!Equals [!Ref GateKmsArn, ""]]]
   HasPolicyKey: !Not [!Equals [!Ref PolicyKmsKeyArn, ""]]
   ApplierEnabled: !Equals [!Ref EnableApplier, "true"]
   ApplierReadsKey: !And [!Condition ApplierEnabled, !Condition HasPolicyKey]
@@ -377,7 +378,7 @@ Resources:
         AllowMethods: [GET, POST, PUT]
         AllowHeaders: [authorization, content-type, idempotency-key, if-match, if-none-match]
         MaxAge: 3600
-      # No path, query or client address: /trusted-sender/status/{sender_email} puts an address in the path.
+      # No path, query or client address: they hold ids.
       AccessLogSettings:
         DestinationArn: !GetAtt AccessLogs.Arn
         Format: >-
@@ -448,6 +449,21 @@ Resources:
               Action: kms:Decrypt
               Resource: !GetAtt AddressCopyKey.Arn
               Condition: {"Null": {"kms:EncryptionContext:trusted-sender": "false"}}
+            - !If
+              - HasMail
+              - Sid: HeldMailForASafeCopy          # messages.py shows its words to a person, and only while it is held
+                Effect: Allow
+                Action: [s3:GetObject, s3:GetObjectVersion]
+                Resource: !Sub "arn:${AWS::Partition}:s3:::${MailBucket}/${InboundPrefix}*"
+              - !Ref "AWS::NoValue"
+            - !If
+              - HasMail
+              - Sid: HeldMailKey
+                Effect: Allow
+                Action: kms:Decrypt
+                Resource: !Ref GateKmsArn
+                Condition: {StringEquals: {"kms:ViaService": !Sub "s3.${AWS::Region}.amazonaws.com"}}
+              - !Ref "AWS::NoValue"
             - Sid: PolicySpecs
               Effect: Allow
               Action: [s3:PutObject, s3:GetObject]

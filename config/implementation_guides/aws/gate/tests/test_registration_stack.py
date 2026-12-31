@@ -47,7 +47,7 @@ class Template(unittest.TestCase):
 
     def test_each_function_gets_exactly_the_variables_it_reads(self):
         service = pl.SERVICE
-        for name, file in (("RegisterFunction", "registration_handler"), ("ConfirmFunction", "confirm_handler")):
+        for name, file in (("RegisterFunction", "registration_handler"), ("ConfirmFunction", "confirm_handler"), ("NoticeFunction", "notice_handler")):
             source = read(service, file + ".py")
             wanted = set(re.findall(r'env(?:iron)?(?:\.get\(|\[)"([A-Z_]+)"', source)) - {"HASH_KEY"} | {"HASH_KEY_SECRET"}
             self.assertEqual(self.variables(name), wanted, name)
@@ -64,6 +64,16 @@ class Template(unittest.TestCase):
             self.assertIn("Action: [dynamodb:PutItem, dynamodb:GetItem]", events)
             self.assertIn("${EventsTableName}", events)
         self.assertIn('Condition: {StringEquals: {"ses:FromAddress": !Ref Sender}}', self.part("RegisterRole"))
+
+    def test_the_notice_function_runs_by_the_clock_alone_and_changes_only_its_own_notes(self):
+        role = self.part("NoticeRole")
+        keys = re.findall(r'LeadingKeys": (\[.+?\])', role)
+        self.assertEqual((len(keys), keys[1]), (2, '["NOTICED#*"]'))
+        self.assertIn("Action: [dynamodb:GetItem, dynamodb:Query]", role.split("Sid: Registry")[1].split("- Sid:")[0])
+        self.assertIn('Condition: {StringEquals: {"ses:FromAddress": !Ref Sender}}', role)
+        self.assertIn("ScheduleExpression: rate(1 hour)", self.part("NoticeSchedule"))
+        self.assertIn("ReservedConcurrentExecutions: 1", self.part("NoticeFunction"))
+        self.assertEqual(self.code.count("!Ref NoticeFunction"), 2)              # its schedule may call it, and the alarm watches it
 
     def test_the_hash_key_is_made_by_aws_and_outlives_the_stack(self):
         key = read(SAM, "template.yaml").split("\n  AddressHashKey:")[1].split("\n\n")[0]                # in the API stack: every part needs it
@@ -89,7 +99,7 @@ class Template(unittest.TestCase):
         self.assertRegex(self.code, r"ThrottlingRateLimit: \d+, ThrottlingBurstLimit: \d+")
 
     def test_a_function_that_was_not_called_does_not_silence_the_other_ones_errors(self):
-        self.assertIn("Expression: FILL(register, 0) + FILL(confirm, 0)", self.code)
+        self.assertIn("Expression: FILL(register, 0) + FILL(confirm, 0) + FILL(notice, 0)", self.code)
 
     def test_the_alarm_listens_for_what_the_handler_logs(self):
         [word] = re.findall(r'\$\.msg = "(\w+)"', self.code)

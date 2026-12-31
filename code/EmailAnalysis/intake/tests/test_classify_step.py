@@ -197,6 +197,41 @@ class DecisionTests(StepBase):
         self.assertEqual(ev["action"], "hold")  # not on the lists: the registry does not feed them yet (BACKLOG 19)
 
 
+class WhoseMailTests(StepBase):
+    """Only the one TrustedSender who confirmed the address sees what became of its mail, forged or not."""
+
+    def listed(self, *links, raw=None, block=False):
+        """links: (status of the registration, link status, use) for each TrustedSender that has the address. -> who has the message in their list"""
+        self.registry = reg.Registry(reg.MemoryItems(), key=b"k" * 32)
+        states = message_state.MessageStates(reg.MemoryItems())
+        people = []
+        for registration, link, use in links:
+            people.append(self.registry.add_trusted_sender(registration))
+            self.registry.bind(UNKNOWN, people[-1], added_by="contact", link_status=link, use=use)
+        if block:
+            self.registry.set_block(UNKNOWN)
+        eid, _ = self.receive(raw or ttc.signed(UNKNOWN, "unknown.test"))
+        step = self.step()
+        step._states = states
+        step.process(eid), step.process(eid)
+        got = [states.mail_of(self.registry.entity_of(p), None, 9) for p in people]
+        held = self.classified(step.process(eid))["evidence"]["action"] == "hold"
+        self.assertEqual([r["sk"] for r in states._items.query("NOTICE", "ent_")], [self.registry.entity_of(p) for p, g in zip(people, got) if g and held])
+        self.assertTrue(all(g in ([], [eid]) for g in got))
+        return [bool(g) for g in got]
+
+    def test_whose_it_is(self):
+        mine = ("accepted", "confirmed", "sent-from")
+        forged = b"From: " + UNKNOWN.encode() + b"\r\nSubject: x\r\n\r\nhello\r\n"
+        for name, links, kw, want in (("confirmed", [mine], {}, [True]), ("forged in their name", [mine], {"raw": forged}, [True]), ("the Host's block does not count", [mine], {"block": True}, [True]),
+                                      ("only claimed", [("accepted", "declared", "sent-from")], {}, [False]), ("found by the System", [("accepted", "found", "sent-from")], {}, [False]),
+                                      ("shared by two", [mine, mine], {}, [False, False]), ("confirmed by one and claimed by another", [mine, ("accepted", "declared", "sent-from")], {}, [False, False]),
+                                      ("a guess about somebody else hides nothing", [mine, ("accepted", "found", "sent-from")], {}, [True, False]),
+                                      ("not accepted yet", [("pending", "confirmed", "sent-from")], {}, [False]), ("suspended", [("suspended", "confirmed", "sent-from")], {}, [False]),
+                                      ("not an address they send from", [("accepted", "confirmed", "reply-to")], {}, [False])):
+            self.assertEqual(self.listed(*links, **kw), want, name)
+
+
 class ExplainabilityTests(StepBase):
     def test_the_rules_are_stored_under_the_hash_the_event_names(self):
         eid, _ = self.receive(ttc.signed(ALLOWED, "example.org"))

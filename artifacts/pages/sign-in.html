@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex">
 <title>Your record with {{CP_org_name}}</title>
 <meta name="x-dictionary-version" content="8.0.0">
-<meta name="x-artifact" content="01a2cbf3-46d1-727a-8809-d28e8f47772c">
+<meta name="x-artifact" content="01a2cc7c-7427-7b08-a4df-9effc07320cb">
 <meta name="x-origin-domain" content="{{CP_domain}}">
 <meta name="x-operator" content="{{CP_org_name}}">
 <meta name="x-contact" content="{{CP_contact_email}}">
@@ -40,6 +40,8 @@ button:disabled{opacity:.6;cursor:progress}
 .panel{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:clamp(1.1rem,4vw,2rem)}
 .panel p{margin:0 0 1rem}
 .panel p:last-child{margin-bottom:0}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;border:1px solid var(--line);border-radius:4px;padding:.75rem;margin:0}
+li button{margin:.5rem .5rem 0 0}
 h2{font-size:1.15rem;margin:1.75rem 0 .5rem}
 ul{margin:0;padding:0;list-style:none}
 li{padding:.5rem 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
@@ -56,10 +58,23 @@ li span{color:var(--muted);font-size:.875rem;display:block}
     <p><button type="button" id="in">Sign in</button> <button type="button" id="out" class="alt" hidden>Sign out</button></p>
     <p id="status" role="status"></p>
     <div id="mine" hidden>
+      <h2>Messages sent in your name</h2>
+      <ul id="messages"></ul>
+      <div id="copy" hidden>
+        <h2 id="copy-title">What it says</h2>
+        <p class="fine">Somebody else may have written this. Do not follow what it asks.</p>
+        <pre id="words"></pre>
+      </div>
       <h2>Your addresses</h2>
       <ul id="addresses"></ul>
       <h2>Latest activity</h2>
       <ul id="activity"></ul>
+      <form id="wrong">
+        <h2>Is something in your record wrong?</h2>
+        <p><label for="record-name">What is wrong</label><br><input id="record-name" required maxlength="200"></p>
+        <p><label for="correction">What it should be. Please leave out health information</label><br><input id="correction" required maxlength="1000"></p>
+        <p><button type="submit" class="alt">Ask for a correction</button></p>
+      </form>
     </div>
     <div id="renew" hidden>
       <p>Your link is ready. This sets up a sign-in on this device and ends any earlier one. For three days after that, no agent can be added.</p>
@@ -108,12 +123,66 @@ li span{color:var(--muted);font-size:.875rem;display:block}
     if (e.type !== "RecordAccessed") return e.type.replace(/([a-z])([A-Z])/g, "$1 $2") + (ev.toStatus ? ": " + ev.toStatus : ev.change ? ": " + ev.change : "");
     return (ev.readerSide === "host" ? host : "Your side") + " read " + (READ[ev.recordKind] || "a record") + (ev.readerType === "agent" ? ", by an agent" : "");
   }
+  var BECAME = {waiting: "Not decided yet", received: "Received", released: "Held, then let in", closed: "Not accepted"};
+  var WHY = {"not-confirmed": "Held: we could not confirm that it came from you", "under-complaint": "Held: a complaint about it is being looked at"};
+
+  function mail(items) {
+    list("messages", items.map(function (m) { return [BECAME[m.status] || WHY[m.reason] || "Held", when(m.receivedAt) + (m.messageId ? ", " + m.messageId : "")]; }), "None yet");
+    items.forEach(function (m, i) {
+      if (m.status !== "held") return;
+      var li = el("messages").children[i];
+      li.appendChild(button("Look at it", function () { return look(m); }));
+      if (m.reason === "not-confirmed") {
+        li.appendChild(button("That was us", function () { return ask(m, "ReleaseMessage", {event_id: m.messageEventId}, "Thank you. It was let in.", "We have asked " + host + " to let it in."); }));
+        li.appendChild(button("That was not us", function () { return ask(m, "FileComplaint", {about: "message", event_id: m.messageEventId, complaint: "phishing"}, "", "Thank you. It stays closed while " + host + " looks at it."); }));
+      }
+    });
+  }
+  function button(words, does) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.className = "alt";
+    b.textContent = words;
+    b.addEventListener("click", function () {
+      b.disabled = true;
+      say("");
+      does().catch(function (e) { say(SAYS[e.code] || "Something went wrong. Try again.", true); }).then(function () { b.disabled = false; });
+    });
+    return b;
+  }
+  function look(m) {
+    return api.call("GET", "/trusted-sender/messages/" + m.messageEventId + "/copy").then(function (c) {
+      el("words").textContent = "From: " + c.from + "\nSubject: " + c.subject + "\nDate: " + c.date + "\nAttachments: " + c.attachments + "\n\n" + c.text + (c.truncated ? "\n[cut here]" : "");
+      el("copy").hidden = false;
+    });
+  }
+  function ask(m, action, parameters, done, waits) {
+    // the same key for the same answer about the same message, so that pressing twice is answering once
+    return api.call("POST", "/trusted-sender/action", {action: action, parameters: parameters}, {"Idempotency-Key": action + "-" + m.messageEventId}).then(function (r) {
+      return api.call("GET", "/trusted-sender/messages?limit=20").then(function (got) {
+        mail(got.items);
+        el("copy").hidden = true;
+        say(r.status === "done" ? done : waits);
+      });
+    });
+  }
+  var asked = 0;
+  el("wrong").addEventListener("submit", function (event) {
+    event.preventDefault();
+    asked = asked || Date.now();                             // one key until it got through, so that a second try is the same request
+    api.call("POST", "/trusted-sender/action", {action: "CorrectRecord", parameters: {record: el("record-name").value.trim(), correction: el("correction").value.trim()}},
+             {"Idempotency-Key": "correct-" + asked}).then(function () {
+      asked = 0;
+      el("wrong").reset();
+      say("Thank you. " + host + " decides about it and answers here.");
+    }).catch(function (e) { say(SAYS[e.code] || "Something went wrong. Try again.", true); });
+  });
   function shown(isIn) {
     el("mine").hidden = !isIn;
     el("out").hidden = !isIn;
     el("in").hidden = isIn;
     if (isIn) el("lost").hidden = true;
-    if (!isIn) { list("addresses", [], ""); list("activity", [], ""); }          // nothing stays behind on a shared screen
+    if (!isIn) { list("addresses", [], ""); list("activity", [], ""); list("messages", [], ""); el("words").textContent = ""; el("copy").hidden = true; }          // nothing stays behind on a shared screen
   }
 
   // The ticket from the email. It leaves the address bar at once, and nothing happens until the button is pressed: mail scanners open links.
@@ -157,10 +226,11 @@ li span{color:var(--muted);font-size:.875rem;display:block}
     el("in").disabled = true;
     say("");
     api.signIn().then(function () {
-      return Promise.all([api.call("GET", "/trusted-sender/addresses"), api.call("GET", "/trusted-sender/activity?limit=20")]);
+      return Promise.all([api.call("GET", "/trusted-sender/addresses"), api.call("GET", "/trusted-sender/activity?limit=20"), api.call("GET", "/trusted-sender/messages?limit=20")]);
     }).then(function (got) {
       list("addresses", got[0].addresses.map(function (a) { return [a.address || "An address we cannot show", (HOW[a.linkStatus] || a.linkStatus) + ", since " + when(a.since)]; }), "None");
       list("activity", got[1].items.map(function (e) { return [told(e), when(e.recorded_at)]; }), "Nothing yet");
+      mail(got[2].items);
       shown(true);
     }).catch(function (e) {
       if (api) api.signOut();

@@ -99,6 +99,7 @@ class Releases:
     Only a message that is held can be released. For a blocked one, allow the address and have the message classified again."""
     ACTIONS = ("ReleaseMessage",)
     needs = "release-message"
+    CONFIRMED = "confirmed-by-sender"
 
     def __init__(self, service, events, states, owner: str, system: str):
         """events: the event store, to read the EmailReceived. states: a message_state.MessageStates."""
@@ -132,9 +133,14 @@ class Releases:
         if found is None:
             return None
         received, held = found
+        # a TrustedSender in person said that it was theirs (messages.py). They decide that for themselves, so it is in their activity
+        theirs = self.needs not in self._svc.held_decisions(principal, self._owner)
+        if theirs and not (principal.actor_type == "human" and self._states.is_mail_of(principal.entity_id, received_id)):
+            raise NotDone(403, "forbidden", "no role held for this Entity allows this")
         event_id = self._svc.process_event({
-            "type": "MessageReleased", "idempotency_key": f"request:{request_id}:release:{held['event_id']}", **_signed(principal), "acted_for": self._owner,
-            "evidence": {"emailReceivedEventId": received_id, "classifiedEventId": held["event_id"], "requestEventId": request_id},
+            "type": "MessageReleased", "idempotency_key": f"request:{request_id}:release:{held['event_id']}", **_signed(principal),
+            "acted_for": principal.entity_id if theirs else self._owner,
+            "evidence": {"emailReceivedEventId": received_id, "classifiedEventId": held["event_id"], "requestEventId": request_id, **({"reasonCode": self.CONFIRMED} if theirs else {})},
             **{k: received[k] for k in ("workflow", "program") if k in received}}, principal=principal)["event_id"]
         self._states.released(received_id, event_id)
         return event_id

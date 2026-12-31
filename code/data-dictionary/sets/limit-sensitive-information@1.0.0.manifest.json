@@ -62,10 +62,10 @@
       "sha256": "a68a064d879f4a2247a35be70e4fe56911f3d00cfb3bd4b33afb0a7184905ded"
     },
     "dictionary": {
-      "version": "8.7.0",
+      "version": "8.9.0",
       "path": "code/data-dictionary/dictionary.source.json",
       "artifact_id": "01a2bef5-bb74-787e-89d2-74bb40907a9c",
-      "sha256": "83b677f3cee37b82b65d81347780393fe1aaa037c79adb5c9b20c4a8b23cec25"
+      "sha256": "b4aab8d9672b2b6a7b9b1bfe63cb2b6ea9438784ef192171e83e66126a256073"
     }
   }
 }

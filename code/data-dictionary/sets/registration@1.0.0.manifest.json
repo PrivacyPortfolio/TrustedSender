@@ -33,8 +33,8 @@
     "handler": {
       "version": "1.0.0",
       "path": "code/TrustedSenderService/registration_handler.py",
-      "artifact_id": "01a2cbf2-eb20-7ed3-8968-8d4ccbaa76fe",
-      "sha256": "af3eef50f6ff071ea920904054a3e76224c3661d96d2bbbb2d3484e20b3fa5f3"
+      "artifact_id": "01a2cc7c-740b-730e-ad75-06de39cdb18c",
+      "sha256": "7781918b2f6315d48b3031b1ea6bcfd3709615cba1f7b95f69e80e580da4f75d"
     },
     "intake": {
       "version": "1.0.0",
@@ -80,10 +80,10 @@
       "sha256": "3d1cbce1e310d481dc03e0fedd92607d1407d10fca368ab29aa409a74d6dd8cf"
     },
     "dictionary": {
-      "version": "8.7.0",
+      "version": "8.9.0",
       "path": "code/data-dictionary/dictionary.source.json",
       "artifact_id": "01a2bef5-bb74-787e-89d2-74bb40907a9c",
-      "sha256": "83b677f3cee37b82b65d81347780393fe1aaa037c79adb5c9b20c4a8b23cec25"
+      "sha256": "b4aab8d9672b2b6a7b9b1bfe63cb2b6ea9438784ef192171e83e66126a256073"
     },
     "signInScript": {
       "version": "1.0.0",

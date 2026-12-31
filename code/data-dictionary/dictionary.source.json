@@ -1,6 +1,6 @@
 {
   "$comment": "Source of truth. Placeholder keys are GENERATED from this file by dictlint.py; never hand-edit a generated list. Semver: MINOR = additions, MAJOR = removal/rename/meaning change, PATCH = wording. Released keys are deprecated, never repurposed.",
-  "dictionaryVersion": "8.7.0",
+  "dictionaryVersion": "8.9.0",
   "budget": {
     "maxPlaceholderKeys": 96,
     "maxEventTypes": 32,
@@ -492,7 +492,7 @@
         "requestEventId",
         "reasonCode"
       ],
-      "meaning": "A held message was let through. classifiedEventId = the MessageClassified it overrides, which is never edited. requestEventId = the request that led to it, if any. It covers only mail addressed to the Entity acted for. Releasing is not delivering: MessageDelivered records whether the mailbox server took it."
+      "meaning": "A held message was let through. classifiedEventId = the MessageClassified it overrides, which is never edited. requestEventId = the request that led to it, if any. reasonCode = confirmed-by-sender when the TrustedSender whose address it was sent from said, signed in and in person, that it was theirs; the Entity acted for is then that TrustedSender. Absent when the owner's side decided: then it covers only mail addressed to the Entity acted for. Releasing is not delivering: MessageDelivered records whether the mailbox server took it."
     },
     "MessageDelivered": {
       "logType": "message.delivered",
@@ -655,7 +655,8 @@
         "discriminator": {
           "action": "NotifyContact"
         }
-      }
+      },
+      "description": "Tell a TrustedSender's registered contact, in a message from a template, that something concerns them. change = what happened, such as message-held."
     },
     "SendMessage": {
       "params": [
@@ -822,7 +823,7 @@
           "action": "ReleaseMessage"
         }
       },
-      "description": "Let a held message through. event_id = its EmailReceived event."
+      "description": "Let a held message through. event_id = its EmailReceived event. A TrustedSender can use it for a held message sent from an address that it confirmed as its own."
     },
     "RequestDeletion": {
       "params": [
@@ -1377,6 +1378,23 @@
         "add events.ClientChanged.publicEvidence",
         "replace events.ClientChanged.meaning",
         "add events.RepresentativeChanged.publicEvidence"
+      ]
+    },
+    {
+      "version": "8.8.0",
+      "changes": [
+        "Merged message-status.patch.json: 4 change(s).",
+        "add registration.preferences.message-notices",
+        "replace events.MessageReleased.meaning",
+        "replace actions.ReleaseMessage.description",
+        "add actions.NotifyContact.description"
+      ]
+    },
+    {
+      "version": "8.9.0",
+      "changes": [
+        "Merged confirmed-release.patch.json: 1 change(s).",
+        "replace events.MessageReleased.meaning"
       ]
     }
   ],
@@ -2297,6 +2315,14 @@
       "channels": {
         "meaning": "the channels they accept being reached on: at least one, from the channels that the forms offer (Party.channel_preferences). A stop always wins over this choice, and accepting a channel is not consent to marketing messages on it. Leaving altogether is the universal unsubscribe, not an empty list",
         "values": "list of channels",
+        "untilSet": "not set"
+      },
+      "message-notices": {
+        "meaning": "whether they get a notice at their registered address when a message sent in their name is held. It has no link and says nothing about the message. The owner's own setting is to send it, once a day at most",
+        "values": [
+          "yes",
+          "no"
+        ],
         "untilSet": "not set"
       }
     }

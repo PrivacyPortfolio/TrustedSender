@@ -239,6 +239,13 @@ class TemplateAgreesWithCodeTests(unittest.TestCase):
         for route in sign_in.ROUTES:
             self.assertIn(f'"POST {route}": {{ThrottlingRateLimit: !Ref TokenRateLimit', self.text)
 
+    def test_the_api_can_read_the_stored_mail_and_only_that(self):
+        api = self._function("ApiFunction")
+        part = api.split("Sid: HeldMailForASafeCopy")[1].split("- Sid: PolicySpecs")[0]
+        self.assertEqual(re.findall(r"Action: (.+)", part), ["[s3:GetObject, s3:GetObjectVersion]", "kms:Decrypt"])
+        self.assertEqual(re.findall(r"Resource: (.+)", part), ['!Sub "arn:${AWS::Partition}:s3:::${MailBucket}/${InboundPrefix}*"', "!Ref GateKmsArn"])
+        self.assertEqual(api.count("MailBucket"), 1)
+
     def test_the_authorizer_is_told_where_registrations_are_and_sees_only_whether_they_stand(self):
         part = self._function("AuthorizerFunction")
         self.assertIn("REGISTRY_TABLE: !Ref RegistryTable", part)
