@@ -36,7 +36,7 @@ const input = JSON.parse(require('fs').readFileSync(0, 'utf8'));
   if (input.script) dom.window.eval(input.script);
   for (const [name, value] of Object.entries(input.set || {})) {
     const choice = d.querySelector(`input[type=radio][name="${name}"][value="${value}"]`);
-    if (choice) choice.click(); else d.querySelector(`[name="${name}"]`).value = value;
+    if (choice) choice.click(); else (d.querySelector(`[name="${name}"]`) || d.getElementById(name)).value = value;
   }
   if (input.submit) d.querySelector(input.submit).requestSubmit();
   for (const css of [].concat(input.click || [])) {

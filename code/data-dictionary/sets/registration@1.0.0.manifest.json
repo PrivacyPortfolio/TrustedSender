@@ -33,8 +33,8 @@
     "handler": {
       "version": "1.0.0",
       "path": "code/TrustedSenderService/registration_handler.py",
-      "artifact_id": "01a2c94a-681e-7c42-9643-fe2c6f7a9035",
-      "sha256": "95cd693a5c9aed53c308dea091ed55a25a26a745b2555de5d77f0f4eb509ea73"
+      "artifact_id": "01a2cbf2-eb20-7ed3-8968-8d4ccbaa76fe",
+      "sha256": "af3eef50f6ff071ea920904054a3e76224c3661d96d2bbbb2d3484e20b3fa5f3"
     },
     "intake": {
       "version": "1.0.0",
@@ -89,8 +89,8 @@
       "version": "1.0.0",
       "path": "code/TransFormeR/passkey_sign_in.js",
       "servedAs": "passkey_sign_in.js",
-      "artifact_id": "01a2cb9d-6d24-734d-be32-482cfdac71f7",
-      "sha256": "5c7b3b7c354aaa24642f2d16812de6c8bd1bbfae1b1713e5bb16c33ede4b6eac"
+      "artifact_id": "01a2cbf2-eb21-7149-a050-d127c7609905",
+      "sha256": "5d1300d0d50ddfcd8ab59a40d82de295bad4a592378283b1cf5e859917e9d657"
     }
   }
 }

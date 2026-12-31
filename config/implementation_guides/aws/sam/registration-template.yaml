@@ -15,6 +15,11 @@ Parameters:
     Type: String
     AllowedPattern: '^https://[^\s"<>]+$'
     Description: The address of the confirm page
+  SignInUrl:
+    Type: String
+    Default: ""
+    AllowedPattern: '^(https://[^\s"<>#]+)?$'
+    Description: A screen that takes a ticket and sets up a sign-in, such as sign-in.html. Empty where nobody signs in.
   HostValues:
     Type: String
     Description: JSON with the Host's name, domain and contact address, for the email
@@ -186,6 +191,7 @@ Resources:
           ADDRESS_COPY_KEY: !Ref AddressCopyKeyArn
           ALLOWED_ORIGIN: !Ref SiteOrigin
           CONFIRM_URL: !Ref ConfirmUrl
+          SIGN_IN_URL: !Ref SignInUrl
           HOST_VALUES: !Ref HostValues
           KNOWN_ARTIFACTS: !Ref KnownArtifacts
           SENDER: !Ref Sender
@@ -249,6 +255,14 @@ Resources:
       AuthorizationType: NONE              # anyone may register
       Target: !Sub "integrations/${RegisterIntegration}"
 
+  SignInLinkRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref PublicApi
+      RouteKey: POST /registrations/sign-in-link
+      AuthorizationType: NONE              # anyone may ask; the answer says nothing and the link goes to the registered address
+      Target: !Sub "integrations/${RegisterIntegration}"
+
   ConfirmRoute:
     Type: AWS::ApiGatewayV2::Route
     Properties:
@@ -272,6 +286,14 @@ Resources:
       FunctionName: !Ref RegisterFunction
       Principal: apigateway.amazonaws.com
       SourceArn: !Sub "arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${PublicApi}/*/POST/registrations"
+
+  SignInLinkPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref RegisterFunction
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub "arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${PublicApi}/*/POST/registrations/sign-in-link"
 
   ConfirmPermission:
     Type: AWS::Lambda::Permission
@@ -331,4 +353,5 @@ Resources:
 
 Outputs:
   RegistrationEndpoint: {Value: !Sub "${PublicApi.ApiEndpoint}/registrations", Description: For the registration page}
+  SignInLinkEndpoint: {Value: !Sub "${PublicApi.ApiEndpoint}/registrations/sign-in-link", Description: For a screen that signs in}
   ConfirmEndpoint: {Value: !Sub "${PublicApi.ApiEndpoint}/registrations/confirm", Description: For the confirm page}

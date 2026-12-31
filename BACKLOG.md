@@ -532,15 +532,12 @@ the owner.
       server, `passkey_sign_in.js` in the browser, tried with a made-up device only. No screen is part of it (maintainer: no portal, and
       signing in is not tied to one): the confirmation page offers to set it up, `sign-in.html` is an example, and any other screen on a site
       of the Host's needs the script alone. To deploy: `--site` in `api_parameters.py`, and settle the passkeys' domain first, because a change
-      makes everybody set up again. A registration that ends stops new sign-ins; a token given before lasts up to ten minutes more.
-
-## API, authentication and policy
-
-18. **`/trusted-sender/status/{sender_email}` is in the contract and not served.** It puts an email address in the URL, where logs keep it;
-    decide whether to drop it in favor of a list of linked addresses. `/unsubscribe` and its form-vendor schema are gone from
-    the contract (maintainer); an unsubscribe is not a request to the API at all (96).
-22. **Add one end-to-end example:** request, resulting event, response. The policy route can serve as it is.
-42. **Registration intake: deploy it.** Built in `code/TrustedSenderService/registration_intake.py`, in memory only.
+      makes everybody set up again.
+      A lost sign-in: `sign_in_link.py`, and the hold in `oauth_clients.HOLD_MS`. Left:
+      - Whatever changes an address or who the contact is has to ask `held_until_ms` first, as `agents.py` does.
+      - Somebody who lost the mailbox too registers anew with another address, and the Host ends the old registration. Moving one to a new
+        address does not exist. A suspended TrustedSender who lost the device has to write to the Host.
+      - The copy of the email that the Host keeps holds the link. It works once and for an hour, and the Host can do anything anyway.
     - Decide: acceptance waits until the contact address is verified, which differs from `form-payload-mapping.md`.
       Accepting at once would let anyone register another person's address as trusted. Confirm, then update the mapping.
     - To build: deploy the confirm page and `confirm_handler.py` (set the page's `data-endpoint` and the link URL; API

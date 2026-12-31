@@ -93,7 +93,8 @@ class Base(unittest.TestCase):
         return self.post("/sign-in/finish", credential=device.answer(self.post("/sign-in/start")[1], **kw))
 
     def allowed(self, token):
-        return authorizer.authorize("Bearer " + token, clients=self.clients, jwks=[self.signer.public_jwk()], issuer=ISSUER, audience=AUDIENCE, now_s=self.now)
+        return authorizer.authorize("Bearer " + token, clients=self.clients, jwks=[self.signer.public_jwk()], issuer=ISSUER, audience=AUDIENCE, now_s=self.now,
+                                    people=rg.Directory(self.people.items))
 
     def events(self):
         return [e for e in self.log._events.values() if e["type"] == "ClientChanged"]
@@ -174,6 +175,65 @@ class SettingUp(Base):
             self.assertEqual(self.set_up(device), self.REFUSED)
         self.assertIsNone(self.clients.get(self.entity))
         self.assertEqual(self.events(), [])
+
+
+class Recovering(Base):
+    def setUp(self):
+        super().setUp()
+        self.old, self.new = Device(), Device()
+        self.set_up(self.old)
+
+    def recover(self, device=None):
+        return self.set_up(device or self.new, self.s.tickets.make(self.ts, again=True))
+
+    def test_the_new_one_works_and_every_earlier_one_and_its_tokens_end(self):
+        token = self.sign_in(self.old)[1]["access_token"]
+        self.now += 5
+        self.assertEqual(self.recover(), (200, {"ok": True}))
+        self.assertEqual(self.sign_in(self.old), self.REFUSED)
+        self.assertEqual(self.allowed(token), (None, "before_recovery"))
+        fresh = self.sign_in(self.new)[1]["access_token"]
+        self.assertEqual(self.allowed(fresh)[1], "ok")
+        self.now += 5
+        self.recover(Device())
+        self.assertEqual(self.sign_in(self.new), self.REFUSED)
+
+    def test_they_see_it_and_a_hold_begins(self):
+        self.assertEqual(self.clients.get(self.entity).held_until_ms(), 0)
+        self.recover()
+        self.assertEqual([e["evidence"]["change"] for e in self.events()], ["onboarded", "recovered"])
+        self.assertEqual(self.clients.get(self.entity).held_until_ms(), self.now * 1000 + 3 * 86_400_000)
+
+    def test_somebody_who_never_had_one_is_not_held(self):
+        other = self.people.add_trusted_sender("accepted")
+        self.assertEqual(self.set_up(self.new, self.s.tickets.make(other, again=True))[0], 200)
+        self.assertEqual(self.clients.get(self.people.entity_of(other)).held_until_ms(), 0)
+
+    def test_the_ticket_from_confirming_still_replaces_nothing(self):
+        self.assertEqual(self.set_up(self.new), self.REFUSED)
+        self.assertEqual(self.sign_in(self.old)[0], 200)
+
+    def test_two_at_the_same_time(self):
+        real = self.clients.save
+
+        def behind(client):
+            real(self.clients.get(self.entity))
+            real(client)
+        self.clients.save = behind
+        self.assertEqual(self.recover(), self.REFUSED)
+        self.assertEqual(self.sign_in(self.old)[0], 200)
+
+    def test_a_registration_that_ends_ends_tokens_already_given(self):
+        token = self.sign_in(self.old)[1]["access_token"]
+        self.people.set_status(self.ts, "suspended")
+        self.assertEqual(self.allowed(token)[0]["standing"], "suspended")
+        self.people.set_status(self.ts, "revoked")
+        self.assertEqual(self.allowed(token), (None, "registration_not_active"))
+
+
+class RecoveringOnDynamo(Recovering):
+    def stores(self):
+        return OnDynamo.stores(self)
 
 
 class NoOneSite(Base):
@@ -316,6 +376,13 @@ class AsDeployed(unittest.TestCase):
             post("/sign-in/setup/finish", ticket=ticket, credential=device.make(post("/sign-in/setup/start", ticket=ticket)))
             token = post("/sign-in/finish", credential=device.answer(post("/sign-in/start")))["access_token"]
         jwks = [ot.KmsSigner(kms, key).public_jwk()]
+        env.update(TOKEN_PUBLIC_JWKS=json.dumps(jwks))
+        with mock.patch.dict(os.environ, env), mock.patch.object(authorizer, "_cached", None):
+            asked = {"headers": {"Authorization": "Bearer " + token}}
+            self.assertTrue(authorizer.handler(asked)["isAuthorized"])
+            whose = people.registration_of(authorizer.handler(asked)["context"]["entity_id"])
+            people.set_status(whose, "revoked")
+            self.assertEqual(authorizer.handler(asked), {"isAuthorized": False})
         self.assertEqual(authorizer.authorize("Bearer " + token, clients=oc.DynamoClientStore(db, "state"), jwks=jwks, issuer=ISSUER, audience=AUDIENCE)[1], "ok")
 
 

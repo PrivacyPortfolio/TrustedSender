@@ -8,7 +8,9 @@ POST {...} from the Host's site, without a sign-in, so each step proves somethin
 
 A ticket comes from confirming the registered address (verification.py), so whoever sets up a passkey has just shown that they read its mail.
 It works once, for half an hour, and only while there is no passkey: with one, a ticket would let whoever reads the mailbox in beside its owner.
-Giving a lost sign-in again is a step of its own, with rules of its own (BACKLOG 107).
+A ticket that was asked for by mail (sign_in_link.py) does replace it. Then every earlier passkey and token of theirs ends, it is logged as
+recovered, and for three days no agent can be added or allowed more (agents.py): whoever took over a mailbox gets no lasting hold, and the
+owner of it has time to notice. Removing an agent stays possible.
 
 The person acts as their own Entity, which holds the owner role for itself and for nobody else. A registration that is pending or ended gets
 no token; a suspended one does. This never touches mail: whoever cannot sign in is still let through.
@@ -54,17 +56,18 @@ class SignIns:
 
     # ------------------------------------------------------------------ setting up
     def _may_set_up(self, ticket):
-        tsid = self.tickets.whose(ticket)
+        row = self.tickets.row(ticket)
+        tsid = row["trusted_sender_id"]
         if self._registry.status(tsid) != "accepted":
             raise Refused("registration")
         entity = self._registry.entity_of(tsid)
         client = self._clients.get(entity)
-        if client is not None:
+        if client is not None and not row.get("again"):
             raise Refused("already_set_up")
-        return tsid, entity
+        return tsid, entity, client
 
     def setup_start(self, ticket) -> dict:
-        tsid, entity = self._may_set_up(ticket)
+        tsid, entity, _ = self._may_set_up(ticket)
         options = webauthn.generate_registration_options(
             rp_id=self._site, rp_name=self._site, user_id=entity.encode(), user_name=f"TrustedSender {tsid[-6:]}",      # no address on the device
             challenge=self._challenge(f"setup:{_hash(ticket)}"),
@@ -73,22 +76,25 @@ class SignIns:
         return json.loads(webauthn.options_to_json(options))
 
     def setup_finish(self, ticket, credential) -> dict:
-        tsid, entity = self._may_set_up(ticket)
+        _, entity, before = self._may_set_up(ticket)
         challenge = self._answered(credential, f"setup:{_hash(ticket)}")
         made = self._checked(webauthn.verify_registration_response, credential=credential, expected_challenge=challenge)
         name = bytes_to_base64url(made.credential_id)
-        client = Client(entity_id=entity, acted_for=entity, actor_type="human", status="active", scopes=list(SCOPES), created_at_ms=int(self._now() * 1000),
-                        passkeys={name: {"public_key": bytes_to_base64url(made.credential_public_key), "sign_count": made.sign_count,
-                                         "added_at_ms": int(self._now() * 1000), "revoked_at_ms": None}})
+        now = int(self._now() * 1000)
+        client = before or Client(entity_id=entity, acted_for=entity, actor_type="human", status="active", scopes=list(SCOPES), created_at_ms=now)
+        for passkey in client.passkeys.values():
+            passkey["revoked_at_ms"] = passkey["revoked_at_ms"] or now
+        client.recovered_at_ms = now if before else None
+        client.passkeys[name] = {"public_key": bytes_to_base64url(made.credential_public_key), "sign_count": made.sign_count, "added_at_ms": now, "revoked_at_ms": None}
         self.tickets.use(ticket)
         # logged first: there is never a sign-in that nobody can see. acted_for is the TrustedSender, so it is in their activity
         self._svc.process_event({"type": "ClientChanged", "idempotency_key": f"sign-in-setup:{_hash(ticket)}", "actor_type": "system",
                                  "actor": self._system.entity_id, "acted_for": entity, "subject": entity,
-                                 "evidence": {"change": "onboarded", "clientId": entity, "keyId": _hash(name)[:16], "scopes": sorted(SCOPES)}}, principal=self._system)
+                                 "evidence": {"change": "recovered" if before else "onboarded", "clientId": entity, "keyId": _hash(name)[:16], "scopes": sorted(SCOPES)}}, principal=self._system)
         try:
-            self._clients.create(client)
-        except ClientExists:
-            raise Refused("already_set_up") from None
+            self._clients.save(client) if before else self._clients.create(client)
+        except (ClientExists, StaleClient):
+            raise Refused("at_the_same_time") from None
         return {"ok": True}
 
     # ------------------------------------------------------------------ signing in

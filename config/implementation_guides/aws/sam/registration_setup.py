@@ -29,6 +29,7 @@ QUESTIONS = {"CP_org_name": "The name people know you by: ", "CP_domain": "Your 
              "CP_contact_email": "The address for questions, which the email also comes from: "}
 PAGES = {"registration": "RegistrationEndpoint", "registration-confirm": "ConfirmEndpoint"}
 SCRIPTS = [os.path.join(REPO, "code", "TransFormeR", name) for name in ("generic_form_submission_handler.js", "passkey_sign_in.js")]
+ASKS = "data-ask-link"                              # sign-in.html: where to ask for a link after losing a device
 SIGNS_IN = ("registration-confirm", "sign-in")      # the pages that also need the address of the API, if it takes a passkey
 # parameter: (stack option, 0 = its parameters or 1 = its outputs, the name there)
 SOURCES = {"RegistryTableName": ("api", 1, "RegistryTableName"), "RequestsTableName": ("api", 1, "RequestsTableName"), "AddressHashKeyArn": ("api", 1, "AddressHashKeyArn"),
@@ -82,7 +83,8 @@ def work_out(cfn, stacks: dict, site: str, host: dict) -> dict:
             raise SystemExit(f"stack {stacks[name]} has no {there}: is it deployed, and is that its name?")
     with open(os.path.join(DATA, "sets", "registration@1.0.0.manifest.json"), encoding="utf-8") as f:
         page = json.load(f)["members"]["page"]["artifact_id"]
-    return {**out, "SiteOrigin": origin, "ConfirmUrl": folder + "/registration-confirm.html", "HostValues": json.dumps(host, separators=(",", ":")),
+    return {**out, "SiteOrigin": origin, "ConfirmUrl": folder + "/registration-confirm.html",
+            "SignInUrl": folder + "/sign-in.html" if found["api"][0].get("SiteOrigin") else "", "HostValues": json.dumps(host, separators=(",", ":")),
             "Sender": host["CP_contact_email"], "KnownArtifacts": page, "AlarmTopicArn": found["feedback"][0].get("AlarmTopicArn", "")}
 
 
@@ -125,6 +127,8 @@ def make_pages(cfn, stack: str, folder: str, api_stack: str = "ts-api") -> list:
             page = template_render.with_endpoint(page, deployed[1][output])
         if base and name in SIGNS_IN:
             page = template_render.with_endpoint(page, base, "data-sign-in")
+        if name == "sign-in" and "SignInLinkEndpoint" in deployed[1]:
+            page = template_render.with_endpoint(page, deployed[1]["SignInLinkEndpoint"], ASKS)
         written.append(os.path.join(target, name + ".html"))
         with open(written[-1], "w", encoding="utf-8", newline="") as f:
             f.write(page)

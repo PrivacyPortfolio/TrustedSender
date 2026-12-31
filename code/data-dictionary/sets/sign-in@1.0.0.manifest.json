@@ -8,27 +8,39 @@
       "version": "1.0.0",
       "path": "code/TransFormeR/passkey_sign_in.js",
       "servedAs": "passkey_sign_in.js",
-      "artifact_id": "01a2cb9d-6d24-734d-be32-482cfdac71f7",
-      "sha256": "5c7b3b7c354aaa24642f2d16812de6c8bd1bbfae1b1713e5bb16c33ede4b6eac"
+      "artifact_id": "01a2cbf2-eb21-7149-a050-d127c7609905",
+      "sha256": "5d1300d0d50ddfcd8ab59a40d82de295bad4a592378283b1cf5e859917e9d657"
     },
     "server": {
       "version": "1.0.0",
       "path": "code/TrustedSenderService/sign_in.py",
-      "artifact_id": "01a2cb9d-6d81-7e7c-bc95-497114930cf0",
-      "sha256": "3891c276088df45e95287271195f12b17a24518194b5db0ca95a73c8701d7f0c"
+      "artifact_id": "01a2cbf2-eb3e-797d-9ffc-bda214bf727f",
+      "sha256": "39ec7ab253f47ca3d56dbca462b72ee6e4701ccf39d5593e53563ffd8a2c2ee0"
     },
     "tickets": {
       "version": "1.0.0",
       "path": "code/TrustedSenderService/sign_in_tickets.py",
-      "artifact_id": "01a2cb9d-6d81-7e7c-bc95-49720fc53808",
-      "sha256": "afe891f9d290a600b8a0b200fcaab9b1e05ae0edf1b70bea7bc07960aefe7520"
+      "artifact_id": "01a2cbf2-eb3f-7279-9eb6-f7c2f6af4cac",
+      "sha256": "63c2def437c5366ec446e68459485c52a37fc9486b03071e4ba5d97844edf51c"
     },
     "examplePage": {
       "version": "1.0.0",
       "path": "artifacts/pages/sign-in.html",
       "servedAs": "sign-in.html",
-      "artifact_id": "01a2cb9f-8a71-7607-b3f2-4f938328f63e",
-      "sha256": "2dc722876b8a9eba8345e6e1da2fb6c59bc5076864ba30e1df3dd9e2c002cd27"
+      "artifact_id": "01a2cbf3-46d1-727a-8809-d28e8f47772c",
+      "sha256": "bf65426fa3b2839644538032935a9d7fb7d3769fd2daa951be947d9b5297bccb"
+    },
+    "link": {
+      "version": "1.0.0",
+      "path": "code/TrustedSenderService/sign_in_link.py",
+      "artifact_id": "01a2cbf2-eb3f-7279-9eb6-f7c339922a80",
+      "sha256": "f182f639f99efd8a1ade37c7af5f6d1dd4633b4a99c3c5d0c71cabfef9e39ad2"
+    },
+    "linkTemplate": {
+      "version": "1.0.0",
+      "path": "artifacts/templates/sign-in-link-request.html",
+      "artifact_id": "01a2cbf2-eb3f-7279-9eb6-f7c37e868964",
+      "sha256": "fc9498f1d683d8b8c6cbe0b4b3b9a5e00e479f74d26d034b8ae0f2f1a12cc325"
     }
   }
 }

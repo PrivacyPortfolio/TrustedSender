@@ -9,7 +9,9 @@ its id. From then on the agent gets its tokens at /oauth/token by itself (oauth_
 
 Only a person decides this, for the Entity they signed in for, and never beyond what they hold themselves: no level reaches the Host's mail
 policy, and neither role may add anybody. The Host in person approves the Host's agents in the same way. Each change is logged twice where the
-party it concerns sees it: RepresentativeChanged by the person, ClientChanged by the System. Nothing works that is not listed first."""
+party it concerns sees it: RepresentativeChanged by the person, ClientChanged by the System. Nothing works that is not listed first.
+
+For three days after a lost sign-in was given again (sign_in.py) no agent can be approved or allowed more. Less, and removing one, always works."""
 import idmint
 import trusted_sender_service as tss
 from oauth_clients import Client, StaleClient
@@ -63,6 +65,12 @@ class Agents:
         if "manage-representatives" not in self._svc.held_decisions(principal, entity):
             raise Refused(403, "forbidden", "no role held for this Entity allows this")
 
+    def _not_just_recovered(self, principal):
+        client = self._clients.get(principal.entity_id)
+        until = client.held_until_ms() if client else 0
+        if self._now() < until:
+            raise Refused(403, "recently_recovered", f"this sign-in was given again a short while ago. Until {tss._iso(until)} no agent can be approved or allowed more")
+
     def approve(self, principal, entity: str, key, access: str = "read", name: str = "") -> dict:
         self._decides(principal, entity)
         if not isinstance(access, str) or access not in LEVELS:
@@ -81,6 +89,7 @@ class Agents:
                 if self._access(client) != access:
                     raise Refused(409, "already_approved", "this key is already approved with another access: change that instead")
                 return self._shown(row, client)                        # asked twice: one agent
+        self._not_just_recovered(principal)
         if sum(1 for _, client in rows if client and client.status != "revoked") >= MAX_AGENTS:
             raise Refused(409, "too_many_agents", f"up to {MAX_AGENTS} agents: remove one first")
         begun = next((row for row, client in rows if row["kid"] == kid and client is None), None)
@@ -120,6 +129,8 @@ class Agents:
         elif now == "none":
             raise Refused(409, "removed", "this agent was removed. Approve it again to have it back")
         elif now != access:
+            if access == "manage":
+                self._not_just_recovered(principal)
             role, scopes = LEVELS[access]
             self._log(principal, entity, agent, f"{access}:{client.version}", role, "role-changed", "scopes-changed", kid, scopes)
             self._hold(agent, entity, role)

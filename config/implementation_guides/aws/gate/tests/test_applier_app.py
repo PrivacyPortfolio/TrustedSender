@@ -239,6 +239,12 @@ class TemplateAgreesWithCodeTests(unittest.TestCase):
         for route in sign_in.ROUTES:
             self.assertIn(f'"POST {route}": {{ThrottlingRateLimit: !Ref TokenRateLimit', self.text)
 
+    def test_the_authorizer_is_told_where_registrations_are_and_sees_only_whether_they_stand(self):
+        part = self._function("AuthorizerFunction")
+        self.assertIn("REGISTRY_TABLE: !Ref RegistryTable", part)
+        self.assertEqual(re.findall(r'LeadingKeys": (\[.+?\])', part), ['["TS#*", "ENT#*"]'])
+        self.assertEqual(set(re.findall(r"dynamodb:[A-Z]\w+Item|dynamodb:Query", part)), {"dynamodb:GetItem"})
+
     def test_only_the_hosts_site_may_call_from_a_browser(self):
         cors = self.text.split("CorsConfiguration:")[1].split("AccessLogSettings")[0]
         origins = re.search(r"AllowOrigins: .*\n((?: +- .+\n)+)", cors).group(1)              # items, not one !If or !Ref: SAM would drop the methods and headers

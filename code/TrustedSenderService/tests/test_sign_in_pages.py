@@ -6,13 +6,14 @@ import test_registration_set as pages  # it puts the code under test on the path
 import test_sign_in as base
 import sign_in
 
-API, SITE = "https://api.host.example", base.SITE
+API, SITE, ASK = "https://api.host.example", base.SITE, "https://register.host.example/registrations/sign-in-link"
 SCRIPT = pages.read("code", "TransFormeR", "passkey_sign_in.js")
 
 
 def made(name):
     page = pages.vf.template_render.render(*pages.vf.template_render.load(pages.os.path.join(pages.MANIFESTS, f"page-{name}@1.0.0.manifest.json")), host=pages.vf.MADE_UP_HOST)
-    return pages.vf.template_render.with_endpoint(page, API, "data-sign-in")
+    page = pages.vf.template_render.with_endpoint(page, API, "data-sign-in")
+    return pages.vf.template_render.with_endpoint(page, ASK, "data-ask-link") if name == "sign-in" else page
 
 
 def ok(body, status=200):
@@ -58,6 +59,27 @@ class Pages(base.Base):
 
     def lines(self, seen):
         return " | ".join(seen["lines"])
+
+    def test_from_a_lost_device_to_a_new_one(self):
+        old, new = base.Device(), base.Device()
+        self.set_up(old)
+        asked = pages.browse(html=made("sign-in"), url=SITE + "/sign-in.html", script=SCRIPT, set={"email": " ann@shop.example "}, submit="#lost", answers=[ok({"ok": True})], device={})
+        self.assertEqual([(s["url"], json.loads(s["body"])) for s in asked["sent"]], [(ASK, {"email": "ann@shop.example"})])
+        self.assertIn("If this address is registered, a link is on its way. It works for one hour.", asked["shown"])
+        ticket = self.s.tickets.make(self.ts, again=True)
+        link = {"html": made("sign-in"), "url": f"{SITE}/sign-in.html#ticket={ticket}", "script": SCRIPT}
+        opened = pages.browse(**link, answers=[], device={})
+        self.assertEqual(opened["sent"], [])                                       # a mail scanner opens it, and nothing happens
+        self.assertNotIn("ticket", opened["address"])
+        self.assertNotIn("Sign in", opened["shown"])
+        options = self.post("/sign-in/setup/start", ticket=ticket)[1]
+        seen = pages.browse(**link, click="#setup", answers=[ok(options), ok({"ok": True})], device={"create": new.make(options)})
+        self.assertIn("Done. You can sign in with this device now.", seen["shown"])
+        self.assertEqual(sign_in.handle(as_event(seen["sent"][1]), self.s)["statusCode"], 200)
+        self.assertEqual((self.sign_in(old), self.sign_in(new)[0]), (self.REFUSED, 200))
+        late = pages.browse(**link, click="#setup", answers=[ok({"error": "sign_in_failed"}, 401)], device={})
+        self.assertIn("This link has expired or was already used. Ask for a new one.", late["shown"])
+        self.assertIn("Send me a link", late["shown"])
 
     def test_what_somebody_typed_is_shown_as_text(self):
         device = base.Device()

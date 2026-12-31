@@ -602,6 +602,7 @@ Resources:
           TOKEN_ISSUER: !Ref TokenIssuer
           TOKEN_AUDIENCE: !Ref TokenAudience
           TOKEN_PUBLIC_JWKS: !Ref TokenPublicJwks
+          REGISTRY_TABLE: !Ref RegistryTable
       Policies:
         - Version: "2012-10-17"
           Statement:
@@ -609,6 +610,11 @@ Resources:
               Effect: Allow
               Action: dynamodb:GetItem
               Resource: !GetAtt StateTable.Arn
+            - Sid: StandingOfARegistration
+              Effect: Allow
+              Action: dynamodb:GetItem
+              Resource: !GetAtt RegistryTable.Arn
+              Condition: {"ForAllValues:StringLike": {"dynamodb:LeadingKeys": ["TS#*", "ENT#*"]}, "Null": {"dynamodb:LeadingKeys": "false"}}
 
   # ---- Mail-policy applier (optional) -----------------------------------------------------------------------------------
   # MailPolicyChanged in the event log -> stream -> ApplierFunction -> Mail Manager, then MailPolicyApplied in the log.

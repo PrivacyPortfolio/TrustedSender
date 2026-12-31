@@ -1,5 +1,5 @@
-"""sign_in_tickets: what lets somebody who has just confirmed their registered address set up a sign-in (sign_in.py). It works once, for half
-an hour. A module of its own, because the registration Lambda makes them and has no library for passkeys."""
+"""sign_in_tickets: what lets somebody who reads the mail of their registered address set up a sign-in (sign_in.py). It works once. The one from
+confirming the address lasts half an hour; one that was asked for by mail (sign_in_link.py) may also replace a sign-in that was lost. A module of its own, because the registration Lambda makes them and has no library for passkeys."""
 import hashlib
 import secrets
 import time
@@ -23,16 +23,20 @@ class Tickets:
     def __init__(self, items, clock=time.time):
         self._items, self._now = items, clock
 
-    def make(self, tsid: str) -> str:
+    def make(self, tsid: str, again: bool = False, seconds: int = LIFETIME_S) -> str:
+        """again: it may replace a sign-in that is already there."""
         ticket = secrets.token_urlsafe(32)
-        self._items.put((f"SIGNIN#{digest(ticket)}", "-", {"trusted_sender_id": tsid, "expires_at": str(int(self._now()) + LIFETIME_S)}), new=True)
+        self._items.put((f"SIGNIN#{digest(ticket)}", "-", {"trusted_sender_id": tsid, "again": again, "expires_at": str(int(self._now()) + seconds)}), new=True)
         return ticket
 
     def whose(self, ticket) -> str:
+        return self.row(ticket)["trusted_sender_id"]
+
+    def row(self, ticket) -> dict:
         row = self._items.get(f"SIGNIN#{digest(str(ticket))}", "-")
         if not row or self._now() >= int(row["expires_at"]) or self._items.get(f"SIGNIN#{digest(str(ticket))}", "USED"):
             raise Refused("ticket")
-        return row["trusted_sender_id"]
+        return row
 
     def use(self, ticket) -> None:
         try:

@@ -101,8 +101,8 @@ def post_status(req, desk, caller) -> Response:
 
 
 OPERATIONS = [
-    Operation("submitAction", "POST", "/trusted-sender/action", "preferences:write", post_action),
+    Operation("submitAction", "POST", "/trusted-sender/action", "preferences:write", post_action, while_suspended=True),
     Operation("listRequests", "GET", "/trusted-sender/requests", "preferences:read", list_requests),
     Operation("getRequest", "GET", "/trusted-sender/requests/{request_id}", "preferences:read", get_request),
-    Operation("answerRequest", "POST", "/trusted-sender/requests/{request_id}/status", "preferences:write", post_status),
+    Operation("answerRequest", "POST", "/trusted-sender/requests/{request_id}/status", "preferences:write", post_status, while_suspended=True),
 ]

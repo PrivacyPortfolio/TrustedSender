@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex">
 <title>Your record with {{CP_org_name}}</title>
 <meta name="x-dictionary-version" content="8.0.0">
-<meta name="x-artifact" content="01a2cb9f-8a71-7607-b3f2-4f938328f63e">
+<meta name="x-artifact" content="01a2cbf3-46d1-727a-8809-d28e8f47772c">
 <meta name="x-origin-domain" content="{{CP_domain}}">
 <meta name="x-operator" content="{{CP_org_name}}">
 <meta name="x-contact" content="{{CP_contact_email}}">
@@ -28,6 +28,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:400 1rem/1.55 var(--san
 main{max-width:40rem;margin:0 auto}
 h1{font-size:clamp(1.7rem,5vw,2.3rem);line-height:1.15;font-weight:600;margin:0 0 .75rem;letter-spacing:-.01em}
 .lede{color:var(--muted);margin:0 0 2rem;max-width:60ch}
+input{font:inherit;padding:.5rem;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--ink);width:100%;max-width:24rem}
 input:focus-visible,textarea:focus-visible,button:focus-visible,.choice:has(input:focus-visible){outline:3px solid var(--accent);outline-offset:2px}
 [hidden]{display:none!important}
 .err{color:var(--err);font-size:.875rem;margin:.35rem 0 0}
@@ -47,8 +48,8 @@ li span{color:var(--muted);font-size:.875rem;display:block}
 </head>
 <body>
 <!-- One screen for signing in, and only an example: everything it does is in passkey_sign_in.js, which any other screen can use instead.
-     data-sign-in: the API's address. Empty until it is deployed. -->
-<main id="record" data-sign-in="">
+     data-sign-in: the API's address. data-ask-link: where to ask for a new link. Each is empty until it is deployed. -->
+<main id="record" data-sign-in="" data-ask-link="">
   <h1>Your record</h1>
   <p class="lede">What {{CP_org_name}} keeps about you as a TrustedSender, and who has read it.</p>
   <div class="panel">
@@ -60,6 +61,15 @@ li span{color:var(--muted);font-size:.875rem;display:block}
       <h2>Latest activity</h2>
       <ul id="activity"></ul>
     </div>
+    <div id="renew" hidden>
+      <p>Your link is ready. This sets up a sign-in on this device and ends any earlier one. For three days after that, no agent can be added.</p>
+      <p><button type="button" id="setup">Set up sign-in</button></p>
+    </div>
+    <form id="lost" hidden>
+      <h2>Lost your device, or never set this up?</h2>
+      <p><label for="email">Your registered email address</label><br><input id="email" type="email" autocomplete="email" required maxlength="254"></p>
+      <p><button type="submit" class="alt">Send me a link</button></p>
+    </form>
     <p class="fine">Is something wrong? Write to {{CP_contact_email}}.</p>
   </div>
   <noscript><p class="err">Turn on JavaScript to sign in.</p></noscript>
@@ -72,7 +82,7 @@ li span{color:var(--muted);font-size:.875rem;display:block}
   var base = el("record").dataset.signIn;
   var api = null, host = document.querySelector('meta[name="x-operator"]').content;
   var SAYS = {unsupported: "This browser cannot use a passkey. Try a newer one, or your phone.", cancelled: "You were not signed in. Try again when you are ready.",
-              refused: "That did not work. If you have not set up a sign-in, use the link from your registration email.",
+              refused: "That did not work. If you have not set up a sign-in, ask for a link below.", too_many: "Too many tries. Please try again later.",
               signed_out: "You are signed out. Sign in again.", unreachable: "We could not reach the server. Try again."};
   var READ = {"event-feed": "your activity", "registered-addresses": "your addresses", "message": "a message"};
   var HOW = {found: "found by us", declared: "not confirmed yet", confirmed: "confirmed"};
@@ -102,11 +112,47 @@ li span{color:var(--muted);font-size:.875rem;display:block}
     el("mine").hidden = !isIn;
     el("out").hidden = !isIn;
     el("in").hidden = isIn;
+    if (isIn) el("lost").hidden = true;
     if (!isIn) { list("addresses", [], ""); list("activity", [], ""); }          // nothing stays behind on a shared screen
   }
 
+  // The ticket from the email. It leaves the address bar at once, and nothing happens until the button is pressed: mail scanners open links.
+  var ticket = new URLSearchParams(location.hash.slice(1)).get("ticket");
+  if (ticket) {
+    history.replaceState(null, "", location.pathname);
+    el("renew").hidden = false;
+    el("in").hidden = true;
+  }
+  el("lost").hidden = !!ticket || !el("record").dataset.askLink;
+  function made() { return base && window.TrustedSenderSignIn && window.TrustedSenderSignIn(base); }
+
+  el("setup").addEventListener("click", function () {
+    api = made();
+    if (!api) return say("Signing in is not available yet.", true);
+    el("setup").disabled = true;
+    say("");
+    api.setUp(ticket).then(function () {
+      el("renew").hidden = true;
+      el("in").hidden = false;
+      say("Done. You can sign in with this device now.");
+    }).catch(function (e) {
+      var over = e.code === "refused";
+      el("setup").disabled = over;
+      if (over) el("lost").hidden = !el("record").dataset.askLink;
+      say(over ? "This link has expired or was already used. Ask for a new one." : e.code === "cancelled" ? "Nothing was set up. You can try again." : SAYS[e.code] || "Something went wrong. Try again.", true);
+    });
+  });
+  el("lost").addEventListener("submit", function (event) {
+    event.preventDefault();
+    api = made();
+    if (!api) return say("Signing in is not available yet.", true);
+    api.askForLink(el("record").dataset.askLink, el("email").value.trim()).then(function () {
+      say("If this address is registered, a link is on its way. It works for one hour.");
+    }).catch(function (e) { say(SAYS[e.code] || "Something went wrong. Try again.", true); });
+  });
+
   el("in").addEventListener("click", function () {
-    api = base && window.TrustedSenderSignIn && window.TrustedSenderSignIn(base);
+    api = made();
     if (!api) return say("Signing in is not available yet.", true);
     el("in").disabled = true;
     say("");

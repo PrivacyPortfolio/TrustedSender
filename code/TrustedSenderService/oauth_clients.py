@@ -13,6 +13,7 @@ from typing import Protocol
 
 DEFAULT_SCOPES = ("preferences:read",)
 DEFAULT_ROLE = "viewer"
+HOLD_MS = 3 * 24 * 3_600_000
 CLIENT_ACTOR_TYPES = ("agent", "human")  # a client is never the system
 STATUSES = ("pending_mfa", "mfa_enrolled", "active", "revoked")
 
@@ -40,6 +41,7 @@ class Client:
     keys: dict = field(default_factory=dict)  # kid -> {jwk, alg, added_at_ms, revoked_at_ms}
     passkeys: dict = field(default_factory=dict)  # credential id -> {public_key, sign_count, added_at_ms, revoked_at_ms}: sign_in.py
     approved_by: str | None = None  # the person who approved an agent, signed in: agents.py
+    recovered_at_ms: int | None = None  # access was lost and given again through the mailbox: sign_in.py
     created_at_ms: int = 0
     version: int = 0
 
@@ -53,6 +55,10 @@ class Client:
         """With a key, after a code from an authenticator app or the approval of a person who was signed in, or with a passkey, which is both
         at once: the device, and what unlocks it."""
         return self.status == "active" and (bool(self.mfa_verified_at_ms is not None or self.approved_by) and bool(self.active_keys()) or bool(self.active_passkeys()))
+
+    def held_until_ms(self) -> int:
+        """Until then whoever got in through the mailbox may not let anybody else in. 0 if access was never given again."""
+        return self.recovered_at_ms + HOLD_MS if self.recovered_at_ms else 0
 
     def to_doc(self) -> str:
         return json.dumps(asdict(self), sort_keys=True, separators=(",", ":"))

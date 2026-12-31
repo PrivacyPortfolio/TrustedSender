@@ -408,7 +408,7 @@ class AddressingATrustedSender(unittest.TestCase):
             self.assertTrue(directory.entity_of(tsid).startswith("ent_"))
             with self.assertRaises(KeyError):
                 directory.entity_of("0" * 26)
-            self.assertEqual([n for n in dir(directory) if not n.startswith("_")], ["entity_of", "registration_of"])
+            self.assertEqual([n for n in dir(directory) if not n.startswith("_")], ["entity_of", "registration_of", "standing_of"])
             self.assertIsNone(deps().desk._registry)
 
     def test_the_template_gives_it_that_much(self):
