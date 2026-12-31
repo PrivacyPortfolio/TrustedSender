@@ -1,0 +1,4 @@
+{
+  "$comment": "Whoever says in person that a message was theirs decides that for themselves, so the release is in their activity (maintainer, 2026-12-31).",
+  "events.MessageReleased.meaning": "A held message was let through. classifiedEventId = the MessageClassified it overrides, which is never edited. requestEventId = the request that led to it, if any. reasonCode = confirmed-by-sender when the TrustedSender whose address it was sent from said, signed in and in person, that it was theirs; the Entity acted for is then that TrustedSender. Absent when the owner's side decided: then it covers only mail addressed to the Entity acted for. Releasing is not delivering: MessageDelivered records whether the mailbox server took it."
+}

@@ -80,15 +80,16 @@ def build_deps(*, ddb, s3, events_table: str, state_table: str, bucket: str, dic
         directory = registry or (Directory(DynamoItems(ddb, registry_table)) if registry_table else None)
         kept = preferences.Preferences(service, items, dictionary, owner, directory, **({"clock_ms": clock} if clock else {}))
         limited = limits.Limits(service, items, owner, system, intermediaries, directory)
+        clients, now = DynamoClientStore(ddb, state_table), clock or (lambda: time.time_ns() // 1_000_000)
+        mail = messages.Messages(service, events, states, owner, Directory(registry.items) if registry else directory, s3=s3, clients=clients, system=system, clock_ms=now)
         desk = request_desk.RequestDesk(service, items, owner, system, dictionary["requests"]["statuses"],
                                         decider=decider,
                                         registry=directory, carriers={a: c for c in (lists, releases) for a in c.ACTIONS}, limits=limited,
                                         offers=event_actions.EventActions(dictionary, events, owner, system),
-                                        complaints=complaints.Complaints(events, states, directory),
+                                        complaints=complaints.Complaints(events, states, directory), mail=mail,
                                         clock_ms=clock or (lambda: time.time_ns() // 1_000_000))
         seen = activity.Activity(service, events, dictionary, owner, system, clock or (lambda: time.time_ns() // 1_000_000), directory, desk)
-        mail = messages.Messages(service, events, states, owner, directory)
-        theirs = agents.Agents(service, items, DynamoClientStore(ddb, state_table), reps, owner, system, clock or (lambda: time.time_ns() // 1_000_000), directory)
+        theirs = agents.Agents(service, items, clients, reps, owner, system, clock or (lambda: time.time_ns() // 1_000_000), directory)
         if registry and registry.seal:
             shown = registered_addresses.RegisteredAddresses(service, registry, owner, system, clock or (lambda: time.time_ns() // 1_000_000))
     return Deps(service=service, desk=desk, preferences=kept, activity=seen, limits=limited, registry=registry, addresses=shown, agents=theirs, messages=mail, owner=owner, specs=specs, heads=heads, log=log,

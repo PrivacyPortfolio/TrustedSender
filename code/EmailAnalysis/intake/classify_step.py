@@ -40,10 +40,11 @@ sys.path.insert(0, os.path.join(HERE, "..", "..", "TrustedSenderService"))  # fl
 sys.path.insert(0, os.path.join(HERE, ".."))                                # trust_classifier
 
 import registry as reg  # noqa: E402
+import stored_mail  # noqa: E402
 import trust_classifier as tc  # noqa: E402
 import trusted_sender_service as tss  # noqa: E402
 
-MAX_BYTES = 40 * 1024 * 1024   # the traffic policy admits 30 MB; anything larger was not accepted by the gate
+MAX_BYTES = stored_mail.MAX_BYTES
 DECIDED_BY = "trust_classifier"
 CARRIED = ("workflow", "program")  # relationship fields copied from EmailReceived when it has them
 
@@ -79,29 +80,13 @@ def _json_line(line: dict) -> None:
 
 def stored_message(s3, evidence: dict) -> bytes:
     """The message exactly as it arrived, from the pointer on its EmailReceived. Raises if it is not there or not the same."""
-    if evidence.get("pointerStatus") != "ok" or not evidence.get("s3Bucket") or not evidence.get("s3Key"):
-        raise MessageUnavailable("the event has no readable pointer to the message")
-    args = {"Bucket": evidence["s3Bucket"], "Key": evidence["s3Key"]}
-    if evidence.get("s3VersionId"):
-        args["VersionId"] = evidence["s3VersionId"]  # the version that arrived, not whatever the key holds now
     try:
-        resp = s3.get_object(**args)
-        if resp.get("ContentLength", 0) > MAX_BYTES:
-            resp["Body"].close()
-            raise MessageUnavailable("the object is larger than the gate admits")
-        raw = resp["Body"].read(MAX_BYTES + 1)
-    except MessageUnavailable:
-        raise
-    except Exception as exc:
-        raise MessageUnavailable(f"the object could not be read ({type(exc).__name__})") from None
-    if len(raw) > MAX_BYTES:
-        raise MessageUnavailable("the object is larger than the gate admits")
-    expected = evidence.get("sha256")
-    if not expected:
-        raise MessageChanged("no hash was recorded for this message, so it cannot be checked")
-    if hashlib.sha256(raw).hexdigest() != expected:
-        raise MessageChanged("the stored message does not match the hash recorded when it arrived")
-    return raw
+        return stored_mail.fetch(s3, evidence, MAX_BYTES)
+    except stored_mail.Unavailable as exc:
+        raise MessageUnavailable(str(exc)) from None
+    except stored_mail.Changed as exc:
+        raise MessageChanged(str(exc)) from None
+
 
 
 class ClassifyStep:

@@ -47,10 +47,10 @@ class Pages(base.Base):
         activity = {"items": [{"type": "RecordAccessed", "recorded_at": "2026-12-31T00:00:00Z", "evidence": {"recordKind": "registered-addresses", "readerType": "agent", "readerSide": "host"}},
                               {"type": "RegistrationStatusChanged", "recorded_at": "2026-12-31T00:00:00Z", "evidence": {"toStatus": "accepted"}}]}
         token = ok({"access_token": "THE-TOKEN", "expires_in": 600})
-        got = self.page([ok(begin), token, ok(addresses), ok(activity)], {"get": device.answer(begin)})
+        got = self.page([ok(begin), token, ok(addresses), ok(activity), ok({"items": []})], {"get": device.answer(begin)})
         real = json.loads(sign_in.handle(as_event(got["sent"][1]), self.s)["body"])
         self.assertEqual(self.allowed(real["access_token"])[1], "ok")
-        self.assertEqual([s["headers"].get("Authorization") for s in got["sent"]], [None, None, "Bearer THE-TOKEN", "Bearer THE-TOKEN"])
+        self.assertEqual([s["headers"].get("Authorization") for s in got["sent"]], [None, None, *["Bearer THE-TOKEN"] * 3])
         self.assertEqual({s["credentials"] for s in got["sent"]}, {"omit"})
         self.assertIn("Example Host read your addresses, by an agent", self.lines(got))
         self.assertIn("Registration Status Changed: accepted", self.lines(got))
@@ -87,11 +87,32 @@ class Pages(base.Base):
         begin = self.post("/sign-in/start")[1]
         bad = "<img src=x onerror=alert(1)>@shop.example"
         got = self.page([ok(begin), ok({"access_token": "T", "expires_in": 600}), ok({"addresses": [{"address": bad, "linkStatus": "confirmed", "since": "2026-12-31T00:00:00Z"}]}),
-                         ok({"items": []})], {"get": device.answer(begin)})
+                         ok({"items": []}), ok({"items": []})], {"get": device.answer(begin)})
         self.assertIn(bad, self.lines(got))
         got = self.page([ok(begin), ok({"access_token": "T", "expires_in": 600}), ok({"addresses": [{"address": bad, "linkStatus": "confirmed", "since": "2026-12-31T00:00:00Z"}]}),
-                         ok({"items": []})], {"get": device.answer(begin)}, click=("#in", "#out"))
+                         ok({"items": []}), ok({"items": []})], {"get": device.answer(begin)}, click=("#in", "#out"))
         self.assertNotIn(bad, self.lines(got))                                     # nothing stays behind on a shared screen
+
+    def test_a_held_message_is_looked_at_and_answered(self):
+        begin, device = self.post("/sign-in/start")[1], base.Device()
+        device.user = "AAAA"
+        held = {"messageEventId": "01a2c000-0000-7000-8000-000000000001", "messageId": "<i>@shop.example>", "receivedAt": "2026-12-31T00:00:00Z", "status": "held", "reason": "not-confirmed"}
+        copy = {"from": "<b>x</b>", "subject": "s", "date": "d", "text": "<script>words</script>", "truncated": False, "attachments": 2}
+        start = [ok(begin), ok({"access_token": "T", "expires_in": 600}), ok({"addresses": []}), ok({"items": []}), ok({"items": [held, {**held, "status": "received"}]})]
+        for n, answer, says, sent in ((2, {"status": "done"}, "Thank you. It was let in.", {"action": "ReleaseMessage", "parameters": {"event_id": held["messageEventId"]}}),
+                                      (2, {"status": "open"}, "We have asked Example Host to let it in.", None),
+                                      (3, {"status": "open"}, "Thank you. It stays closed while Example Host looks at it.",
+                                       {"action": "FileComplaint", "parameters": {"about": "message", "event_id": held["messageEventId"], "complaint": "phishing"}})):
+            got = self.page([*start, ok(copy), ok(answer), ok({"items": [{**held, "status": "released"}]})], {"get": device.answer(begin)},
+                            click=("#in", "#messages button", f"#messages button:nth-of-type({n})"))
+            self.assertIn(says, got["shown"])
+            self.assertEqual(got["sent"][5]["url"], f"{API}/trusted-sender/messages/{held['messageEventId']}/copy")
+            if sent:
+                self.assertEqual((json.loads(got["sent"][6]["body"]), got["sent"][6]["headers"]["Idempotency-Key"]), (sent, f"{sent['action']}-{held['messageEventId']}"))
+            self.assertIn("Held, then let in", self.lines(got))
+        got = self.page([*start, ok(copy)], {"get": device.answer(begin)}, click=("#in", "#messages button"))
+        self.assertTrue(any("<script>words</script>" in w and "Attachments: 2" in w for w in got["shown"]))
+        self.assertEqual(self.lines(got).count("That was us"), 1)
 
     def test_a_person_who_says_no_a_refusal_and_no_answer(self):
         begin = self.post("/sign-in/start")[1]
@@ -100,7 +121,7 @@ class Pages(base.Base):
         for answers, device, words in (([ok(begin)], {"get": None}, "Try again when you are ready"),
                                        ([ok(begin), ok({"error": "sign_in_failed"}, 401)], {"get": answer.answer(begin)}, "That did not work"),
                                        ([], {}, "could not reach the server"),
-                                       ([ok(begin), ok({"access_token": "T", "expires_in": 600}), ok({"code": "unauthorized"}, 401), ok({"items": []})], {"get": answer.answer(begin)}, "You are signed out")):
+                                       ([ok(begin), ok({"access_token": "T", "expires_in": 600}), ok({"code": "unauthorized"}, 401), ok({"items": []}), ok({"items": []})], {"get": answer.answer(begin)}, "You are signed out")):
             self.assertIn(words, " ".join(self.page(answers, device)["shown"]))
 
     def test_the_registration_is_confirmed_whether_or_not_a_sign_in_can_be_offered(self):

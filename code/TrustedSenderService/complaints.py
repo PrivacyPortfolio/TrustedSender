@@ -38,7 +38,7 @@ class Complaints:
                 raise NotDone(503, "registry_unavailable", "this deployment cannot look up TrustedSenders")
             decision = self._events.get(latest["event_id"]) if latest else None
             theirs = self._directory.registration_of(party)
-            if not decision or not theirs or decision["evidence"].get("trustedSenderId") != theirs:
+            if not decision or not theirs or (decision["evidence"].get("trustedSenderId") != theirs and not self._states.is_mail_of(party, received)):
                 raise unknown()
         if self.holds(params):
             if to is not None:                                         # who sent it is what is in doubt

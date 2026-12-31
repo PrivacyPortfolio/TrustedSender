@@ -291,7 +291,9 @@ paths:
         all mail from the same address at once. It opens again if the Host refuses the complaint or whoever complained takes it back.
         If the Host says that it is done, mail from that address stays closed to everyone. An agent of the Host decides neither.
         If the address is that of a TrustedSender in good standing, only that one message is held or closed. A BlockAddress for such an
-        address is 409 in_good_standing, and so is a list that blocks one.
+        address is 409 in_good_standing, and so is a list that blocks one. A TrustedSender can ask for ReleaseMessage for a held message sent
+        from its own address. If a person asks, signed in, that says "that was us" and it is released at once; an agent's request waits for
+        the Host, and so does a person's while the registration is suspended or for three days after a lost sign-in was given again.
       parameters:
         - {name: Idempotency-Key, in: header, required: true, schema: {type: string, minLength: 1, maxLength: 200, pattern: "^[\\x21-\\x7e]+$"}}
         - {name: X-Context-Id, in: header, required: false, description: "The workflow this belongs to.", schema: {type: string, format: uuid}}
@@ -581,6 +583,41 @@ paths:
         "401": {$ref: "#/components/responses/Error"}
         "403": {$ref: "#/components/responses/Error"}
         "404": {$ref: "#/components/responses/Error"}
+        "503": {$ref: "#/components/responses/Error"}
+
+  /trusted-sender/messages/{event_id}/copy:
+    get:
+      operationId: getMessageCopy
+      summary: The words of a held message, to see whether you wrote it
+      description: >
+        For a person, signed in, while the message is held (409 not_held). Text only: no markup, picture or attachment, and web addresses are
+        written so that nothing makes a link of them. Show it as text: somebody else may have written it. Each look is logged as RecordAccessed.
+      security:
+        - clientAssertionOAuth: ["preferences:read"]
+      parameters:
+        - {name: event_id, in: path, required: true, schema: {type: string}, description: Its messageEventId.}
+        - {name: trusted_sender, in: query, schema: {type: string}, description: "A trusted-sender-id, for the Host's side."}
+      responses:
+        "200":
+          description: The copy.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [messageEventId, from, subject, date, text, truncated, attachments]
+                properties:
+                  messageEventId: {type: string}
+                  from: {type: string}
+                  subject: {type: string}
+                  date: {type: string, description: As the message says it.}
+                  text: {type: string}
+                  truncated: {type: boolean}
+                  attachments: {type: integer, description: How many there are. None is shown.}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
         "503": {$ref: "#/components/responses/Error"}
 
   /trusted-sender/preferences:

@@ -1,6 +1,6 @@
 {
   "$comment": "Source of truth. Placeholder keys are GENERATED from this file by dictlint.py; never hand-edit a generated list. Semver: MINOR = additions, MAJOR = removal/rename/meaning change, PATCH = wording. Released keys are deprecated, never repurposed.",
-  "dictionaryVersion": "8.8.0",
+  "dictionaryVersion": "8.9.0",
   "budget": {
     "maxPlaceholderKeys": 96,
     "maxEventTypes": 32,
@@ -492,7 +492,7 @@
         "requestEventId",
         "reasonCode"
       ],
-      "meaning": "A held message was let through. classifiedEventId = the MessageClassified it overrides, which is never edited. requestEventId = the request that led to it, if any. reasonCode = confirmed-by-sender when the TrustedSender whose address it was sent from said, signed in and in person, that it was theirs; absent when the owner's side decided. It covers only mail addressed to the Entity acted for. Releasing is not delivering: MessageDelivered records whether the mailbox server took it."
+      "meaning": "A held message was let through. classifiedEventId = the MessageClassified it overrides, which is never edited. requestEventId = the request that led to it, if any. reasonCode = confirmed-by-sender when the TrustedSender whose address it was sent from said, signed in and in person, that it was theirs; the Entity acted for is then that TrustedSender. Absent when the owner's side decided: then it covers only mail addressed to the Entity acted for. Releasing is not delivering: MessageDelivered records whether the mailbox server took it."
     },
     "MessageDelivered": {
       "logType": "message.delivered",
@@ -1388,6 +1388,13 @@
         "replace events.MessageReleased.meaning",
         "replace actions.ReleaseMessage.description",
         "add actions.NotifyContact.description"
+      ]
+    },
+    {
+      "version": "8.9.0",
+      "changes": [
+        "Merged confirmed-release.patch.json: 1 change(s).",
+        "replace events.MessageReleased.meaning"
       ]
     }
   ],

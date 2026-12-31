@@ -2,6 +2,9 @@
 
     GET /trusted-sender/messages               scope preferences:read    yours, newest first; or with ?trusted_sender= for the Host's side
     GET /trusted-sender/messages/{event_id}    scope preferences:read    one of them
+    GET /trusted-sender/messages/{event_id}/copy    the same             its words, while it is held, for a person
+
+To say "that was us" is POST /trusted-sender/action, ReleaseMessage; "that was not us" is FileComplaint about phishing in the message.
 
 The rules are in messages.py."""
 from __future__ import annotations
@@ -37,15 +40,22 @@ def list_messages(req: Request, deps: Deps) -> Response:
         raise ApiError(r.status, r.code, r.message) from None
 
 
-def get_message(req: Request, deps: Deps) -> Response:
+def _one(read):
+    def run(req: Request, deps: Deps) -> Response:
+        return _about_one(req, deps, read)
+    return run
+
+
+def _about_one(req: Request, deps: Deps, read: str) -> Response:
     principal, entity, whose = _asked(req, deps, {"trusted_sender"})
     if not re.fullmatch(tss.FORMATS["event-id"], req.params["event_id"]):
         raise ApiError(404, "unknown_message", "the path must end with a messageEventId")
     try:
-        return Response(200, deps.messages.one(principal, entity, req.params["event_id"], whose))
+        return Response(200, getattr(deps.messages, read)(principal, entity, req.params["event_id"], whose))
     except messages.Refused as r:
         raise ApiError(r.status, r.code, r.message) from None
 
 
 OPERATIONS = [Operation("listMessages", "GET", "/trusted-sender/messages", "preferences:read", list_messages),
-              Operation("getMessage", "GET", "/trusted-sender/messages/{event_id}", "preferences:read", get_message)]
+              Operation("getMessage", "GET", "/trusted-sender/messages/{event_id}", "preferences:read", _one("one")),
+              Operation("getMessageCopy", "GET", "/trusted-sender/messages/{event_id}/copy", "preferences:read", _one("copy"))]
