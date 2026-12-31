@@ -148,7 +148,7 @@ def main():
     print("\nThe event log:")
     for e in here.log._events.values():
         ev = e["evidence"]
-        print("   " + " ".join([e["type"], *(str(ev[k]) for k in ("kind", "preference", "toValue", "toStatus", "recordKind", "access", "readerType") if k in ev)]))
+        print("   " + " ".join([e["type"], *(str(ev[k]) for k in ("kind", "preference", "toValue", "toStatus", "recordKind", "access", "readerType", "readerSide") if k in ev)]))
 
 
 if __name__ == "__main__":

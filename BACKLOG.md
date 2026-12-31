@@ -521,8 +521,11 @@ the owner.
     - What became of each of their messages and why, in general terms; which of the Host's rules concern them.
     - The bundler: datasets put together ahead of time for whoever is signed in, also as an answer to a request for information. The parts
       that read (activity, preferences, limits, addresses) all take (caller, Entity, TrustedSender), so that it can call them.
-    - `RecordAccessed` does not mention `registered-addresses` as a `recordKind`, and has no public evidence: a TrustedSender sees that a record
-      was read, and not which, or whether by the Host. Needs a dictionary change.
+    - Sign-in, approved (maintainer, 2026-12-31): a person with a passkey, set up from the page that confirms their address; an agent with its
+      own key, approved by that person, who can widen it up to what they have. Never `policy:write` or `classify:run`. Access follows the
+      registration: none while pending, reading and asking while suspended, none once it ended. A lost sign-in is given again through the
+      registered address, after which addresses and agents cannot be changed for three days. Losing it never affects mail. Built: the
+      dictionary (8.7.0), so that they see who read what and who can sign in.
 
 ## API, authentication and policy
 

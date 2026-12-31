@@ -136,6 +136,20 @@ class Activity(unittest.TestCase):
         self.w.read("sender")
         self.assertEqual(len(self.w.store.activity(self.w.sender, None, 100)), 3)
 
+    def test_a_trusted_sender_sees_that_the_host_looked_and_not_who(self):
+        self.w.read("helper", trusted_sender=self.w.ts)
+        self.w.read("sender")
+        seen = [e for e in self.w.read("sender")["items"] if e["type"] == "RecordAccessed"]
+        self.assertEqual([(e["evidence"]["readerSide"], e["evidence"]["readerType"], e["evidence"]["recordKind"]) for e in seen],
+                         [("self", "human", "event-feed"), ("host", "agent", "event-feed")])
+        self.assertNotIn(self.w.helper, json.dumps(seen))
+
+    def test_one_reader_for_both_sides_in_the_same_hour_is_logged_twice(self):
+        self.w.reps.add(self.w.helper, self.w.sender, "viewer", s.NOW - 1)
+        self.w.read("helper", trusted_sender=self.w.ts)
+        self.w.read((self.w.helper, "agent", self.w.sender))
+        self.assertEqual({e["evidence"]["readerSide"] for e in self.w.store.activity(self.w.sender, None, 9)}, {"host", "self"})
+
     def test_nothing_is_shown_if_the_reading_cannot_be_logged(self):
         self.w.choose("sender")
         def fail(*a, **k):

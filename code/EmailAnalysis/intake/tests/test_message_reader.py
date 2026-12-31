@@ -173,7 +173,7 @@ class Reading(unittest.TestCase):
         self.read(m), self.read(m)
         [e] = self.accesses()
         self.assertEqual((e["subject"], e["acted_for"], e["evidence"]), (self.agent, self.owner, {
-            "recordKind": "message", "recordEventId": m, "access": "body", "readerType": "agent"}))
+            "recordKind": "message", "recordEventId": m, "access": "body", "readerType": "agent", "readerSide": "host"}))
 
     def test_a_changed_message_is_not_handed_over(self):
         self.say(self.owner), self.say(self.ann)

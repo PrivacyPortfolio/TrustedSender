@@ -180,8 +180,13 @@ class WhoMayLog(unittest.TestCase):
     def test_none_of_the_new_evidence_leaves_the_system(self):
         for name, spec in D["events"].items():
             if name in ("RequestRecorded", "RequestStatusChanged", "MessageReleased", "MessageDelivered", "MessageUndecided",
-                        "RecordAccessed", "SuppressionChanged", "ClientChanged", "SendWithheld"):
+                        "SuppressionChanged", "SendWithheld"):
                 self.assertNotIn("publicEvidence", spec, name)
+
+    def test_who_read_and_who_can_sign_in_is_shown_without_naming_anybody(self):
+        for name, private in (("RecordAccessed", {"recordEventId", "purpose"}), ("ClientChanged", {"clientId", "keyId"}), ("RepresentativeChanged", set())):
+            spec = D["events"][name]
+            self.assertEqual(set(spec["evidence"]) - set(spec["publicEvidence"]), private, name)
 
 
 if __name__ == "__main__":

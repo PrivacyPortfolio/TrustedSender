@@ -83,7 +83,7 @@ class Reading(unittest.TestCase):
         self.assertNotIn("@", json.dumps(got) + json.dumps(self.w.logs))
         seen = activity.Activity(self.w.service, self.w.store, s.DICTIONARY, self.w.org, self.w.system, self.w.clock, self.w.registry)
         shown = seen.read(s.tss.Principal(self.w.sender, "human"), self.w.sender)["items"]
-        self.assertGreaterEqual([e["type"] for e in shown].count("RecordAccessed"), 3)
+        self.assertEqual(sorted(e["evidence"]["readerSide"] for e in shown if e.get("evidence", {}).get("recordKind") == "registered-addresses"), ["host", "host", "self"])
 
     def test_nothing_is_shown_if_the_reading_cannot_be_logged(self):
         def fails(*a, **k):
