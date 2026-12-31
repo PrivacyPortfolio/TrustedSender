@@ -458,7 +458,7 @@ the owner.
       with a held one as `ownerOnly`, so a release does not open it to agents. Who sent it cannot tell. No list: nothing is for agents. No match
       proves nothing. In the same step: a message that cannot be read in full, or whose virus check did not pass, is held also for a TrustedSender
       in good standing, and only the Host's side lets it in; one that failed the virus check nobody does. Left:
-      - Nothing tells the Host that such a message waits. A TrustedSender who always encrypts waits every time (maintainer: held, at least for now).
+      - A TrustedSender who always encrypts waits every time (maintainer: held, at least for now). The Host is told that it waits (116).
       - Before deploying, see in a real notification that the gate gives `virusVerdict`: PASS. Without it every message is held.
       - The classify step needs `s3:GetObject` on `stop-words/*` and `s3:ListBucket`. Its own stack does not exist yet.
       - A new list counts for what an agent reads from then on. The recorded decision changes only when a message is classified again.
@@ -478,7 +478,7 @@ the owner.
       classified again before it can be reported.
     - It holds an address, not a domain or messages that look alike. A sender who changes the address gets past it.
     - Whatever delivers mail to a person's mailbox has to ask `message_state.py`. Nothing does, because delivery is not built (74).
-    - Nothing tells the owner that a complaint waits, and nothing gives a TrustedSender the event-id of a message that was forged in their name.
+    - The Host is told that a complaint waits (116). Nothing gives a TrustedSender the event-id of a message that was forged in their name.
     - A Recipient can report any message whose event-id they know, because no event says whose mailbox it was for.
     - The hash of an address changes with the registry's key, so neither a hold nor a closed address outlasts a new key. For a closed one that matters: move
       them when the key is changed.
@@ -625,6 +625,10 @@ the owner.
       `code/data-dictionary`, and `acceptance-standards.md` to the gate's. Move what still counts, or take the pointer out.
     - The links between them have the names of drafts (`README-code.md`), and have to become paths.
     - A test could check that every file, folder, route and preference that a README names exists.
+116. **The Host is told that something waits** (maintainer, 2026-12-31). Built, not deployed: `host_notice.py`, in the hourly function of the registration stack
+    (new parameter `OwnerEntityId`, which `registration_setup.py` fills in). One email a day at most, with numbers and nothing else: requests that wait for the
+    Host, outgoing mail that a stop word holds (114), and mail from TrustedSenders that somebody has to look at. Again after a week if something still waits.
+    Left: no switch to turn it off; and the function may now read requests, their text included, to count them.
 
 ## API, authentication and policy
 

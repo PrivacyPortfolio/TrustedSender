@@ -195,6 +195,13 @@ class AsDeployed(unittest.TestCase):
             held("third@else.example")
             with mock.patch.object(notice_handler._notices, "_send", side_effect=OSError), self.assertRaisesRegex(RuntimeError, "not sent"):
                 notice_handler.lambda_handler({})                               # the alarm hears of it
+            self.assertIsNone(notice_handler._host)                                 # nobody said who the Host is
+            with mock.patch.dict(os.environ, {"OWNER_ENTITY_ID": "ent_" + "1" * 26}), mock.patch.object(notice_handler, "_notices", None):
+                items.put(("OUT", "MSG#" + idmint.mint_event_id()[0], {"key": "k", "reason": "stop-word", "at": str(notice_handler.time.time_ns() // 1_000_000)}))
+                self.assertEqual([notice_handler.lambda_handler({})["host"] for _ in range(2)], ["sent", "quiet"])
+                with mock.patch.object(notice_handler._host, "run", side_effect=OSError), self.assertRaisesRegex(RuntimeError, "not sent"):
+                    notice_handler.lambda_handler({})
+            notice_handler._host = None
 
 
 if __name__ == "__main__":

@@ -183,8 +183,7 @@ class Stops:
     # ------------------------------------------------------------------ the words
     def _holder(self, address):
         """(the TrustedSender whose confirmed address this is, the business associate agreement in force with them), each None if there is none."""
-        plain = bare(address)
-        entity = self._reg.shown_to(plain) if self._reg.in_good_standing(plain) else None
+        entity = self._reg.shown_to(bare(address))                     # only an accepted registration and a confirmed address, which nobody else has
         return entity, self._agreements(entity, "baa") if entity and self._agreements else None
 
     def _theirs(self, everyone):

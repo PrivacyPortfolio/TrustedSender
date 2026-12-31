@@ -272,9 +272,10 @@ class OwnerOnlyTests(StepBase):
     def test_nobody_is_told_of_a_message_that_they_can_say_nothing_about(self):
         tsid = self.registry.add_trusted_sender("accepted")
         self.registry.bind(UNKNOWN, tsid, added_by="contact", confirmed=True)
-        for kw, told in (({"raw": ttc.msg(UNKNOWN)}, 1), ({"raw": ttc.msg(UNKNOWN), "verdict": "FAIL"}, 0)):
+        for kw, told, host in (({"raw": ttc.msg(UNKNOWN)}, 1, 0), ({"raw": ttc.msg(UNKNOWN), "verdict": "FAIL"}, 0, 0), ({"raw": ttc.msg(UNKNOWN), "verdict": "GRAY"}, 0, 1),
+                               ({"raw": ttc.msg("stranger@odd.test"), "verdict": "GRAY"}, 0, 0)):
             self.judged(**kw)
-            self.assertEqual(len(self.states._items.query("NOTICE", "ent_")), told)
+            self.assertEqual((len(self.states._items.query("NOTICE", "ent_")), len(self.states.to_look_at())), (told, host), kw)
 
 
 class WhoseMailTests(StepBase):

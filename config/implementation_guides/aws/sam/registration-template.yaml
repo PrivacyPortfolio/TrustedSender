@@ -41,6 +41,7 @@ Parameters:
   RequestsTableName: {Type: String, Description: "RequestsTableName, an output of the API stack"}
   EventsTableName: {Type: String, Description: "EventsTableName, an output of the events-table stack"}
   SendStoreTableName: {Type: String, Description: "SendStoreTableName, an output of the send-store stack"}
+  OwnerEntityId: {Type: String, AllowedPattern: '^\S+$', Description: "OwnerEntityId, a parameter of the API stack: whose requests the Host is told of"}
   SystemEntityId:
     Type: String
     AllowedPattern: '^\S+$'
@@ -105,7 +106,7 @@ Resources:
                 Effect: Allow
                 Action: [dynamodb:GetItem, dynamodb:Query]
                 Resource: !Sub "arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${RequestsTableName}"
-                Condition: {"ForAllValues:StringLike": {"dynamodb:LeadingKeys": ["NOTICE", "NOTICED#*", "MAIL#*", "MSG#*", "SENDER#*", "PREF#*", "LIMIT#*"]}, "Null": {"dynamodb:LeadingKeys": "false"}}
+                Condition: {"ForAllValues:StringLike": {"dynamodb:LeadingKeys": ["NOTICE", "NOTICED#*", "MAIL#*", "MSG#*", "SENDER#*", "PREF#*", "LIMIT#*", "LOOK", "OUT", "OUT#*", !Sub "PARTY#${OwnerEntityId}", "REQ#*"]}, "Null": {"dynamodb:LeadingKeys": "false"}}
               - Sid: NoteWhatWasTold
                 Effect: Allow
                 Action: dynamodb:PutItem
@@ -296,6 +297,7 @@ Resources:
           REQUESTS_TABLE: !Ref RequestsTableName
           EVENTS_TABLE: !Ref EventsTableName
           SEND_STORE_TABLE: !Ref SendStoreTableName
+          OWNER_ENTITY_ID: !Ref OwnerEntityId
           SYSTEM_ENTITY_ID: !Ref SystemEntityId
           HASH_KEY_SECRET: !Ref AddressHashKeyArn
           HOST_VALUES: !Ref HostValues

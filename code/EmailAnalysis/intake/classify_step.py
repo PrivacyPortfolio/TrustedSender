@@ -176,6 +176,8 @@ class ClassifyStep:
                 self._states.belongs(received_id, whose)
                 if action == "hold" and not look:                         # about the others there is nothing that they could say
                     self._states.notice(whose, receipt["event_id"])
+                elif look and decision.reason_code != "virus-check":                 # nobody can let that one in, so nobody is asked to look
+                    self._states.look_at(received_id)
         self._log({"level": "info", "msg": "message_classified_logged", "eventId": receipt["event_id"],
                    "status": receipt["status"], "action": action, "reasonCode": decision.reason_code,
                    "emailReceivedEventId": received_id})

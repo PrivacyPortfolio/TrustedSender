@@ -76,8 +76,8 @@
     "stops": {
       "version": "1.0.0",
       "path": "code/TrustedSenderService/stops.py",
-      "artifact_id": "01a2cdc3-5d43-7982-b5ca-cafd0481e7de",
-      "sha256": "cc5cdd90501fec94e6bc0630275e8d2817dc5b3a3fb2c3789068d32a4d40c678"
+      "artifact_id": "01a2cdc9-9b9a-738b-9d5a-ac0709ad3943",
+      "sha256": "54fffa097fb792f81772fbe08f3d9e1935e9cfed0f419c1214e35625c257b4bf"
     },
     "dictionary": {
       "version": "8.11.0",

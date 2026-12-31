@@ -189,7 +189,7 @@ class FakeAws:
 
     def __init__(self):
         self.production, self.identities = True, [{"IdentityName": "host.example", "SendingEnabled": True}]
-        self.stacks = {"ts-api": ({}, {"RegistryTableName": "registry", "RequestsTableName": "requests", "AddressHashKeyArn": "arn:key", "AddressCopyKeyArn": "arn:copy"}), "ts-events": ({}, {"EventsTableName": "events"}), "ts-send-store": ({}, {"SendStoreTableName": "sends"}),
+        self.stacks = {"ts-api": ({"OwnerEntityId": "ent_2"}, {"RegistryTableName": "registry", "RequestsTableName": "requests", "AddressHashKeyArn": "arn:key", "AddressCopyKeyArn": "arn:copy"}), "ts-events": ({}, {"EventsTableName": "events"}), "ts-send-store": ({}, {"SendStoreTableName": "sends"}),
                        "ts-sent-archive": ({"SystemEntityId": "ent_1"}, {}), "ts-capture": ({"CaptureAddress": CAPTURE}, {}),
                        "ts-feedback": ({"ConfigurationSetName": "tls", "AlarmTopicArn": "arn:topic"}, {})}
 
