@@ -141,7 +141,9 @@ yours to do or decide. What future work should know, but nobody has to fix, is u
     - S3 access is limited and logged. Agents subscribe to Kafka topics, with permissions by agent role; correlation and
       task IDs route messages through workflows. Topic and S3 object permissions are enforced separately.
     - The stored original is never altered (removing an attachment breaks DKIM, tried 2026-12-12). Agents get a derived
-      copy without attachments, labeled with the original's hash; only named roles may open the original.
+      copy without attachments, labeled with the original's hash; only named roles may open the original. Built, not deployed: the text, with the name,
+      type and size of each attachment (`safe_copy.read`, `message_reader.py`). No attachment is opened, except by the gate's virus check
+      (maintainer, 2026-12-31). Left: the label with the hash.
 36. **Outbound mail must pass DKIM at the recipient.** Revisit (maintainer). Send from a verified domain whose DKIM
     signature matches the From address, and change nothing after signing. Before relying on a template, send it to an
     outside mailbox and check for `dkim=pass` with our domain, then watch DMARC reports. `gate/ses_identity.py` sets up

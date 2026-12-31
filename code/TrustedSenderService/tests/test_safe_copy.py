@@ -3,6 +3,7 @@ import json
 import os
 import sys
 import unittest
+import unittest.mock
 from email.message import EmailMessage
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
@@ -83,6 +84,54 @@ class Copy(unittest.TestCase):
                 self.assertIsInstance(safe_copy.make(raw)["text"], str)
             except safe_copy.Unreadable:
                 pass
+
+class Whole(unittest.TestCase):
+    """What is searched, and what an agent gets."""
+
+    def test_all_of_the_text_and_the_whole_subject(self):
+        got = safe_copy.read(mail("a" * 50_000 + " end", subject="s" * 900 + " end").as_bytes())
+        self.assertTrue(got["text"].endswith(" end") and got["subject"].endswith(" end"))
+        self.assertIsNone(got["unread"])
+
+    def test_an_attachment_is_described_and_never_decoded(self):
+        m, inner = mail("hello"), mail("inner words", subject="inner subject")
+        m.add_attachment(b"\x00secret" * 100, maintype="application", subtype="pdf", filename="r\u00e9sum\u00e9.pdf")
+        m.add_attachment("secret text", subtype="plain", filename="notes.txt")
+        m.add_attachment(inner)
+        with unittest.mock.patch.object(safe_copy, "_text", side_effect=safe_copy._text) as decoded:
+            got = safe_copy.read(m.as_bytes())
+        self.assertEqual(decoded.call_count, 1)
+        self.assertEqual([(a["name"], a["type"]) for a in got["attachments"]], [("r\u00e9sum\u00e9.pdf", "application/pdf"), ("notes.txt", "text/plain"), ("", "message/rfc822")])
+        self.assertAlmostEqual(got["attachments"][0]["size"], 700, delta=3)
+        self.assertEqual((got["text"], got["unread"]), ("hello", None))
+        for secret in ("secret", "inner"):
+            self.assertNotIn(secret, json.dumps(got))
+
+    def test_what_could_not_be_read_in_full_says_so(self):
+        many = b"Content-Type: multipart/mixed; boundary=b\r\n\r\n" + b"--b\r\nContent-Type: text/plain\r\n\r\nx\r\n" * (safe_copy.MAX_PARTS + 1) + b"--b--"
+        nested = b"Content-Type: multipart/mixed; boundary=b\r\n\r\n--b\r\n\r\nhello\r\n--b\r\nContent-Type: application/octet-stream; name=smime.p7m\r\n\r\nAAAA\r\n--b--"
+        for name, raw, want in (("S/MIME", b"Content-Type: application/pkcs7-mime; smime-type=enveloped-data\r\n\r\nAAAA", "encrypted"),
+                                ("PGP/MIME", b"Content-Type: multipart/encrypted; boundary=b\r\n\r\n--b\r\nContent-Type: application/pgp-encrypted\r\n\r\nVersion: 1\r\n--b--", "encrypted"),
+                                ("PGP in the text", b"\r\nHi\r\n-----BEGIN PGP MESSAGE-----\r\nAAAA\r\n", "encrypted"), ("beside the text", nested, "encrypted"),
+                                ("no way to tell the parts apart", b"Content-Type: multipart/mixed\r\n\r\nhello", "damaged"),
+                                ("an unknown alphabet", b"Content-Type: text/plain; charset=nonsense\r\n\r\n\xe9t\xe9", "damaged"),
+                                ("an unknown encoding", b"Content-Transfer-Encoding: x-odd\r\n\r\nhello", "damaged"),
+                                ("broken base64", b"Content-Transfer-Encoding: base64\r\n\r\naGVsb", "damaged"), ("too many parts", many, "too-large")):
+            self.assertEqual(safe_copy.read(raw)["unread"], want, name)
+        longest, safe_copy.MAX_READ = safe_copy.MAX_READ, 10
+        try:
+            self.assertEqual(safe_copy.read(b"\r\n" + b"a" * 11)["unread"], "too-large")
+        finally:
+            safe_copy.MAX_READ = longest
+
+    def test_ordinary_mail_counts_as_read(self):
+        signed = b"Content-Type: multipart/signed; boundary=b\r\n\r\n--b\r\n\r\nhello\r\n--b\r\nContent-Type: application/pkcs7-signature; name=smime.p7s\r\n\r\nAAAA\r\n--b--"
+        for name, raw in (("signed", signed), ("says ascii and is not", b"Content-Type: text/plain; charset=us-ascii\r\n\r\nJos\xe9 hello"), ("empty", b"From: a@b.example\r\n\r\n"),
+                          ("only a picture", b"Content-Type: image/png\r\nContent-Transfer-Encoding: base64\r\n\r\nAAAA")):
+            self.assertIsNone(safe_copy.read(raw)["unread"], name)
+
+    def test_a_head_that_nobody_closed_hides_nothing(self):
+        self.assertIn("hello", safe_copy.read(mail(html="<html><head><body><p>hello</p></body></html>").as_bytes())["text"])
 
 
 if __name__ == "__main__":

@@ -1,7 +1,10 @@
 """message_reader.py -- the way for an agent to get a received message.
 
     reader = MessageReader(service, events, s3, registry, states, preferences, limits, owner, system)
-    raw = reader.read(principal, email_received_event_id)
+    words = reader.read(principal, email_received_event_id)       {from, subject, date, text, attachments}
+
+What an agent gets is the text (safe_copy.read), never the message as it was stored. No attachment is opened, for it or for anybody: it is told the
+name, type and size of each (maintainer). A message that could not be read in full is not for agents.
 
 Whatever hands a message to an agent gets it here, and an agent is given no other access to the stored mail. An agent may read it
 only if all of this is so:
@@ -22,6 +25,7 @@ from __future__ import annotations
 import time
 
 import classify_step
+import safe_copy
 import trust_classifier as tc
 import trusted_sender_service as tss
 
@@ -45,7 +49,7 @@ class MessageReader:
         self._states, self._preferences, self._limits = states, preferences, limits
         self._owner, self._system, self._clock = owner, system, clock_ms
 
-    def read(self, principal, received_id: str) -> bytes:
+    def read(self, principal, received_id: str) -> dict:
         if principal.actor_type != "agent" or "view-activity" not in self._svc.held_decisions(principal, self._owner):
             raise NotForYou("forbidden")
         received = self._events.get(received_id)
@@ -56,6 +60,12 @@ class MessageReader:
         if self._preferences.value(self._owner, PREFERENCE) != "yes":
             raise NotForYou("owner_said_no")
         raw = classify_step.stored_message(self._s3, received["evidence"])
+        try:
+            words = safe_copy.read(raw)
+        except safe_copy.Unreadable:
+            raise NotForYou("not_for_agents") from None
+        if words.pop("unread"):
+            raise NotForYou("not_for_agents")
         address = tc.sender_address(raw)
         if address is None:
             raise NotForYou("sender_unclear")
@@ -69,4 +79,4 @@ class MessageReader:
             "actor": self._system, "acted_for": self._owner, "subject": principal.entity_id,
             "evidence": {"recordKind": "message", "recordEventId": received_id, "access": "body", "readerType": "agent", "readerSide": "host"}},
             principal=tss.Principal(self._system, "system"))
-        return raw
+        return words

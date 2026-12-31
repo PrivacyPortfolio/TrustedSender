@@ -1,6 +1,6 @@
 {
   "$comment": "Source of truth. Placeholder keys are GENERATED from this file by dictlint.py; never hand-edit a generated list. Semver: MINOR = additions, MAJOR = removal/rename/meaning change, PATCH = wording. Released keys are deprecated, never repurposed.",
-  "dictionaryVersion": "8.9.0",
+  "dictionaryVersion": "8.10.0",
   "budget": {
     "maxPlaceholderKeys": 96,
     "maxEventTypes": 32,
@@ -407,9 +407,10 @@
         "rulesSha256",
         "messageKind",
         "onBehalfOf",
-        "possiblyForwarded"
+        "possiblyForwarded",
+        "ownerOnly"
       ],
-      "meaning": "A received message was classified. action = allow | hold | block | restrict. restrict = delivered to the owner only; no agent may read it. A reader that does not recognise an action value must treat the message as not for agents. senderClass = TrustedSender | InvitedSender | VisitingSender | UnknownSender | UnTrustedSender, the class of the matched Sender Identifier. rulesSha256 identifies the rules and lists used. A later change of decision is a new event; earlier ones are never edited. messageKind = a messageKinds value. onBehalfOf = who the message seems to be for: an entity-id, or an organization's domain if it is not registered. It is what the message suggests, not proof, and may differ from who sent it. possiblyForwarded = true when it answers a message of the owner's that never went to this address."
+      "meaning": "A received message was classified. action = allow | hold | block | restrict. restrict = delivered to the owner only; no agent may read it. A reader that does not recognise an action value must treat the message as not for agents. senderClass = TrustedSender | InvitedSender | VisitingSender | UnknownSender | UnTrustedSender, the class of the matched Sender Identifier. rulesSha256 identifies the rules and lists used. A later change of decision is a new event; earlier ones are never edited. messageKind = a messageKinds value. onBehalfOf = who the message seems to be for: an entity-id, or an organization's domain if it is not registered. It is what the message suggests, not proof, and may differ from who sent it. possiblyForwarded = true when it answers a message of the owner's that never went to this address. ownerOnly = true when only the owner may read it, whatever becomes of it: a stop word was found, or not all of it could be read. It counts for a held message too, once that is released. It never says which word, and it is not shown to whoever sent the message."
     },
     "MailPolicyChanged": {
       "logType": "mail_policy.changed",
@@ -492,7 +493,7 @@
         "requestEventId",
         "reasonCode"
       ],
-      "meaning": "A held message was let through. classifiedEventId = the MessageClassified it overrides, which is never edited. requestEventId = the request that led to it, if any. reasonCode = confirmed-by-sender when the TrustedSender whose address it was sent from said, signed in and in person, that it was theirs; the Entity acted for is then that TrustedSender. Absent when the owner's side decided: then it covers only mail addressed to the Entity acted for. Releasing is not delivering: MessageDelivered records whether the mailbox server took it."
+      "meaning": "A held message was let through. classifiedEventId = the MessageClassified it overrides, which is never edited. requestEventId = the request that led to it, if any. reasonCode = confirmed-by-sender when the TrustedSender whose address it was sent from said, signed in and in person, that it was theirs; the Entity acted for is then that TrustedSender. Absent when the owner's side decided: then it covers only mail addressed to the Entity acted for. Releasing is not delivering: MessageDelivered records whether the mailbox server took it. A message that was classified as ownerOnly stays closed to agents after it is released."
     },
     "MessageDelivered": {
       "logType": "message.delivered",
@@ -1396,6 +1397,16 @@
         "Merged confirmed-release.patch.json: 1 change(s).",
         "replace events.MessageReleased.meaning"
       ]
+    },
+    {
+      "version": "8.10.0",
+      "changes": [
+        "Merged owner-only.patch.json: 4 change(s).",
+        "replace events.MessageClassified.evidence",
+        "replace events.MessageClassified.meaning",
+        "replace events.MessageReleased.meaning",
+        "replace registration.preferences.agents-read-body.meaning"
+      ]
     }
   ],
   "metaTags": {
@@ -2259,7 +2270,7 @@
     "preferences": {
       "$comment": "Not placeholders. What a TrustedSender can choose, recorded with PreferencesChanged. untilSet = what applies before they choose; 'not set' means that they have not been asked or have not answered, and the Maintainer's own setting applies. When a TrustedSender's and the Maintainer's settings differ, the stricter one applies.",
       "agents-read-body": {
-        "meaning": "agents may read the full content of their messages",
+        "meaning": "agents may read the full text of their messages. Attachments are never included: an agent is told their names, types and sizes",
         "values": [
           "yes",
           "no"
