@@ -592,6 +592,7 @@ paths:
       description: >
         For a person, signed in, while the message is held (409 not_held). Text only: no markup, picture or attachment, and web addresses are
         written so that nothing makes a link of them. Show it as text: somebody else may have written it. Each look is logged as RecordAccessed.
+        For the Host's side also a message of its own that waits because of a stop word: event_id is then its SendWithheld event, without trusted_sender.
       security:
         - clientAssertionOAuth: ["preferences:read"]
       parameters:
@@ -613,6 +614,7 @@ paths:
                   text: {type: string}
                   truncated: {type: boolean}
                   attachments: {type: integer, description: How many there are. None is shown.}
+                  to: {type: array, items: {type: string}, description: "Only for a message that was to go out."}
         "400": {$ref: "#/components/responses/Error"}
         "401": {$ref: "#/components/responses/Error"}
         "403": {$ref: "#/components/responses/Error"}

@@ -68,6 +68,11 @@ class Caller:
     may_write: bool
 
 
+def _person_only(carrier, params) -> bool:
+    asks = getattr(carrier, "person_only", None)
+    return bool(asks and asks(params))
+
+
 def _iso(ms: int) -> str:
     return datetime.datetime.fromtimestamp(ms / 1000, tz=datetime.timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
@@ -151,7 +156,7 @@ class RequestDesk:
                 self._take_effect(logged["event_id"], row)
             return self._view(caller, logged["event_id"])
 
-        answer = self._first_answer(caller, action, other, workflow_id)
+        answer = self._first_answer(caller, action, params, other, workflow_id)
         asked = "counterparty" if other and caller.side in ("owner", "helper") else "owner"
         due = None if self._instructs(caller.side, action) else self._days.get(action)      # nobody has to answer
         evidence = {"kind": action, "direction": "from-owner" if caller.side in ("owner", "helper") else "to-owner", "channel": "api",
@@ -235,7 +240,7 @@ class RequestDesk:
         except KeyError:
             raise Refused(404, "unknown_trusted_sender", "no such trusted-sender-id") from None
 
-    def _first_answer(self, caller, action, other, workflow_id):
+    def _first_answer(self, caller, action, params, other, workflow_id):
         if caller.side == "owner":
             return permissions.Answer(permissions.YES, "owner")
         if self._instructs(caller.side, action):
@@ -245,19 +250,20 @@ class RequestDesk:
         if caller.side in ("recipient", "counterparty") or (self._complains(action) and other is None):    # whoever complains, the owner decides
             return permissions.Answer(permissions.ASK, "asks-the-owner")
         if caller.principal.actor_type != "agent":                     # a person with a lesser role
-            return self._unless_it_needs_more(caller, action) or permissions.Default().decide(permissions.Ask(caller.principal.entity_id, self._owner, action, other, workflow_id))
-        return self._unless_it_needs_more(caller, action) or self._decider.decide(permissions.Ask(caller.principal.entity_id, self._owner, action, other, workflow_id))
+            return self._unless_it_needs_more(caller, action, params) or permissions.Default().decide(permissions.Ask(caller.principal.entity_id, self._owner, action, other, workflow_id))
+        return self._unless_it_needs_more(caller, action, params) or self._decider.decide(permissions.Ask(caller.principal.entity_id, self._owner, action, other, workflow_id))
 
     def _authorized(self, caller, row):
         """May this agent decide this request for the owner?"""
         carrier = self._carriers.get(row["action"])
         return bool(carrier) and caller.side == "helper" and caller.principal.entity_id != row["asker"] and (
-            carrier.needs in self._svc.held_decisions(caller.principal, self._owner))
+            carrier.needs in self._svc.held_decisions(caller.principal, self._owner)) and not _person_only(carrier, json.loads(row["parameters"]))
 
-    def _unless_it_needs_more(self, caller, action):
+    def _unless_it_needs_more(self, caller, action, params):
         """A yes lets nobody do what their role does not allow, so an action that this caller could not carry out goes to the owner."""
         carrier = self._carriers.get(action)
-        if carrier and carrier.needs not in self._svc.held_decisions(caller.principal, self._owner):
+        if carrier and (carrier.needs not in self._svc.held_decisions(caller.principal, self._owner) or (
+                caller.principal.actor_type != "human" and _person_only(carrier, params))):
             return permissions.Answer(permissions.ASK, "needs-the-owner")
         return None
 

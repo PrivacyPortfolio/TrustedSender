@@ -24,7 +24,7 @@ GATE = os.path.join(REPO, "config", "implementation_guides", "aws", "gate")
 DICTIONARY = os.path.join(REPO, "code", "data-dictionary", "dictionary.source.json")
 REQUEST_SCHEMA = os.path.join(REPO, "artifacts", "forms", "trustedsender-request-response.schema.json")   # request_routes reads it
 # What app, authorizer, oauth_tokens, sign_in and applier_app import, found by importing them.
-MODULES = {SERVICE: ["activity", "agents", "authorizer", "carry_out", "complaints", "dynamodb_store", "event_actions", "idmint", "limits", "message_state", "messages", "oauth_clients", "oauth_tokens", "onboarding",
+MODULES = {SERVICE: ["activity", "agents", "authorizer", "carry_out", "complaints", "dynamodb_store", "event_actions", "held_mail", "idmint", "limits", "message_state", "messages", "oauth_clients", "oauth_tokens", "onboarding",
                      "permissions", "policy_adapter", "policy_stores", "preferences", "registered_addresses", "registry", "representation_store", "request_desk", "safe_copy", "schema_check", "sign_in", "sign_in_tickets", "stored_mail", "totp", "trusted_sender_service"],
            PREFS: ["activity_routes", "address_routes", "agent_routes", "api_router", "app", "classify_routes", "limit_routes", "message_routes", "policy_routes", "preference_routes", "request_routes"],
            GATE: ["applier_app", "mailmanager_policy_adapter"]}
@@ -36,11 +36,11 @@ ARCHIVE_MODULES = {INTAKE: ["sent_archive", "sns_intake"], os.path.dirname(INTAK
 ARCHIVE_REQUIREMENTS = ["dkimpy", "dnspython"]
 # What feedback_log imports. No library beyond what the Lambda runtime has.
 FEEDBACK_MODULES = {INTAKE: ["feedback_log", "sns_intake"],
-                    SERVICE: ["dynamodb_send_store", "dynamodb_store", "idmint", "registry", "sent_log", "stops", "transport_adapter", "trusted_sender_service"]}
+                    SERVICE: ["dynamodb_send_store", "dynamodb_store", "idmint", "registry", "safe_copy", "sent_log", "stops", "transport_adapter", "trusted_sender_service"]}
 # What registration_handler, confirm_handler and notice_handler import. The email template and its manifest keep their places relative to each other.
-REGISTRATION_MODULES = {SERVICE: ["carry_out", "confirm_handler", "dynamodb_send_store", "dynamodb_store", "idmint", "limits", "message_state", "notice_handler", "notices",
+REGISTRATION_MODULES = {SERVICE: ["carry_out", "confirm_handler", "dynamodb_send_store", "dynamodb_store", "held_mail", "idmint", "limits", "message_state", "notice_handler", "notices",
                                   "policy_adapter", "preferences", "registration_handler", "registration_intake",
-                                  "registered_addresses", "registry", "sent_log", "sign_in_link", "sign_in_tickets", "stops", "transport_adapter", "trusted_sender_service", "verification"],
+                                  "registered_addresses", "registry", "safe_copy", "sent_log", "sign_in_link", "sign_in_tickets", "stops", "transport_adapter", "trusted_sender_service", "verification"],
                         os.path.join(REPO, "code", "TransFormeR"): ["form_render", "page_parts", "template_render"]}
 REGISTRATION_FILES = ["code/data-dictionary/manifests/template-registration-confirm-request@1.0.0.manifest.json",
                       "artifacts/templates/registration-confirm-request.html",

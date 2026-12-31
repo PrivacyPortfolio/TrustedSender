@@ -5,6 +5,10 @@ One door out: allowed() is asked for every message, and transport_adapter.py sen
                good standing is never closed.
   stopped      somebody unsubscribed the address, marked a message as spam, or it was stopped for another reason
   limited      a TrustedSender said not to use this channel or this intermediary (limits.py)
+Then the words. If the message has one of the Host's stop words, it goes to nobody and waits for a person of the Host's (held_mail.py). The wording of a
+template is the Host's own and is not searched, only what somebody filled in: otherwise a stop word could stop the message that confirms an address.
+If there is no list of stop words, whatever would be searched waits too.
+
 If one of these cannot be asked, nothing is sent. It cannot see what the Host sends with another program.
 
 A stop belongs to one address or phone number and to nobody else: a colleague's or a provider's address is not affected. It is
@@ -23,6 +27,7 @@ from email.utils import getaddresses, parseaddr
 
 import idmint
 import registry as rg
+import safe_copy
 import trusted_sender_service as tss
 
 STOPPED, RESUMED = "stopped", "resumed"
@@ -58,10 +63,12 @@ def own_only(request, domains, also=()):
 
 
 class Stops:
-    def __init__(self, registry, service, system_entity: str, limits=None, states=None):
+    def __init__(self, registry, service, system_entity: str, limits=None, states=None, stop_words=None, held=None):
         """limits: a limits.Limits. states: a message_state.MessageStates, which knows the closed addresses. Keeping the list needs neither;
-        sending needs states, and limits too unless the message is about the Program or was asked for."""
+        sending needs states, and limits too unless the message is about the Program or was asked for. stop_words: called, gives the list (a stop_words.StopWords) or None if there is none. held: a
+        held_mail.HeldMail. Both are needed to send anything that is not made from a template alone."""
         self._reg, self._svc, self._system, self._limits, self._states = registry, service, system_entity, limits, states
+        self._stop_words, self._held = stop_words, held
 
     # ------------------------------------------------------------------ the list
     def _row(self, identifier: str):
@@ -125,12 +132,15 @@ class Stops:
         return None if self._reg.in_good_standing(address) else self._states.closed(self._reg.sender_key(address))
 
     # ------------------------------------------------------------------ before a message is sent
-    def allowed(self, request, *, program: bool = False, asked: bool = False, template: dict | None = None, channel: str = "email", vendor: str | None = None):
+    def allowed(self, request, *, program: bool = False, asked: bool = False, template: dict | None = None, filled: list | None = None,
+                channel: str = "email", vendor: str | None = None, released: str | None = None):
         """The request without the recipients it may not go to, or None if nobody is left. Each one left out is logged.
         program: this is a message of the TrustedSender Program, so what counts is whether the address is registered.
         asked: somebody just asked for this one message to this address on a page, such as the link that confirms it. Only a closed address
         stops it: whoever registers again has to be able to.
-        vendor: who would handle it, by the name its adapter gives itself."""
+        filled: what was put into the template by somebody other than the Host and the System (template_render.message). Without it all is searched.
+        vendor: who would handle it, by the name its adapter gives itself.
+        released: the SendWithheld that a person let go. It counts only if they did, for this very message."""
         def keep(address):
             plain, reason = bare(address), None
             cause = self.closed(plain)
@@ -158,7 +168,31 @@ class Stops:
             return None
         if not to:                                                    # the message still goes to the others
             to, cc = cc, []
+        if self._waits(replace(request, to=to, cc=cc, bcc=bcc), program, asked, template, filled, released):
+            return None
         return _cleared(request, to, cc, bcc)
+
+    # ------------------------------------------------------------------ the words
+    def _waits(self, request, program, asked, template, filled, released) -> bool:
+        """Whether a person has to look at it first. Then it is kept, and logged once for the whole message."""
+        if template is not None and filled is not None:
+            if not filled:
+                return False
+            copy = safe_copy.outgoing("", "", "\n".join(filled), None)
+        else:
+            copy = safe_copy.outgoing(request.sender, request.subject, request.text, request.html)
+        if self._stop_words is None or self._held is None:
+            raise NotConfigured("without the stop words and a place to keep a message it is not known whether it may go, so nothing is sent")
+        if released and self._held.lets_go(released, request):
+            return False
+        listed = self._stop_words()
+        reason = "stop-word" if listed is None or listed.found_in(copy) else None
+        if reason is None:
+            return False
+        evidence = {"reason": reason, "taskId": request.task_id, "templateId": (template or {}).get("templateId")}
+        self._held.hold(request, {"program": program, "asked": asked, "template": template, "filled": filled}, reason,
+                        lambda: self.log("SendWithheld", f"withheld:{request.message_id}:words", {k: v for k, v in evidence.items() if v}, message=request.message_id))
+        return True
 
     def log(self, kind: str, key: str, evidence: dict, **about) -> str:
         """Returns the event-id."""

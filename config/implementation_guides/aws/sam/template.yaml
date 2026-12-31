@@ -444,6 +444,10 @@ Resources:
               Effect: Allow
               Action: secretsmanager:GetSecretValue
               Resource: !Ref AddressHashKey
+            - Sid: OutgoingMailThatWaits            # held_mail.py: a person looks at one before it goes. Nothing here sends it
+              Effect: Allow
+              Action: [s3:GetObject, s3:GetObjectVersion, s3:DeleteObjectVersion]
+              Resource: !Sub "${PolicyBucket.Arn}/held-out/*"
             - Sid: OpenRegisteredAddresses       # it cannot make a copy. Each one opens only for the TrustedSender it was made for
               Effect: Allow
               Action: kms:Decrypt

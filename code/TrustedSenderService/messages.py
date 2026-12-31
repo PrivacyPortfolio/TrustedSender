@@ -41,9 +41,11 @@ class Refused(Exception):
 
 
 class Messages:
-    def __init__(self, service, events, states, owner: str, directory=None, *, s3=None, clients=None, system: str | None = None, clock_ms=None):
+    def __init__(self, service, events, states, owner: str, directory=None, *, s3=None, clients=None, system: str | None = None, clock_ms=None, held=None):
         """events: the event store. states: a message_state.MessageStates. directory: a registry.Directory. s3, system and clock_ms: for a copy.
-        clients: an oauth_clients.ClientStore, to know a sign-in that was just given again."""
+        clients: an oauth_clients.ClientStore, to know a sign-in that was just given again.
+        held: a held_mail.HeldMail, for the Host's own messages that wait."""
+        self._held = held
         self._svc, self._events, self._states, self._owner, self._directory = service, events, states, owner, directory
         self._s3, self._clients, self._system, self._clock = s3, clients, tss.Principal(system, "system") if system else None, clock_ms
 
@@ -85,6 +87,8 @@ class Messages:
 
     # ------------------------------------------------------------------ a safe copy
     def copy(self, principal, entity: str, received_id: str, trusted_sender: str | None = None) -> dict:
+        if entity == self._owner and trusted_sender is None and self._held and self._held.row(received_id):
+            return self._going_out(principal, received_id)
         shown = self.one(principal, entity, received_id, trusted_sender)
         if principal.actor_type != "human":
             raise Refused(403, "a_person_looks", "only a person can look at a held message")
@@ -107,6 +111,21 @@ class Messages:
             "evidence": {"recordKind": "message", "recordEventId": received_id, "access": "body", "readerType": "human", "readerSide": "host" if host else "self"}},
             principal=self._system)
         return {"messageEventId": received_id, **made}
+
+    def _going_out(self, principal, event_id: str) -> dict:
+        """A message of the Host's own that waits because of a stop word, for the person who decides about it."""
+        if principal.actor_type != "human":
+            raise Refused(403, "a_person_looks", "only a person can look at a held message")
+        if "release-message" not in self._svc.held_decisions(principal, self._owner):
+            raise Refused(403, "forbidden", "no role held for this Entity allows this")
+        if self._held.state(event_id) != "waiting":
+            raise Refused(409, "not_held", "there is a copy only while a message is held")
+        words = self._held.words(event_id)
+        self._svc.process_event({
+            "type": "RecordAccessed", "idempotency_key": f"copy-read:{principal.entity_id}:{event_id}:{self._clock()}", "actor_type": "system",
+            "actor": self._system.entity_id, "acted_for": self._owner, "subject": principal.entity_id,
+            "evidence": {"recordKind": "message", "recordEventId": event_id, "access": "body", "readerType": "human", "readerSide": "host"}}, principal=self._system)
+        return {"messageEventId": event_id, **words}
 
     # ------------------------------------------------------------------ "that was us"
     def check_release(self, entity: str, received_id: str) -> None:

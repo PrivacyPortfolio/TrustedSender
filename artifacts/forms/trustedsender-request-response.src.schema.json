@@ -242,6 +242,16 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 4000
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "baa",
+            "dpa",
+            "signature",
+            "other"
+          ],
+          "description": "What it is: a business associate agreement, a data processing agreement, one to accept an agent's signature, or another. Without it: other."
         }
       },
       "required": [
@@ -467,7 +477,7 @@
           "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
         }
       },
-      "description": "Let a held message through. event_id = its EmailReceived event.",
+      "description": "Let a held message through. event_id = its EmailReceived event, or the SendWithheld of one that was to go out.",
       "required": [
         "event_id"
       ]

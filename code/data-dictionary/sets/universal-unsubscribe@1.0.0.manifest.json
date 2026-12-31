@@ -52,19 +52,19 @@
     "unsubscribe": {
       "version": "1.0.0",
       "path": "code/TrustedSenderService/unsubscribe.py",
-      "artifact_id": "01a2c8cb-c1f4-7e8d-9f45-941cf48c241a",
-      "sha256": "34ce772cf81f75562e3a55eb9818c4e4bc3e8c9ca1584d389916d03e2f846799"
+      "artifact_id": "01a2cdbd-f9b0-7c2f-b2b9-8d37d19b698a",
+      "sha256": "745ba27168cf3eafa76e311e715e625ea54ecf171fc4258efad442d4c6ae9b48"
     },
     "stops": {
       "version": "1.0.0",
       "path": "code/TrustedSenderService/stops.py",
-      "artifact_id": "01a2c918-705d-723a-9015-ff4e87857ccb",
-      "sha256": "3d1cbce1e310d481dc03e0fedd92607d1407d10fca368ab29aa409a74d6dd8cf"
+      "artifact_id": "01a2cdbd-f96c-7b61-b056-8053cd447a3c",
+      "sha256": "1e2086030721a0c10ea00bb96479a61b726565d363470a26ec1c795282971482"
     },
     "dictionary": {
-      "version": "8.10.0",
+      "version": "8.11.0",
       "path": "code/data-dictionary/dictionary.source.json",
-      "sha256": "9a2a4fe801516484c126e2f26d6aa20ff8f24d3037c46c78f7f35291192add59",
+      "sha256": "3e8d0763976668d5c67e34d4a968039f6125f0f73e175347a0b54b30d5902e32",
       "artifact_id": "01a2bef5-bb74-787e-89d2-74bb40907a9c"
     }
   }

@@ -132,7 +132,7 @@ def ses_send(adapter, service, sender, system_entity, region, check, program=Fal
     def send(m):
         request = ta.SendRequest(task_id=str(uuid.uuid4()), message_id=m["message_id"], idempotency_key=f"registration|{m['message_id']}",
                                  sender=sender, to=[m["to"]], subject=m["subject"], text=m["text"], html=m["html"])
-        request = check.allowed(request, asked=not program, program=program, template=m["template"], channel=adapter.channel, vendor=adapter.vendor)
+        request = check.allowed(request, asked=not program, program=program, template=m["template"], filled=m.get("filled"), channel=adapter.channel, vendor=adapter.vendor)
         if request is None:
             raise stops.Withheld()
         sent, _ = sent_log.send_and_log(adapter, service, request, system_entity=system_entity, region=region, template=m["template"])

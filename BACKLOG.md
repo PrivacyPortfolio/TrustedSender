@@ -493,7 +493,7 @@ the owner.
 104. **One door out** (maintainer: matters most). Built, not deployed: `stops.Stops.allowed` checks every message for closed addresses, stops and
     limits, and `transport_adapter.py`, the only code that calls the mail provider, refuses a recipient that was not checked. Left:
     - It cannot see what the Host sends with its own mail program. The provider's own suppression list would cover more, and is not filled.
-    - The preferences for outgoing mail (`channels`, `replies`, `phi-to-baa-holders`) are not asked here yet (98, 101).
+    - The preferences for outgoing mail (`channels`, `replies`) are not asked here yet (98).
     - To deploy: `ts-registration` has a new parameter, `RequestsTableName`; `registration_setup.py` fills it in.
 105. **Spam reports and bounces stop the mail** (maintainer: whoever marks a message as spam gets nothing more, the messages of the Program included,
     until they contact the Host or register again). Built, not deployed: `feedback_log.py` puts the address on the stop list, `address_list.py` shows,
@@ -605,9 +605,15 @@ the owner.
 113. **Only a person accepts an agreement, on either side** (maintainer, 2026-12-31). Built, not deployed: `RequestDesk.answer` refuses an agent
     (`person_needed`), which can still propose one and say that it has one. To decide: whether an agent may end an agreement, and whether a TrustedSender's
     agent may set `agents-read-body` and `phi-to-baa-holders` to yes for it, where for the Host only a person sets preferences. It can do both today.
-114. **Nothing holds health information back when something is sent** (found 2026-12-31). `phi-to-baa-holders` can be set and no code asks it (98), and nothing looks
-    at what is in an outgoing message. What is built: stop words keep a received message from agents (101), and a match is not certain. So no page may say
-    that PHI is suppressed until this is built. It belongs in the one way out (104).
+114. **Stop words hold back what goes out, too** (maintainer, 2026-12-31). Built, not deployed: `stops.py` looks at what somebody wrote in a message, with the
+    list that incoming mail is checked with, and keeps the whole message in `held_mail.py` until a person of the Host's lets it go (`ReleaseMessage` with its
+    `SendWithheld`) or drops it (`held_mail.py drop`). After 14 days nobody can let it go. The wording of a template is not searched, or a stop word could
+    stop the message that confirms an address and lock somebody out. Left:
+    - It cannot see what the Host sends with its own mail program. That takes a rule at its mail provider.
+    - Nothing that is deployed sends anything but templates, so nothing would be held there. Whatever sends free text needs `stop_words` and `held`, may write to
+      `held-out/*` in `PolicyBucket`, and has to call `HeldMail.deliver`, which sends what was let go.
+    - Dropping one is kept with it and not logged: there is no event for it.
+    - It does not look at the names of the people that it goes to.
 115. **READMEs, written in another chat** (maintainer, 2026-12-31). Checked against the code; what was wrong went back to the maintainer. When they are added:
     - `AGENTS.md` points to parts of READMEs that will not be there: "Status" and "Rules that hold it together" in `README.md`, "Sets" in that of
       `code/data-dictionary`, and `acceptance-standards.md` to the gate's. Move what still counts, or take the pointer out.

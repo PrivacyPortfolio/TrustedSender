@@ -14,7 +14,7 @@ import os
 import sys
 
 CODE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-for folder in ("TrustedSenderPreferences", "TrustedSenderService"):
+for folder in ("TrustedSenderPreferences", "TrustedSenderService", os.path.join("EmailAnalysis", "intake")):
     sys.path.insert(0, os.path.join(CODE, folder))
 import idmint
 import limit_routes
@@ -24,6 +24,7 @@ import registration_intake
 import registry
 import request_desk
 import request_routes
+import stop_words
 import transport_adapter
 import trusted_sender_service as tss
 import unsubscribe
@@ -71,7 +72,8 @@ class Installation:
         desk = request_desk.RequestDesk(service, items, self.host, self.system, dictionary["requests"]["statuses"], registry=people,
                                         limits=kept, clock_ms=service._clock)
         self.api = Router([*request_routes.OPERATIONS, *limit_routes.OPERATIONS], Deps(service, None, None, desk=desk, limits=kept))
-        self.sending, self.provider, self.calls = unsubscribe.Unsubscribe(people, service, self.system, limits=kept, states=message_state.MessageStates(items)), MailProvider(), 0
+        self.sending, self.provider, self.calls = unsubscribe.Unsubscribe(people, service, self.system, limits=kept, states=message_state.MessageStates(items),
+                                                                            stop_words=lambda: stop_words.parse("biopsy"), held=object()), MailProvider(), 0
         self.adapter = transport_adapter.SesAdapter("us-east-1", "tls", transport_adapter.InMemoryStore(), client=self.provider,
                                                     capture_bcc="capture@host.example")
 

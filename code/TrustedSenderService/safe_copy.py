@@ -170,6 +170,17 @@ def read(raw: bytes) -> dict:
         raise Unreadable(type(exc).__name__) from None
 
 
+def outgoing(sender: str, subject: str, text: str | None, html: str | None) -> dict:
+    """The words of a message that has not been sent yet, as read() gives them."""
+    pages = []
+    if html:
+        reader = _Words()
+        reader.feed(html)
+        reader.close()
+        pages.append("".join(reader.out))
+    return {"from": _plain(sender), "subject": _plain(subject), "date": "", "text": _clean("\n\n".join([text or "", *pages])).strip(), "attachments": [], "unread": None}
+
+
 def make(raw: bytes) -> dict:
     whole = read(raw)
     return {**{k: whole[k][:MAX_LINE] for k in ("from", "subject", "date")}, "text": whole["text"][:MAX_TEXT], "truncated": len(whole["text"]) > MAX_TEXT,

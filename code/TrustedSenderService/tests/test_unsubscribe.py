@@ -7,11 +7,13 @@ import unittest
 from datetime import datetime, timedelta, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # the code under test
+sys.path.insert(1, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "EmailAnalysis", "intake"))
 import idmint
 import limits
 import message_state
 import registration_intake as ri
 import registry as rg
+import stop_words
 import test_registration_set as pages
 import transport_adapter as ta
 import trusted_sender_service as tss
@@ -52,7 +54,7 @@ class Case(unittest.TestCase):
         self.leave = un.Unsubscribe(self.registry, self.service, self.system, self.outbox.append, one_click_url=API + "/one-click",
                                     confirm_url=SITE + "/universal-unsubscribe-confirm.html", host=vf.MADE_UP_HOST, clock=lambda: self.now,
                                     limits=limits.Limits(self.service, rg.MemoryItems(), idmint.mint_entity_id(), self.system),
-                                    states=message_state.MessageStates(rg.MemoryItems()))
+                                    states=message_state.MessageStates(rg.MemoryItems()), stop_words=lambda: stop_words.parse("biopsy"), held=object())
         self.ses = Ses()
         self.adapter = ta.SesAdapter("us-east-1", "tls", ta.InMemoryStore(), client=self.ses, capture_bcc="capture@host.example")
 

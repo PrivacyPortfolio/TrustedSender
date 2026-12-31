@@ -1,5 +1,6 @@
 """One door out: nothing the System sends goes to an address that was not checked, and nobody can forget to check."""
 import ast
+import io
 import json
 import os
 import subprocess
@@ -8,10 +9,13 @@ import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
+sys.path.insert(1, os.path.join(HERE, "..", "..", "EmailAnalysis", "intake"))
 import idmint
 import limits
 import message_state
+import held_mail
 import registry as rg
+import stop_words
 import stops
 import transport_adapter as ta
 import trusted_sender_service as tss
@@ -35,6 +39,25 @@ class Ses:
         return {"MessageId": f"made-up-{len(self.sent)}"}
 
 
+class Bucket:
+    """S3 with versions, as far as held_mail.py uses it."""
+
+    def __init__(self):
+        self.kept, self.asked = {}, []
+
+    def put_object(self, Bucket, Key, Body, **how):
+        self.asked.append(how)
+        version = f"v{len(self.asked)}"
+        self.kept[(Key, version)] = Body
+        return {"VersionId": version}
+
+    def get_object(self, Bucket, Key, VersionId):
+        return {"Body": io.BytesIO(self.kept[(Key, VersionId)])}
+
+    def delete_object(self, Bucket, Key, VersionId):
+        self.kept.pop((Key, VersionId), None)
+
+
 class Door(unittest.TestCase):
     def items(self):
         return rg.MemoryItems()
@@ -47,12 +70,14 @@ class Door(unittest.TestCase):
         self.people, items = rg.Registry(self.items(), b"test-key"), self.items()
         self.states = message_state.MessageStates(items)
         self.limits = limits.Limits(self.service, items, idmint.mint_entity_id(), self.system)
-        self.check = stops.Stops(self.people, self.service, self.system, self.limits, self.states)
+        self.list, self.bucket, self.ms = stop_words.parse("biopsy"), Bucket(), 1_000_000
+        self.held = held_mail.HeldMail(items, self.bucket, "kept", clock_ms=lambda: self.ms)
+        self.check = stops.Stops(self.people, self.service, self.system, self.limits, self.states, lambda: self.list, self.held)
         self.adapter = ta.SesAdapter("us-east-1", "tls", ta.InMemoryStore(), client=self.ses, capture_bcc="copy@host.example")
 
     def request(self, *to, **more):
         message = idmint.mint_event_id()[0]
-        return ta.SendRequest(task_id="t", message_id=message, idempotency_key=message, sender="me@host.example", to=list(to), subject="s", text="t", **more)
+        return ta.SendRequest(task_id="t", message_id=message, idempotency_key=message, sender="me@host.example", to=list(to), **{"subject": "s", "text": "t", **more})
 
     def close(self, address):
         self.states.decided("m", 1, "e", "allow", "r", self.people.sender_key(address))
@@ -106,6 +131,92 @@ class Door(unittest.TestCase):
         self.limits.run({"channels": ["email"]}, idmint.mint_event_id()[0], self.people.entity_of(tsid))
         self.assertEqual((self.goes_to(GOOD), self.goes_to(GOOD, asked=True)), ([], [GOOD]))
 
+    # ---------------------------------------------------------------- the words
+    def withheld(self):
+        return [e for e in self.log._events.values() if e["type"] == "SendWithheld"]
+
+    def deliver(self):
+        def send(request, how, event_id):
+            cleared = self.check.allowed(request, program=how["program"], asked=how["asked"], template=how["template"], filled=how["filled"], released=event_id)
+            if cleared:
+                self.adapter.send(cleared)
+        return self.held.deliver(ta.SendRequest, send)
+
+    def let_go(self, event_id):
+        return self.held.end(event_id, held_mail.RELEASED, "x")
+
+    def test_a_stop_word_holds_the_whole_message_wherever_it_stands(self):
+        for more in ({"text": "your Biopsy"}, {"subject": "biopsy"}, {"text": None, "html": "<p>bi<b>opsy</b></p>"}, {"text": "x", "html": "<p>biopsy</p>"}, {"sender": "Biopsy desk <me@host.example>"}):
+            request = self.request(FRIEND, cc=[GOOD], **{k: v for k, v in more.items() if k != "sender"})
+            request = stops.replace(request, sender=more.get("sender", request.sender))
+            for how in ({}, {"program": False, "asked": True}):
+                self.assertIsNone(self.check.allowed(request, **how), more)
+        self.assertEqual((self.ses.sent, len(self.withheld()), len(self.held.waiting()), len(self.bucket.kept)), ([], 5, 5, 5))        # asked twice, kept and logged once
+        e = self.withheld()[0]
+        self.assertEqual((e["evidence"]["reason"], e.get("to_identifier")), ("stop-word", None))
+        self.assertNotIn("iopsy", json.dumps(list(self.log._events.values())).lower())
+        self.assertTrue(all(how["ServerSideEncryption"] for how in self.bucket.asked))
+
+    def test_without_a_list_what_somebody_wrote_waits_and_a_template_goes(self):
+        self.list = None
+        self.assertEqual(self.goes_to(FRIEND), [])
+        self.assertEqual(self.goes_to(FRIEND, template={"templateId": "t"}, filled=[]), [FRIEND])
+
+    def test_the_wording_of_a_template_is_not_searched_and_what_is_filled_in_is(self):
+        self.list = stop_words.parse("clinic\ns")                                               # the message itself has an s for its subject
+        self.assertEqual(self.goes_to(FRIEND, template={"templateId": "t"}, filled=[]), [FRIEND])
+        self.assertEqual(self.goes_to(FRIEND, template={"templateId": "t"}, filled=["see you at the clinic"]), [])
+        self.assertEqual(self.goes_to(FRIEND, template={"templateId": "t"}), [], "nobody said what was filled in, so all of it is searched")
+
+    def test_one_that_is_let_go_is_sent_once(self):
+        self.goes_to(FRIEND)
+        self.check.allowed(self.request(FRIEND, text="biopsy"))
+        [event_id] = [m["event_id"] for m in self.held.waiting()]
+        self.assertEqual(self.deliver(), {"sent": 0, "failed": 0})
+        self.assertEqual(self.let_go(event_id), "released")
+        self.assertEqual([self.deliver(), self.deliver()], [{"sent": 1, "failed": 0}, {"sent": 0, "failed": 0}])
+        self.assertEqual((len(self.ses.sent), self.ses.sent[-1]["Content"]["Simple"]["Body"]["Text"]["Data"]), (2, "biopsy"))
+        self.assertEqual(self.bucket.kept, {})
+
+    def test_what_happened_to_the_address_since_still_counts(self):
+        self.check.allowed(self.request(BAD, FRIEND, text="biopsy"))
+        [m] = self.held.waiting()
+        self.let_go(m["event_id"])
+        self.close(BAD)
+        self.deliver()
+        self.assertEqual(self.ses.sent[-1]["Destination"]["ToAddresses"], [FRIEND])
+
+    def test_being_let_go_counts_for_that_message_and_no_other(self):
+        first = self.request(FRIEND, text="biopsy")
+        self.check.allowed(first)
+        [m] = self.held.waiting()
+        self.assertIsNone(self.check.allowed(first, released=m["event_id"]), "nobody has let it go yet")
+        self.let_go(m["event_id"])
+        self.assertTrue(self.check.allowed(first, released=m["event_id"]))
+        for other in (self.request(FRIEND, text="biopsy"), stops.replace(first, text="another biopsy"), stops.replace(first, to=[FRIEND, GOOD]), stops.replace(first, bcc=[GOOD])):
+            self.assertIsNone(self.check.allowed(other, released=m["event_id"]))
+        self.assertIsNone(self.check.allowed(self.request(FRIEND, text="biopsy"), released="no-such-event"))
+
+    def test_dropped_or_too_old_is_never_sent_and_the_first_decision_stands(self):
+        for n in range(3):
+            self.check.allowed(self.request(FRIEND, text=f"biopsy {n}"))
+        a, b, c = (m["event_id"] for m in self.held.waiting())
+        self.assertEqual((self.held.end(a, held_mail.DROPPED), self.let_go(a)), ("dropped", "dropped"))
+        self.assertEqual((self.let_go(b), self.held.end(b, held_mail.DROPPED)), ("released", "released"))
+        self.ms += held_mail.DAYS * held_mail.DAY + 1
+        self.assertEqual((self.held.waiting(), self.held.clean(), self.held.clean()), ([], 1, 0))
+        self.assertEqual(self.let_go(c), "dropped")
+        self.assertEqual((self.deliver()["sent"], len(self.ses.sent), self.bucket.kept), (1, 1, {}))
+
+    def test_a_copy_that_was_changed_is_not_sent(self):
+        self.check.allowed(self.request(FRIEND, text="biopsy"))
+        [m] = self.held.waiting()
+        self.let_go(m["event_id"])
+        [where] = self.bucket.kept
+        self.bucket.kept[where] = self.bucket.kept[where].replace(b"bob@", b"eve@")
+        self.assertEqual(self.deliver(), {"sent": 0, "failed": 1})
+        self.assertEqual(self.ses.sent, [])
+
     # ---------------------------------------------------------------- it cannot be skipped
     def test_the_way_out_refuses_what_was_not_checked(self):
         checked = self.check.allowed(self.request(FRIEND))
@@ -127,7 +238,9 @@ class Door(unittest.TestCase):
     def test_what_cannot_be_asked_stops_everything(self):
         for check, how in ((stops.Stops(self.people, self.service, self.system, self.limits), {}),
                            (stops.Stops(self.people, self.service, self.system, self.limits), {"asked": True}),
-                           (stops.Stops(self.people, self.service, self.system, None, self.states), {})):
+                           (stops.Stops(self.people, self.service, self.system, None, self.states), {}),
+                           (stops.Stops(self.people, self.service, self.system, self.limits, self.states, None, self.held), {}),
+                           (stops.Stops(self.people, self.service, self.system, self.limits, self.states, lambda: self.list), {})):
             with self.assertRaises(stops.NotConfigured):
                 check.allowed(self.request(FRIEND), **how)
 

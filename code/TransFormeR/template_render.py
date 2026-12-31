@@ -97,12 +97,14 @@ def plain_text(page: str) -> str:
 
 
 def message(manifest: dict, template: bytes, **values) -> dict:
-    """{"subject","html","text","template"}: ready to send. The subject is the template's title."""
+    """{"subject","html","text","template","filled"}: ready to send. The subject is the template's title. filled: what somebody other than the Host and the
+    System put in, which is what stops.py looks at for stop words. The wording of the template is the Host's own."""
     page = render(manifest, template, **values)
     name, _, version = manifest["message_type"].partition("@")
     tag = page_parts.read(template.decode("utf-8")).meta.get("x-artifact")
     return {"subject": page_parts.read(page).title, "html": page, "text": plain_text(page),
-            "template": {"templateId": tag or name, "templateVersion": version, "templateSha256": hashlib.sha256(template).hexdigest()}}
+            "template": {"templateId": tag or name, "templateVersion": version, "templateSha256": hashlib.sha256(template).hexdigest()},
+            "filled": [v for supplier, some in values.items() if supplier not in ("host", "system") for v in some.values()]}
 
 
 def with_endpoint(page: str, url: str, attribute: str = "data-endpoint") -> str:

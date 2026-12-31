@@ -63,10 +63,14 @@ def next_version(current, major):
     return f"{x + 1}.0.0" if major else f"{x}.{y + 1}.0"
 
 
+def worksheet():
+    """worksheet.md, which a check compares with the dictionary."""
+    subprocess.run([sys.executable, "worksheet.py", "dictionary.source.json", "--values", "general-unsubscribe.values.csv"], cwd=HERE, capture_output=True, check=True)
+
+
 def regenerate():
     """Files that carry the dictionary version."""
     subprocess.run([sys.executable, "dictlint.py", "--emit", "generated-keys.json"], cwd=HERE, capture_output=True, check=False)
-    subprocess.run([sys.executable, "worksheet.py", "dictionary.source.json", "--values", "general-unsubscribe.values.csv"], cwd=HERE, capture_output=True, check=True)
     service = os.path.join(ROOT, "code", "TrustedSenderService")
     p = subprocess.run([sys.executable, "trusted_sender_service.py", os.path.join(HERE, "dictionary.source.json")],
                        cwd=service, capture_output=True, check=True)
@@ -130,10 +134,12 @@ def main(argv):
     content = text.replace("\n", "\r\n" if b"\r\n" in original else "\n").encode("utf-8")
     with open(source, "wb") as f:
         f.write(content)
+    worksheet()                                    # before the checks: with the old one, one of them fails and no patch would ever be merged
     after = failures()
     if after - before:
         with open(source, "wb") as f:
             f.write(original)
+        worksheet()
         print("refused, dictionary unchanged. It would cause:\n" + "\n".join(sorted(after - before)))
         return 1
     regenerate()
