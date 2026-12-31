@@ -72,12 +72,23 @@ class Door(unittest.TestCase):
         self.limits = limits.Limits(self.service, items, idmint.mint_entity_id(), self.system)
         self.list, self.bucket, self.ms = stop_words.parse("biopsy"), Bucket(), 1_000_000
         self.held = held_mail.HeldMail(items, self.bucket, "kept", clock_ms=lambda: self.ms)
-        self.check = stops.Stops(self.people, self.service, self.system, self.limits, self.states, lambda: self.list, self.held)
+        self.check = stops.Stops(self.people, self.service, self.system, self.limits, self.states, lambda: self.list, self.held, self, lambda entity, kind: self.agreed.get((entity, kind)))
+        self.agreed, self.chosen = {}, {}
         self.adapter = ta.SesAdapter("us-east-1", "tls", ta.InMemoryStore(), client=self.ses, capture_bcc="copy@host.example")
 
     def request(self, *to, **more):
         message = idmint.mint_event_id()[0]
         return ta.SendRequest(task_id="t", message_id=message, idempotency_key=message, sender="me@host.example", to=list(to), **{"subject": "s", "text": "t", **more})
+
+    def value(self, entity, name):
+        """What preferences.Preferences would say."""
+        return self.chosen.get((entity, name), "no")
+
+    def holder(self, address, says="yes", kind="baa"):
+        """A TrustedSender with an agreement in force."""
+        entity = self.people.entity_of(self.join(address))
+        self.agreed[(entity, kind)], self.chosen[(entity, "phi-to-baa-holders")] = "the-agreement", says
+        return entity
 
     def close(self, address):
         self.states.decided("m", 1, "e", "allow", "r", self.people.sender_key(address))
@@ -216,6 +227,76 @@ class Door(unittest.TestCase):
         self.bucket.kept[where] = self.bucket.kept[where].replace(b"bob@", b"eve@")
         self.assertEqual(self.deliver(), {"sent": 0, "failed": 1})
         self.assertEqual(self.ses.sent, [])
+
+    # ---------------------------------------------------------------- health information, and who may have it
+    def says(self, text, *to, **more):
+        """"sent", or why it waits"""
+        before = {e["event_id"] for e in self.withheld()}
+        request = self.check.allowed(self.request(*to, text=text, **more))
+        [new] = [e for e in self.withheld() if e["event_id"] not in before] or [None]
+        self.assertNotEqual(request is None, new is None)
+        return "sent" if request else (new["evidence"]["reason"], new["evidence"].get("preference"))
+
+    def test_health_words_go_to_whoever_holds_an_agreement_and_chose_so(self):
+        self.list = stop_words.parse("divorce\n[health]\nbiopsy")
+        self.assertEqual(self.says("the biopsy", GOOD), ("no-agreement", None))
+        entity = self.holder(GOOD)
+        self.assertEqual(self.says("the biopsy", GOOD), "sent")
+        for text in ("the divorce", "the biopsy and the divorce"):
+            self.assertEqual(self.says(text, GOOD), ("stop-word", None), "an agreement about health opens no other word")
+        self.chosen.clear()
+        self.assertEqual(self.says("the biopsy", GOOD), ("preference", "phi-to-baa-holders"))
+        self.chosen[(entity, "phi-to-baa-holders")] = "yes"
+        self.agreed.clear()
+        self.agreed[(entity, "dpa")] = "x"
+        self.assertEqual(self.says("the biopsy", GOOD), ("no-agreement", None), "another kind of agreement")
+
+    def test_every_recipient_has_to_hold_one(self):
+        self.list = stop_words.parse("[health]\nbiopsy")
+        self.holder(GOOD), self.join(FRIEND)
+        for to, more in (((GOOD, FRIEND), {}), ((GOOD,), {"cc": [FRIEND]}), ((GOOD,), {"bcc": [FRIEND]}), ((GOOD,), {"cc": ["eve@odd.example"]})):
+            self.assertEqual(self.says("biopsy", *to, **more), ("no-agreement", None))
+
+    def test_only_a_confirmed_address_of_one_in_good_standing_counts(self):
+        self.list = stop_words.parse("[health]\nbiopsy")
+        entity = self.holder(GOOD)
+        tsid = self.people.registration_of(entity)
+        self.people.bind("claimed@supplier.example", tsid, added_by="contact")
+        self.assertEqual(self.says("biopsy", "claimed@supplier.example"), ("no-agreement", None))
+        self.people.set_status(tsid, "suspended")
+        self.assertEqual(self.says("biopsy", GOOD), ("no-agreement", None))
+
+    def test_without_agreements_or_preferences_every_match_waits(self):
+        self.list = stop_words.parse("[health]\nbiopsy")
+        self.holder(GOOD)
+        self.check._preferences = None
+        self.assertEqual(self.says("biopsy", GOOD), ("preference", "phi-to-baa-holders"))
+        self.check._agreements = None
+        self.assertEqual(self.says("biopsy", GOOD), ("no-agreement", None))
+
+    def test_one_that_waits_goes_on_waiting_whatever_changes(self):
+        self.list = stop_words.parse("[health]\nbiopsy")
+        request = self.request(GOOD, text="biopsy")
+        self.assertIsNone(self.check.allowed(request))
+        self.holder(GOOD)
+        self.assertIsNone(self.check.allowed(request))
+        [m] = self.held.waiting()
+        self.held.end(m["event_id"], held_mail.DROPPED)
+        self.assertIsNone(self.check.allowed(request), "a person dropped it")
+        self.list = stop_words.parse("other")
+        self.assertIsNone(self.check.allowed(request))
+
+    def test_the_tag_is_on_every_message_to_a_holder_and_says_nothing(self):
+        self.holder(GOOD), self.join(FRIEND)
+        def tag(*to, **more):
+            self.adapter.send(self.check.allowed(self.request(*to, **more)))
+            return [h["Value"] for h in self.ses.sent[-1]["Content"]["Simple"]["Headers"] if h["Name"] == "X-Agreement"]
+        self.assertEqual((tag(GOOD), tag(GOOD, text="ordinary words")), (["the-agreement"], ["the-agreement"]))
+        self.assertEqual((tag(FRIEND), tag(GOOD, FRIEND), tag(GOOD, bcc=[FRIEND])), ([], [], []))
+        self.assertNotIn("baa", json.dumps(self.ses.sent).lower())
+        forged = self.request(FRIEND, text="biopsy", agreement="the-agreement")
+        self.assertIsNone(self.check.allowed(forged), "a tag opens nothing")
+        self.assertIsNone(self.check.allowed(self.request(FRIEND, agreement="the-agreement")).agreement, "and whoever writes one loses it")
 
     # ---------------------------------------------------------------- it cannot be skipped
     def test_the_way_out_refuses_what_was_not_checked(self):

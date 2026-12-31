@@ -18,6 +18,7 @@ import sys
 CODE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(CODE, "TrustedSenderService"))
 sys.path.insert(1, os.path.join(CODE, "EmailAnalysis", "intake"))
+import held_mail
 import idmint
 import limits
 import message_state
@@ -56,7 +57,7 @@ class Host:
                                              one_click_url="https://api.host.example/unsubscribe/one-click", confirm_url=f"{SITE}/leave",
                                              limits=limits.Limits(service, registry.MemoryItems(), idmint.mint_entity_id(), system),
                                              states=message_state.MessageStates(registry.MemoryItems()),
-                                             stop_words=lambda: stop_words.parse("biopsy"), held=object())          # no message here has that word
+                                             stop_words=lambda: stop_words.parse("biopsy"), held=held_mail.HeldMail(registry.MemoryItems(), None, "none"))          # no message here has that word
         self.adapter = transport_adapter.SesAdapter("us-east-1", "tls-required", transport_adapter.InMemoryStore(), client=self.ses,
                                                     capture_bcc="capture@host.example")
 

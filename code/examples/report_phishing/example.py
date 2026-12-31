@@ -24,6 +24,7 @@ for folder in ("TrustedSenderPreferences", "TrustedSenderService", "EmailAnalysi
 import classify_step
 import complaints
 import event_actions
+import held_mail
 import idmint
 import limits
 import message_state
@@ -69,7 +70,7 @@ class Installation:
         self.states = message_state.MessageStates(items)
         people = registry.Registry(registry.MemoryItems(), b"demo-key")
         self.check = stops.Stops(people, self.service, self.system, limits.Limits(self.service, items, self.host, self.system), self.states,
-                                 stop_words=lambda: stop_words.parse("biopsy"), held=object())
+                                 stop_words=lambda: stop_words.parse("biopsy"), held=held_mail.HeldMail(registry.MemoryItems(), None, "none"))
         self.adapter = transport_adapter.SesAdapter("us-east-1", "tls", transport_adapter.InMemoryStore(), client=self, capture_bcc="copy@host.example")
         self.classify = classify_step.ClassifyStep(self.service, self.log, self.bucket, people,
                                                    allow_list, ["host.example"], self.system, lambda sha, rules: None,

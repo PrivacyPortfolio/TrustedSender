@@ -612,6 +612,12 @@ the owner.
     - It cannot see what the Host sends with its own mail program. That takes a rule at its mail provider.
     - Nothing that is deployed sends anything but templates, so nothing would be held there. Whatever sends free text needs `stop_words` and `held`, may write to
       `held-out/*` in `PolicyBucket`, and has to call `HeldMail.deliver`, which sends what was let go.
+    - Health information may go out without waiting to whoever holds a business associate agreement (maintainer). `ProposeAgreement` has a `kind`, and
+      `RequestDesk.agreement_in_force` says whether a `baa` is in force, a person of each side having agreed. Only words below `[health]` in the list count, every
+      recipient has to be the confirmed address of a holder, and they have to have chosen `phi-to-baa-holders`. `X-Agreement` is on every message to one holder
+      alone. It is not proof and not a secret, and says nothing about the content. Whatever sends needs `preferences` and `agreements` for this.
+      Whether two recorded answers are a signed BAA is a question for the Host's lawyer. Left: no event says that something went out because of a BAA; the
+      kind of an agreement is not on any screen yet; and nothing keeps the signed document (the private folder has a place for it).
     - Dropping one is kept with it and not logged: there is no event for it.
     - It does not look at the names of the people that it goes to.
 115. **READMEs, written in another chat** (maintainer, 2026-12-31). Checked against the code; what was wrong went back to the maintainer. When they are added:

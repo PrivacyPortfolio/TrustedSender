@@ -112,7 +112,7 @@ class Repository(unittest.TestCase):
 
     def test_the_real_stop_words_never_leave_and_the_sample_may(self):
         with open(os.path.join(self.dir, "private", "stop-words", "stop_words.txt"), "w", encoding="utf-8") as f:
-            f.write("# mine\nbiopsy\nZebra Fever\nmoon pills\nglass knee\nblue lung\n")
+            f.write("# mine\n[health]\nbiopsy\nZebra Fever\nmoon pills\nglass knee\nblue lung\n")
         self.commit("words.md", "biopsy\nzebra fever\nand moon pills\n")                   # one that the sample has, one line, and a sentence
         self.assertEqual(self.push()[0], 0)
         for name, text in (("stop_words.txt", "x\n"), ("my-stop-words.csv", "x\n"), ("notes.md", "zebra  FEVER\nmoon pills\n  glass knee\n")):
@@ -128,7 +128,7 @@ class Repository(unittest.TestCase):
 
     def test_the_sample_is_the_one_that_is_known(self):
         with open(os.path.join(cp.ROOT, "code", "EmailAnalysis", "intake", "stop_words.sample.txt"), encoding="utf-8") as f:
-            self.assertEqual({line.strip() for line in f if line.strip() and not line.startswith("#")}, cp.SAMPLE_WORDS)
+            self.assertEqual({line.strip() for line in f if line.strip() and not line.startswith(("#", "["))}, cp.SAMPLE_WORDS)
 
     def test_the_tree_gives_counts_and_no_names(self):
         for name in ("agreements/Blue Heron NDA.docx", "Heron/x"):

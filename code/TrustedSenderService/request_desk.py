@@ -73,6 +73,10 @@ def _person_only(carrier, params) -> bool:
     return bool(asks and asks(params))
 
 
+def _ms(moment: str) -> int:
+    return int(datetime.datetime.fromisoformat(moment.replace("Z", "+00:00")).timestamp() * 1000)
+
+
 def _iso(ms: int) -> str:
     return datetime.datetime.fromtimestamp(ms / 1000, tz=datetime.timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
@@ -164,6 +168,8 @@ class RequestDesk:
                         answer.decision, "counterparty" if asked == "counterparty" else "nobody")}
         if action == "FileComplaint":
             evidence["reason"] = params["complaint"]                   # one of the schema's fixed values
+        if action == "ProposeAgreement":
+            evidence["reason"] = params.get("kind", "other")
         if about:
             evidence["sourceEventId"] = about["event_id"]
         if due:
@@ -301,6 +307,25 @@ class RequestDesk:
                 self._step(request_id, row, "withdrawn", "nobody", "counterparty")
             self._limits.lift(request_id, identifier)
 
+    # ------------------------------------------------------------------ agreements
+    def agreement_in_force(self, entity: str, kind: str):
+        """The request-id of the newest agreement of this kind (requests.agreementKinds) with this TrustedSender that is in force, or None. A person of each side
+        has to have agreed: whoever accepts one is a person, and one that their agent proposed on its own does not count, nor one of the Host's agents
+        that went out without the Host's word."""
+        for request_id in sorted((r["sk"].split("#", 1)[1] for r in self._items.query(f"PARTY#{entity}", "REQ#")), reverse=True):
+            row = self._items.get(f"REQ#{request_id}", "-")
+            if not row or row["action"] != "ProposeAgreement" or json.loads(row["parameters"]).get("kind", "other") != kind:
+                continue
+            steps = self._steps(request_id)
+            if not steps or steps[-1]["status"] != "accepted" or steps[-1]["by"] not in ("owner", "counterparty"):
+                continue
+            if row.get("by_agent") is not False and not (row["side"] == "helper" and any(s["by"] == "owner" for s in steps)):
+                continue
+            until = steps[-1].get("valid_until")
+            if until is None or _ms(until) > self._clock():
+                return request_id
+        return None
+
     # ------------------------------------------------------------------ carrying out
     @staticmethod
     def _carried(do, *args):
@@ -320,6 +345,7 @@ class RequestDesk:
         request_id, ev = logged["event_id"], logged["evidence"]
         row = {"action": body["action"], "parameters": json.dumps(body.get("parameters", {}), ensure_ascii=False), "obo": body.get("obo"),
                "digest": digest, "side": caller.side, "party": caller.party, "asker": caller.principal.entity_id,
+               "by_agent": caller.principal.actor_type != "human",
                "other": other, "to": body.get("to"), "asked": "counterparty" if other else "owner",
                # waiting on nobody means that an answer was to follow at once; until it is stored, the owner has it
                "waiting_on": "owner" if ev["waitingOn"] == "nobody" else ev["waitingOn"],

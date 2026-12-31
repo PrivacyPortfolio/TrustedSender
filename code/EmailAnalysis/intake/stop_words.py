@@ -5,6 +5,9 @@
     python stop_words.py try FILE                     would this saved message (.eml) match? The number of the line in the list, not the word
     python stop_words.py put --bucket B [--kms-key K]  calls AWS: keep the list, encrypted, where the classify step reads it
 
+Words about health stand below a line that says [health], and all others above it or below [other]. For incoming mail that makes no difference. A message
+that is to go out, with health words and no other, may go to somebody with whom a business associate agreement is in force (stops.py).
+
 The list is stop-words/stop_words.txt in the private folder (check_private.py --make-folder). Only stop_words.sample.txt is in the repository.
 
     words = parse(text)
@@ -47,19 +50,24 @@ def _simple(text: str) -> str:
 
 class StopWords:
     def __init__(self, terms: list):
-        """terms: [(line, ((word, whether any ending will do), ...))]"""
+        """terms: [(line, ((word, whether any ending will do), ...), whether it is about health)]"""
         self._terms, self._whole, self._begins = terms, {}, {}
-        for line, words in terms:
+        self._health = {line for line, _, health in terms if health}
+        for line, words, _ in terms:
             first, any_ending = words[0]
             (self._begins if any_ending else self._whole).setdefault(first, []).append((line, words[1:]))
         self._lengths = sorted({len(w) for w in self._begins})
+
+    @property
+    def about_health(self) -> int:
+        return len(self._health)
 
     def __len__(self):
         return len(self._terms)
 
     def fingerprint(self, key: bytes) -> str:
         """Tells one list from another. With a key, so that nobody can try words until it fits."""
-        return hmac.new(key, repr([words for _, words in self._terms]).encode(), "sha256").hexdigest()
+        return hmac.new(key, repr([(words, health) for _, words, health in self._terms]).encode(), "sha256").hexdigest()
 
     def lines(self, copy: dict) -> list:
         """The lines of the list that are found in a message. copy: what safe_copy.read gave."""
@@ -76,20 +84,31 @@ class StopWords:
     def found_in(self, copy: dict) -> bool:
         return bool(self.lines(copy))
 
+    def health_only(self, copy: dict) -> bool:
+        """Something was found, and all of it is about health."""
+        found = set(self.lines(copy))
+        return bool(found) and found <= self._health
+
 
 def parse(text: str) -> StopWords:
     """One word or phrase on a line; # begins a comment. A line that cannot work is refused, because nobody would notice that it finds nothing."""
-    terms, bad = [], []
+    terms, bad, health = [], [], False
     for number, line in enumerate(text.lstrip("\ufeff").splitlines(), 1):
         line = line.strip()
         if not line or line.startswith("#"):
+            continue
+        if line.startswith("["):
+            if line.lower() in ("[health]", "[other]"):
+                health = line.lower() == "[health]"
+            else:
+                bad.append(str(number))
             continue
         words = tuple((w, bool(star)) for w, star in _TERM.findall(_simple(line)))
         stars = line.count("*")
         if not words or re.search(r"\*\S", line) or stars != sum(star for _, star in words) or any(star and len(w) < SHORTEST for w, star in words):
             bad.append(str(number))
         else:
-            terms.append((number, words))
+            terms.append((number, words, health))
     if bad:
         raise BadList(f"these lines cannot be used: {', '.join(bad[:20])}. A line needs a letter or number, and a * stands at the end of a word, with {SHORTEST} letters before it")
     if not terms:
@@ -153,7 +172,7 @@ def main(argv=None) -> int:
     except BadList as exc:
         raise SystemExit(f"stop_words.txt: {exc}.") from None
     if a.what == "check":
-        print(f"The list is all right: {len(words)} words or phrases.")
+        print(f"The list is all right: {len(words)} words or phrases, {words.about_health} of them about health.")
     elif a.what == "try":
         with open(a.file, "rb") as f:
             try:

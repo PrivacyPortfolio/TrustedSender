@@ -135,7 +135,7 @@ def stop_words(root=ROOT) -> set:
     if not os.path.isfile(path):
         return set()
     with open(path, encoding="utf-8-sig", errors="replace") as f:
-        return {" ".join(line.lower().split()) for line in f if line.strip() and not line.lstrip().startswith("#")} - SAMPLE_WORDS
+        return {" ".join(line.lower().split()) for line in f if line.strip() and not line.lstrip().startswith(("#", "["))} - SAMPLE_WORDS
 
 
 def look(name: str, data: bytes, private: list, stops_list=frozenset()) -> list:

@@ -7,6 +7,11 @@ One door out: allowed() is asked for every message, and transport_adapter.py sen
   limited      a TrustedSender said not to use this channel or this intermediary (limits.py)
 Then the words. If the message has one of the Host's stop words, it goes to nobody and waits for a person of the Host's (held_mail.py). The wording of a
 template is the Host's own and is not searched, only what somebody filled in: otherwise a stop word could stop the message that confirms an address.
+A message whose only stop words are about health goes out without waiting if every recipient, cc and bcc included, is the confirmed address of a TrustedSender
+in good standing who has a business associate agreement in force with the Host and chose to be sent such information (phi-to-baa-holders). What counts is the
+record of the agreement, never a tag on a message. X-Agreement is on every message that goes to one such TrustedSender alone, so that it does not say which of them
+has health information in it.
+
 If there is no list of stop words, whatever would be searched waits too.
 
 If one of these cannot be asked, nothing is sent. It cannot see what the Host sends with another program.
@@ -31,6 +36,7 @@ import safe_copy
 import trusted_sender_service as tss
 
 STOPPED, RESUMED = "stopped", "resumed"
+PHI = "phi-to-baa-holders"
 EVERYTHING = ("complaint", "bounce", "owner")          # the reasons that cover the messages of the Program too
 
 
@@ -63,12 +69,14 @@ def own_only(request, domains, also=()):
 
 
 class Stops:
-    def __init__(self, registry, service, system_entity: str, limits=None, states=None, stop_words=None, held=None):
+    def __init__(self, registry, service, system_entity: str, limits=None, states=None, stop_words=None, held=None, preferences=None, agreements=None):
         """limits: a limits.Limits. states: a message_state.MessageStates, which knows the closed addresses. Keeping the list needs neither;
         sending needs states, and limits too unless the message is about the Program or was asked for. stop_words: called, gives the list (a stop_words.StopWords) or None if there is none. held: a
-        held_mail.HeldMail. Both are needed to send anything that is not made from a template alone."""
+        held_mail.HeldMail. Both are needed to send anything that is not made from a template alone.
+        preferences: a preferences.Preferences. agreements(entity, kind): request_desk.RequestDesk.agreement_in_force. Without these two nobody holds a
+        business associate agreement, and every message with a stop word waits."""
         self._reg, self._svc, self._system, self._limits, self._states = registry, service, system_entity, limits, states
-        self._stop_words, self._held = stop_words, held
+        self._stop_words, self._held, self._preferences, self._agreements = stop_words, held, preferences, agreements
 
     # ------------------------------------------------------------------ the list
     def _row(self, identifier: str):
@@ -170,9 +178,31 @@ class Stops:
             to, cc = cc, []
         if self._waits(replace(request, to=to, cc=cc, bcc=bcc), program, asked, template, filled, released):
             return None
-        return _cleared(request, to, cc, bcc)
+        return replace(_cleared(request, to, cc, bcc), agreement=self._theirs([*to, *cc, *bcc]))
 
     # ------------------------------------------------------------------ the words
+    def _holder(self, address):
+        """(the TrustedSender whose confirmed address this is, the business associate agreement in force with them), each None if there is none."""
+        plain = bare(address)
+        entity = self._reg.shown_to(plain) if self._reg.in_good_standing(plain) else None
+        return entity, self._agreements(entity, "baa") if entity and self._agreements else None
+
+    def _theirs(self, everyone):
+        """The agreement, if all of it goes to the one TrustedSender who has it."""
+        if self._agreements is None:
+            return None
+        found = {self._holder(a) for a in everyone}
+        return next(iter(found))[1] if len(found) == 1 else None
+
+    def _against_health(self, everyone):
+        """Why health information may not go to all of these without a person looking at it first: a SendWithheld reason, or None."""
+        holders = [self._holder(a) for a in everyone]
+        if not all(agreement for _, agreement in holders):
+            return "no-agreement"
+        if self._preferences is None or any(self._preferences.value(entity, PHI) != "yes" for entity, _ in holders):
+            return "preference"
+        return None
+
     def _waits(self, request, program, asked, template, filled, released) -> bool:
         """Whether a person has to look at it first. Then it is kept, and logged once for the whole message."""
         if template is not None and filled is not None:
@@ -185,11 +215,16 @@ class Stops:
             raise NotConfigured("without the stop words and a place to keep a message it is not known whether it may go, so nothing is sent")
         if released and self._held.lets_go(released, request):
             return False
+        if self._held.holds(request.message_id):
+            return True
         listed = self._stop_words()
         reason = "stop-word" if listed is None or listed.found_in(copy) else None
+        if reason and listed is not None and listed.health_only(copy):
+            reason = self._against_health([*request.to, *request.cc, *request.bcc])
         if reason is None:
             return False
-        evidence = {"reason": reason, "taskId": request.task_id, "templateId": (template or {}).get("templateId")}
+        evidence = {"reason": reason, "taskId": request.task_id, "templateId": (template or {}).get("templateId"),
+                    "preference": PHI if reason == "preference" else None}
         self._held.hold(request, {"program": program, "asked": asked, "template": template, "filled": filled}, reason,
                         lambda: self.log("SendWithheld", f"withheld:{request.message_id}:words", {k: v for k, v in evidence.items() if v}, message=request.message_id))
         return True

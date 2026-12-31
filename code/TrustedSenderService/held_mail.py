@@ -48,11 +48,16 @@ class HeldMail:
         event_id = log()
         try:
             self._items.put(("OUT", f"MSG#{event_id}", {"key": key, "version": put.get("VersionId"), "sha256": hashlib.sha256(body).hexdigest(),
-                                                        "reason": reason, "at": str(self._now())}), new=True)
+                                                        "reason": reason, "at": str(self._now())}),
+                            ("OUT-MESSAGE", request.message_id, {"event_id": event_id}), new=True)
         except Exists:                                                 # held before. The copy that was just made is one too many
             if put.get("VersionId"):
                 self._s3.delete_object(Bucket=self._bucket, Key=key, VersionId=put["VersionId"])
         return event_id
+
+    def holds(self, message_id: str) -> bool:
+        """It was held once. Then only what a person decided counts, whatever has changed since: trying again does not send it."""
+        return self._items.get("OUT-MESSAGE", message_id) is not None
 
     def row(self, event_id: str):
         return self._items.get("OUT", f"MSG#{event_id}")

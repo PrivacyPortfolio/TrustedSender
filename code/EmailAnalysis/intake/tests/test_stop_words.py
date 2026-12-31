@@ -70,6 +70,17 @@ class TheList(unittest.TestCase):
             with self.assertRaises(sw.BadList):
                 sw.parse(empty)
 
+    def test_health_words_stand_below_their_heading(self):
+        words = sw.parse("divorce\n[Health]\nbiopsy\nlab results\n[other]\nstrike")
+        for text, any_, health in (("biopsy", True, True), ("lab results and a biopsy", True, True), ("divorce", True, False), ("strike", True, False), ("biopsy, divorce", True, False), ("hello", False, False)):
+            self.assertEqual((words.found_in(mail(text)), words.health_only(mail(text))), (any_, health), text)
+        self.assertEqual(words.about_health, 2)
+        self.assertFalse(sw.parse("biopsy").health_only(mail("biopsy")), "a word is about health only if the list says so")
+        self.assertNotEqual(sw.parse("biopsy").fingerprint(b"k"), sw.parse("[health]\nbiopsy").fingerprint(b"k"))
+        for bad in ("[helth]", "[health", "[]"):
+            with self.assertRaises(sw.BadList):
+                sw.parse(f"zebra\n{bad}\nbiopsy")
+
     def test_the_sample_works(self):
         with open(os.path.join(HERE, "..", "stop_words.sample.txt"), encoding="utf-8") as f:
             words = sw.parse(f.read())
