@@ -1,10 +1,12 @@
 """An agent gets a message only if nobody who has a say in it said no, and said nothing counts as no."""
+import base64
 import hashlib
 import io
 import json
 import os
 import sys
 import unittest
+from email.message import EmailMessage
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
@@ -15,6 +17,7 @@ import message_reader
 import message_state
 import preferences
 import registry as rg
+import stop_words
 import trusted_sender_service as tss
 
 ANN, SHARED = "ann@supplier.example", "news@shared.example"
@@ -43,8 +46,8 @@ class Reading(unittest.TestCase):
         self.prefs = preferences.Preferences(self.service, items, dictionary, self.owner, self.registry)
         self.limits = limits.Limits(self.service, items, self.owner, self.system)
         self.reader = message_reader.MessageReader(self.service, self.log, self.bucket, self.registry, self.states, self.prefs, self.limits,
-                                                   self.owner, self.system)
-        self.ann = self.join(ANN)
+                                                   self.owner, self.system, stop_words=lambda: self.stop)
+        self.ann, self.stop = self.join(ANN), stop_words.parse("biopsy")
         self.request = idmint.mint_event_id()[0]
 
     def join(self, address, status="accepted"):
@@ -56,8 +59,8 @@ class Reading(unittest.TestCase):
         who = self.person if entity == self.owner else entity
         self.prefs.set(tss.Principal(who, "human"), entity, "agents-read-body", value)
 
-    def arrives(self, sender=ANN, action="allow", acted_for=None, headers=None):
-        raw = (headers or f"From: {sender}\r\n").encode() + b"To: me@host.example\r\nSubject: s\r\n\r\nhello\r\n"
+    def arrives(self, sender=ANN, action="allow", acted_for=None, headers=None, raw=None):
+        raw = raw or (headers or f"From: {sender}\r\n").encode() + b"To: me@host.example\r\nSubject: s\r\n\r\nhello\r\n"
         key = hashlib.sha256(raw + idmint.mint_event_id()[0].encode()).hexdigest()
         self.bucket.objects[key] = raw
         received = self.service.process_event({
@@ -74,6 +77,11 @@ class Reading(unittest.TestCase):
         except message_reader.NotForYou as e:
             return e.code
 
+    def words(self, received):
+        """The text, or the reason why not, which has no hello in it."""
+        got = self.read(received)
+        return got["text"] if isinstance(got, dict) else got
+
     def accesses(self):
         return [e for e in self.log._events.values() if e["type"] == "RecordAccessed"]
 
@@ -83,7 +91,7 @@ class Reading(unittest.TestCase):
         self.say(self.owner)
         self.assertEqual(self.read(m), "sender_said_no")
         self.say(self.ann)
-        self.assertIn(b"hello", self.read(m))
+        self.assertIn("hello", self.words(m))
         self.say(self.owner, "no")
         self.assertEqual(self.read(m), "owner_said_no")
 
@@ -94,12 +102,12 @@ class Reading(unittest.TestCase):
         self.assertEqual(self.read(m), "sender_limited_it")
         self.assertEqual(self.accesses(), [])
         self.limits.lift(self.request, self.ann)
-        self.assertIn(b"hello", self.read(m))
+        self.assertIn("hello", self.words(m))
 
     def test_other_limits_do_not_close_it(self):
         self.say(self.owner), self.say(self.ann)
         self.limits.run({"channels": ["email"], "allIntermediaries": True}, self.request, self.ann)
-        self.assertIn(b"hello", self.read(self.arrives()))
+        self.assertIn("hello", self.words(self.arrives()))
 
     def test_leaving_opens_nothing_and_coming_back_starts_anew(self):
         self.say(self.owner), self.say(self.ann)
@@ -110,7 +118,7 @@ class Reading(unittest.TestCase):
         again = self.join(ANN)
         self.assertEqual(self.read(m), "sender_said_no")
         self.say(again)
-        self.assertIn(b"hello", self.read(m))
+        self.assertIn("hello", self.words(m))
 
     def test_an_address_that_several_share(self):
         first, second = self.join(SHARED), self.join(SHARED)
@@ -118,7 +126,7 @@ class Reading(unittest.TestCase):
         m = self.arrives(SHARED)
         self.assertEqual(self.read(m), "sender_said_no")
         self.say(second)
-        self.assertIn(b"hello", self.read(m))
+        self.assertIn("hello", self.words(m))
         self.limits.run({"sensitiveInformation": True}, self.request, second)
         self.assertEqual(self.read(m), "sender_limited_it")
 
@@ -131,16 +139,16 @@ class Reading(unittest.TestCase):
         m = self.arrives("sam@elsewhere.example")
         self.assertEqual(self.read(m), "owner_said_no")
         self.say(self.owner)
-        self.assertIn(b"hello", self.read(m))
+        self.assertIn("hello", self.words(m))
 
     def test_an_address_limited_on_the_public_form(self):
         self.say(self.owner), self.say(self.ann)
         for sender in (ANN, "sam@elsewhere.example"):
             m, address = self.arrives(sender), self.registry.resolve_or_create(sender)
-            self.assertIn(b"hello", self.read(m))
+            self.assertIn("hello", self.words(m))
             self.limits.run({"sensitiveInformation": True}, self.request, address)
             self.assertEqual(self.read(m), "sender_limited_it", "a message that was there already, too")
-        self.assertIn(b"hello", self.read(self.arrives("lee@elsewhere.example")))
+        self.assertIn("hello", self.words(self.arrives("lee@elsewhere.example")))
 
     def test_only_what_was_let_through(self):
         self.say(self.owner), self.say(self.ann)
@@ -174,6 +182,41 @@ class Reading(unittest.TestCase):
         [e] = self.accesses()
         self.assertEqual((e["subject"], e["acted_for"], e["evidence"]), (self.agent, self.owner, {
             "recordKind": "message", "recordEventId": m, "access": "body", "readerType": "agent", "readerSide": "host"}))
+
+    def test_an_agent_gets_the_words_and_no_attachment(self):
+        self.say(self.owner), self.say(self.ann)
+        m = EmailMessage()
+        m["From"], m["Subject"] = ANN, "s"
+        m.set_content("hello")
+        m.add_attachment(b"secret inside", maintype="application", subtype="pdf", filename="results.pdf")
+        got = self.read(self.arrives(raw=m.as_bytes()))
+        self.assertEqual(set(got), {"from", "subject", "date", "text", "attachments"})
+        self.assertEqual((got["text"], [(a["name"], a["type"]) for a in got["attachments"]]), ("hello", [("results.pdf", "application/pdf")]))
+        for secret in ("secret inside", base64.b64encode(b"secret inside").decode()):
+            self.assertNotIn(secret, json.dumps(got))
+
+    def test_a_stop_word_closes_it_and_the_agent_is_not_told_why(self):
+        self.say(self.owner), self.say(self.ann)
+        m = self.arrives()
+        self.assertIn("hello", self.words(m))
+        logged = len(self.accesses())
+        for stop in (stop_words.parse("Hello"), None):                              # a word that was added later, and a list that is not there
+            self.stop = stop
+            self.assertEqual(self.read(m), "not_for_agents")
+        self.assertEqual(len(self.accesses()), logged)
+        self.stop = stop_words.parse("biopsy")
+        named = EmailMessage()
+        named["From"] = ANN
+        named.set_content("see the file")
+        named.add_attachment(b"x", maintype="application", subtype="pdf", filename="Biopsy.pdf")
+        self.assertEqual(self.read(self.arrives(raw=named.as_bytes())), "not_for_agents")
+
+    def test_one_that_cannot_be_read_in_full_is_not_for_agents(self):
+        self.say(self.owner), self.say(self.ann)
+        for body in ("Content-Type: application/pkcs7-mime; name=smime.p7m\r\n\r\nAAAA", "Content-Type: text/plain; charset=nonsense\r\n\r\nJos\xe9 hello",
+                     "Content-Type: multipart/mixed\r\n\r\nhello"):
+            self.assertEqual(self.read(self.arrives(raw=f"From: {ANN}\r\n{body}\r\n".encode("latin-1"))), "not_for_agents", body)
+        self.assertEqual(self.accesses(), [])
 
     def test_a_changed_message_is_not_handed_over(self):
         self.say(self.owner), self.say(self.ann)

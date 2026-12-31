@@ -117,6 +117,7 @@ class Notices(unittest.TestCase):
         quiet("limited email", lambda m: self.limited.run({"channels": ["email"]}, "r", self.entity))
         quiet("limited all intermediaries", lambda m: self.limited.run({"allIntermediaries": True}, "r", self.entity))
         quiet("released meanwhile", lambda m: self.states.released(m, "x"))
+        quiet("the Host has to look at it", lambda m: self.states.decided(m, 2, "x", "hold", "r2", "h", True, look=True))
         quiet("they complained meanwhile", lambda m: self.states.hold(m, "x"))
         quiet("nobody's registration", lambda m: self.items.put(("NOTICE", "ent_" + "0" * 26, {"decision": "z"})) or self.states.released(m, "x"))
 

@@ -25,6 +25,9 @@ emails.csv
 responses.csv
 engagement.csv
 
+# The real list of stop words (never commit): only stop_words.sample.txt is public
+stop_words.txt
+
 # Generated directory listings
 mytree-files.txt
 tree-files.txt

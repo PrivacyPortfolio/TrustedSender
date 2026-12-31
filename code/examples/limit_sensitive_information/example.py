@@ -36,6 +36,7 @@ import preferences
 import registry
 import request_desk
 import request_routes
+import stop_words
 import trusted_sender_service as tss
 import verification
 from api_router import Deps, Router
@@ -72,7 +73,8 @@ class Installation:
                           Deps(self.service, None, None, desk=desk, limits=kept, preferences=chosen))
         self.mail = []
         self.form = limit_form.LimitForm(people, self.service, desk, self.system, self.mail.append, host=verification.MADE_UP_HOST)
-        self.reader = message_reader.MessageReader(self.service, self.log, self.bucket, people, self.states, chosen, kept, self.host, self.system)
+        self.reader = message_reader.MessageReader(self.service, self.log, self.bucket, people, self.states, chosen, kept, self.host, self.system,
+                                                   stop_words=lambda: stop_words.parse("biopsy"))
 
     def call(self, who, method, path, body=None):
         """What API Gateway would pass on. The authorizer has already worked out who is calling."""

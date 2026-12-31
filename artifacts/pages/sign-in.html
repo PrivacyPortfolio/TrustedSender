@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex">
 <title>Your record with {{CP_org_name}}</title>
 <meta name="x-dictionary-version" content="8.0.0">
-<meta name="x-artifact" content="01a2cc7c-7427-7b08-a4df-9effc07320cb">
+<meta name="x-artifact" content="01a2cd1a-a336-7b31-9468-82b25e4d69de">
 <meta name="x-origin-domain" content="{{CP_domain}}">
 <meta name="x-operator" content="{{CP_org_name}}">
 <meta name="x-contact" content="{{CP_contact_email}}">
@@ -124,7 +124,8 @@ li span{color:var(--muted);font-size:.875rem;display:block}
     return (ev.readerSide === "host" ? host : "Your side") + " read " + (READ[ev.recordKind] || "a record") + (ev.readerType === "agent" ? ", by an agent" : "");
   }
   var BECAME = {waiting: "Not decided yet", received: "Received", released: "Held, then let in", closed: "Not accepted"};
-  var WHY = {"not-confirmed": "Held: we could not confirm that it came from you", "under-complaint": "Held: a complaint about it is being looked at"};
+  var WHY = {"not-confirmed": "Held: we could not confirm that it came from you", "under-complaint": "Held: a complaint about it is being looked at",
+             "needs-a-look": "Held: somebody has to look at it"};
 
   function mail(items) {
     list("messages", items.map(function (m) { return [BECAME[m.status] || WHY[m.reason] || "Held", when(m.receivedAt) + (m.messageId ? ", " + m.messageId : "")]; }), "None yet");

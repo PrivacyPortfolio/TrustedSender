@@ -1,0 +1,17 @@
+# A sample. The real list is private: it says what somebody wants kept quiet. Copy this file to stop-words/stop_words.txt in your private
+# folder and change it there. Never put a real word in this one.
+#
+# One word or phrase on a line, in any case, with or without accents. Only whole words count: "test" does not find "contest".
+# A * at the end of a word stands for any ending: diagnos* finds diagnosis and diagnosed.
+diagnos*
+prescription
+medication
+lab results
+test results
+biopsy
+surgery
+therapist
+health insurance
+explanation of benefits
+medical record*
+patient portal

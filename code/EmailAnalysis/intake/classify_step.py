@@ -1,6 +1,6 @@
 """classify_step.py -- decide one received message and log MessageClassified.
 
-    step = ClassifyStep(service, store, s3, registry, lists_provider, own_domains, system_entity_id, archive)
+    step = ClassifyStep(service, store, s3, registry, lists_provider, own_domains, system_entity_id, archive, stop_words=...)
     step.process(email_received_event_id)
 
 The input is the id of an EmailReceived event, not a message: the event holds the pointer to the stored message and the
@@ -8,12 +8,19 @@ hash it had when it arrived. The step reads the event, fetches exactly that vers
 recorded hash, asks trust_classifier.classify() for allow, hold or block, and logs one MessageClassified event. It deletes
 nothing and moves nothing; releasing or delivering a held message is another step.
 
+Then come the checks that no list and no good standing gets past. They hold, and block nothing:
+  - The gate's virus check has to have passed. A message that failed it is held and never released (carry_out.Releases).
+  - All of its text has to be readable (safe_copy.read). If not, it is held, and only the owner reads it if it is released.
+  - A message with a stop word (stop_words.py) is for the owner only: `allow` becomes `restrict`, and one that is held or blocked keeps that and
+    ownerOnly beside it, so that a release does not open it to agents. Without a list, every message is for the owner only.
+Who sent a message is not told any of this: messages.py.
+
 What it guarantees
   - Nothing is logged for a message it could not read or whose bytes no longer match the recorded hash. It raises, so the
     caller leaves the message undecided and retries, and a message stuck that way can be alarmed on (BACKLOG 70). Held
     mail is a decision; unreadable mail is not, and it gets no reason code.
   - The rules a decision used are stored before the event that names them. rulesSha256 is the hash of one document, the
-    list entries plus the owner's own domains, and archive(sha256, document_bytes) must store that document under that
+    list entries plus the owner's own domains and which list of stop words, and archive(sha256, document_bytes) must store that document under that
     hash. The own domains are part of the document because they change decisions and are not list entries.
   - The event holds no address, domain, subject or body: action, reason code, sender class, the hash and ids only.
   - Running it again with the same rules returns the event already logged. Running it after the lists changed logs a new event
@@ -40,12 +47,14 @@ sys.path.insert(0, os.path.join(HERE, "..", "..", "TrustedSenderService"))  # fl
 sys.path.insert(0, os.path.join(HERE, ".."))                                # trust_classifier
 
 import registry as reg  # noqa: E402
+import safe_copy  # noqa: E402
 import stored_mail  # noqa: E402
 import trust_classifier as tc  # noqa: E402
 import trusted_sender_service as tss  # noqa: E402
 
 MAX_BYTES = stored_mail.MAX_BYTES
 DECIDED_BY = "trust_classifier"
+LOOK = ("virus-check", "virus-check-unfinished", "unreadable")   # held, and only the Host's side can say more about it
 CARRIED = ("workflow", "program")  # relationship fields copied from EmailReceived when it has them
 
 
@@ -65,11 +74,13 @@ class MessageChanged(ClassifyError):
     """The bytes read do not match the hash recorded when the message arrived, or no hash was recorded."""
 
 
-def rules_document(lists: tc.TrustLists, own_domains, closed_by: str | None = None, standing: bool = False) -> tuple[str, bytes]:
+def rules_document(lists: tc.TrustLists, own_domains, closed_by: str | None = None, standing: bool = False,
+                   stop_words: str | None = None) -> tuple[str, bytes]:
     """(sha256, bytes): the one document a decision is made with. Store the bytes under the hash. closed_by: the complaint that closed the
-    sender's address, if one did. standing: the address is that of a TrustedSender in good standing."""
+    sender's address, if one did. standing: the address is that of a TrustedSender in good standing. stop_words: the fingerprint of the list,
+    never the words."""
     own = sorted({tc.normalize("domain", d) for d in own_domains})
-    body = json.dumps({"lists": lists.rows(), "ownDomains": own, **({"closedBy": closed_by} if closed_by else {}), **({"goodStanding": True} if standing else {})}, separators=(",", ":"), sort_keys=True,
+    body = json.dumps({"lists": lists.rows(), "ownDomains": own, "stopWords": stop_words, **({"closedBy": closed_by} if closed_by else {}), **({"goodStanding": True} if standing else {})}, separators=(",", ":"), sort_keys=True,
                       ensure_ascii=True).encode()
     return hashlib.sha256(body).hexdigest(), body
 
@@ -89,15 +100,23 @@ def stored_message(s3, evidence: dict) -> bytes:
 
 
 
+def needs_a_look(decision: tc.Decision, evidence: dict, readable: bool) -> tc.Decision:
+    """What no list and no good standing gets past. Blocked stays blocked."""
+    verdict = evidence.get("virusVerdict")
+    reason = "virus-check" if verdict == "FAIL" else "virus-check-unfinished" if verdict != "PASS" else None if readable else "unreadable"
+    return tc.Decision(tc.HOLD, reason, decision.dkim_summary) if reason and decision.action != tc.BLOCK else decision
+
+
 class ClassifyStep:
     def __init__(self, service, store, s3, registry, lists_provider: Callable[[], tc.TrustLists], own_domains,
                  system_entity_id: str, archive: Callable[[str, bytes], None], *,
-                 log: Callable[[dict], None] | None = None, dnsfunc=None, states=None):
-        """states: a message_state.MessageStates. Without it a decision is logged and cannot be found by message, so nothing can be released."""
+                 log: Callable[[dict], None] | None = None, dnsfunc=None, states=None, stop_words=lambda: None):
+        """stop_words: called for each message, gives the stop_words.StopWords, or None if there is no list.
+        states: a message_state.MessageStates. Without it a decision is logged and cannot be found by message, so nothing can be released."""
         self._svc, self._store, self._s3, self._registry = service, store, s3, registry
         self._lists, self._archive, self._entity = lists_provider, archive, system_entity_id
         self._own = [tc.normalize("domain", d) for d in own_domains]
-        self._log, self._dns, self._states = log or _json_line, dnsfunc, states
+        self._log, self._dns, self._states, self._stop_words = log or _json_line, dnsfunc, states, stop_words
 
     # -- read
     def _received(self, event_id: str) -> dict:
@@ -123,14 +142,24 @@ class ClassifyStep:
         sender = self._registry.sender_key(address) if address else ""
         standing = bool(address) and self._registry.in_good_standing(address)
         closed_by = self._states.closed(sender) if self._states and not standing else None
-        sha, document = rules_document(lists, self._own, closed_by, standing)
+        listed = self._stop_words()
+        sha, document = rules_document(lists, self._own, closed_by, standing, listed.fingerprint(self._registry.key) if listed else None)
         self._archive(sha, document)  # before the event: no event may name rules that were not kept
 
         decision = (tc.in_good_standing(raw, address, dnsfunc=self._dns) if standing else tc.CLOSED if closed_by else
                     tc.classify(raw, lists, own_domains=self._own, dnsfunc=self._dns))
+        try:
+            words = safe_copy.read(raw)
+        except safe_copy.Unreadable:
+            words = None
+        readable = words is not None and not words["unread"]
+        owner_only = not readable or listed is None or listed.found_in(words)
+        decision = needs_a_look(decision, rec["evidence"], readable)
+        look = decision.reason_code in LOOK
+        action = "restrict" if owner_only and decision.action == tc.ALLOW else decision.action
         match = self._registry.lookup(address) if address else reg.Match("UnknownSender")
 
-        evidence = {"emailReceivedEventId": received_id, "action": decision.action, "reasonCode": decision.reason_code,
+        evidence = {"emailReceivedEventId": received_id, "action": action, "reasonCode": decision.reason_code, "ownerOnly": True if owner_only else None,
                     "senderClass": match.sender_class, "trustedSenderId": match.visible_to,
                     "decidedBy": DECIDED_BY, "rulesSha256": sha}
         # lists that change and change back lead to a third decision, not to the first one again
@@ -141,13 +170,13 @@ class ClassifyStep:
                  **{f: rec[f] for f in CARRIED if f in rec}}
         receipt = self._svc.process_event(event, principal=tss.Principal(self._entity, "system"))
         if self._states:
-            self._states.decided(received_id, number, receipt["event_id"], decision.action, sha, sender, standing)
+            self._states.decided(received_id, number, receipt["event_id"], action, sha, sender, standing, owner_only, look)
             whose = self._registry.shown_to(address) if address else None
             if whose:
                 self._states.belongs(received_id, whose)
-                if decision.action == "hold":
+                if action == "hold" and not look:                         # about the others there is nothing that they could say
                     self._states.notice(whose, receipt["event_id"])
         self._log({"level": "info", "msg": "message_classified_logged", "eventId": receipt["event_id"],
-                   "status": receipt["status"], "action": decision.action, "reasonCode": decision.reason_code,
+                   "status": receipt["status"], "action": action, "reasonCode": decision.reason_code,
                    "emailReceivedEventId": received_id})
         return receipt

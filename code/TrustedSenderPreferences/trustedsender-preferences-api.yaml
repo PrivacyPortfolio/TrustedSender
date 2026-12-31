@@ -826,8 +826,8 @@ components:
           description: waiting = nothing decided yet. released = held, and then let in. closed = not accepted.
         reason:
           type: string
-          enum: [not-confirmed, under-complaint]
-          description: "Why it is held. not-confirmed = we could not confirm that it came from you."
+          enum: [not-confirmed, under-complaint, needs-a-look]
+          description: "Why it is held. not-confirmed = we could not confirm that it came from you. needs-a-look = somebody at the Host has to look at it, and you cannot let it in."
     Limit:
       type: object
       required: [since, requestId]

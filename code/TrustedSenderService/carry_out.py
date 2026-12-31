@@ -96,7 +96,7 @@ class Releases:
     """ReleaseMessage: let one held message through. The decision to hold it stays in the log, and MessageReleased points at it.
 
     It covers that message only: the next one from the same sender is judged by the lists, as before. It does not deliver anything.
-    Only a message that is held can be released. For a blocked one, allow the address and have the message classified again."""
+    A message that only the owner may read (ownerOnly) stays closed to agents after it. Only a message that is held can be released. For a blocked one, allow the address and have the message classified again."""
     ACTIONS = ("ReleaseMessage",)
     needs = "release-message"
     CONFIRMED = "confirmed-by-sender"
@@ -114,7 +114,7 @@ class Releases:
         received = self._events.get(received_id)
         if not received or received["type"] != "EmailReceived" or received["acted_for"] not in self._ours:
             raise NotDone(404, "unknown_message", "event_id must be the EmailReceived event of a message that was sent here")
-        if self._states.for_agents(received_id):
+        if self._states.through(received_id):
             return None
         now = self._states.now(received_id)
         if now == message_state.UNDECIDED:
@@ -137,6 +137,8 @@ class Releases:
         theirs = self.needs not in self._svc.held_decisions(principal, self._owner)
         if theirs and not (principal.actor_type == "human" and self._states.is_mail_of(principal.entity_id, received_id)):
             raise NotDone(403, "forbidden", "no role held for this Entity allows this")
+        if theirs and self._states.looks(received_id):                  # who sent it is not what is in doubt (messages.check_release says so before)
+            raise NotDone(409, "needs_a_look", "somebody has to look at this message first")
         event_id = self._svc.process_event({
             "type": "MessageReleased", "idempotency_key": f"request:{request_id}:release:{held['event_id']}", **_signed(principal),
             "acted_for": principal.entity_id if theirs else self._owner,

@@ -1,7 +1,7 @@
 # AGENTS.md
 
 For AI agents reading or changing this repository. Curated by Claude at the maintainer's request.
-Last reviewed: 2026-12-30.
+Last reviewed: 2026-12-31.
 
 ## What this is
 
@@ -22,7 +22,7 @@ A missing dependency or a skipped test is a failure, so "All checks passed" mean
 The repository is public. `check_private.py` looks for mail, cookies, keys, documents and the Maintainer's own private words, in
 the files (`check.py` runs it, as advice) and, once its hook is installed, in every commit before a push. Private material has
 its own folder outside the repository: `python check_private.py --make-folder FOLDER`. Never write a private word into the
-repository to explain a finding.
+repository to explain a finding. The same goes for the list of stop words: only `stop_words.sample.txt` is public.
 
 The dictionary lint reports 0 errors. Keep it that way, and do not silence the linter to get a pass.
 

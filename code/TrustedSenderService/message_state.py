@@ -18,7 +18,9 @@ now() is one of
                                       but not one to block it.
   undecided                           nothing was decided yet
 
-Only `allow` and `released` are open to an agent. Whatever delivers a message or shows it to an agent has to ask for_agents() first."""
+Only `allow` and `released` are open to an agent, and not if the decision says ownerOnly: a stop word was found, or not all of the message could be
+read. That is kept with the decision to hold, so a release does not open it. now() says `released` all the same, because whoever sent the message is told
+that word and must not learn of the other. look: it is held for something that only the Host's side can judge (classify_step.LOOK). Whatever delivers a message or shows it to an agent has to ask for_agents() first."""
 from registry import Exists
 
 HOLD, BLOCK, RELEASED, UNDECIDED = "hold", "block", "released", "undecided"
@@ -39,10 +41,10 @@ class MessageStates:
         return len(rows) if rows and rows[-1]["rules"] == rules else len(rows) + 1
 
     def decided(self, received_id: str, number: int, event_id: str, action: str, rules: str, sender: str | None = None,
-                standing: bool = False) -> None:
+                standing: bool = False, owner_only: bool = False, look: bool = False) -> None:
         """Safe to repeat. sender: the hash of the From address, "" if the message has no usable one, None if it was not looked at.
         standing: the address was that of a TrustedSender in good standing."""
-        row = {"event_id": event_id, "action": action, "rules": rules, **({} if sender is None else {"sender": sender, "standing": standing})}
+        row = {"event_id": event_id, "action": action, "rules": rules, **({"ownerOnly": True} if owner_only else {}), **({"look": True} if look else {}), **({} if sender is None else {"sender": sender, "standing": standing})}
         try:
             self._items.put((f"MSG#{received_id}", f"DECISION#{number:06d}", row), new=True)
         except Exists:
@@ -134,4 +136,11 @@ class MessageStates:
         return {f"MSG#{received_id}": mark, **({f"SENDER#{sender}": mark} if sender else {})}
 
     def for_agents(self, received_id: str) -> bool:
-        return self.now(received_id) in OPEN            # an action this code does not know is not for agents
+        return self.through(received_id) and not self.latest(received_id).get("ownerOnly")            # an action this code does not know is not for agents
+
+    def through(self, received_id: str) -> bool:
+        """It was let in. That says nothing about agents."""
+        return self.now(received_id) in OPEN
+
+    def looks(self, received_id: str) -> bool:
+        return bool((self.latest(received_id) or {}).get("look"))
