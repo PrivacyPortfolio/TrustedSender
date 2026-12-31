@@ -15,6 +15,8 @@ expressions in the same way.
 The hook reads the content of every new commit, not only the last one: a file added and then deleted is still published. It
 stops the push. If the finding is wrong, `git push --no-verify` goes ahead: you decide, not the tool.
 
+It also knows your list of stop words (stop-words/stop_words.txt in the private folder): by its name, and by its lines in a file of any name.
+
 It cannot know what it was not told. A name that is not in words.txt, or something in a picture, gets through."""
 import argparse
 import os
@@ -30,6 +32,7 @@ PLACES = {
     "agreements": "Signed agreements and drafts: terms, NDA, DPA, BAA",
     "mail": "Mail exports and the reports made from them",
     "downloads": "Pages, cookie exports and scripts as they came, before they are captured",
+    "stop-words": "stop_words.txt: the words that keep a message away from agents. Begin with a copy of code/EmailAnalysis/intake/stop_words.sample.txt",
     "templates": "Templates that are not in the repository, and your filled-in pages",
 }
 BY_NAME = [
@@ -37,6 +40,7 @@ BY_NAME = [
     ("a browser recording, which holds cookies", r"\.har$"),
     ("a cookie export", r"(^|/)[^/]*cookies?[^/]*\.(txt|json|sqlite)$"),
     ("a key or password file", r"(\.(pem|key|p12|pfx|kdbx|ppk)|(^|/)\.env(\.[^/]+)?|(^|/)id_(rsa|ed25519|ecdsa)|(^|/)trustedsender-host[^/]*\.json)$"),
+    ("a list of stop words", r"(^|/)(?!stop_words\.sample\.txt$)[^/]*stop[ _-]?words?[^/]*\.(txt|csv|md|json)$"),
     ("an office document", r"\.(docx?|xlsx?|pptx?|pdf|odt)$"),
 ]
 BY_CONTENT = [
@@ -46,6 +50,8 @@ BY_CONTENT = [
     ("a record of the artifact store", rb'"(?:in_use_from|captured_at)": "\d{4}-'),
 ]
 ACCOUNT = re.compile(rb"arn:aws[\w-]*:[\w-]*:[\w-]*:(\d{12}):|\b(\d{12})\.dkr\.ecr\.")
+SAMPLE_WORDS = {"diagnos*", "prescription", "medication", "lab results", "test results", "biopsy", "surgery", "therapist", "health insurance",
+                "explanation of benefits", "medical record*", "patient portal"}      # stop_words.sample.txt, which is public
 SHORT = 4
 TOO_SLOW_S = 5
 TRY = (r"import re,sys" "\n" r"for p in sys.stdin.read().splitlines():" "\n" r"  for t in ('a'*40+'!','0'*40+'!',' '*40+'!','a1.-_@'*12+'!','a.'*30+'!'): re.search(p,t,re.M)")
@@ -122,14 +128,26 @@ def pattern(word: str) -> re.Pattern:
     return re.compile(rf"(?<![\w+/=]){w}(?![\w+/=])|(?i:(?<![a-z0-9]){w}(?![a-z0-9])[a-z0-9.-]*\.(?:{DOMAIN_ENDS})(?![\w-]))")
 
 
-def look(name: str, data: bytes, private: list) -> list:
-    """What is wrong with one file: a list of short descriptions, never the content."""
+def stop_words(root=ROOT) -> set:
+    """The lines of the private list of stop words, without those that the public sample has too."""
+    folder = private_folder(root)
+    path = os.path.join(folder, "stop-words", "stop_words.txt") if folder else ""
+    if not os.path.isfile(path):
+        return set()
+    with open(path, encoding="utf-8-sig", errors="replace") as f:
+        return {" ".join(line.lower().split()) for line in f if line.strip() and not line.lstrip().startswith("#")} - SAMPLE_WORDS
+
+
+def look(name: str, data: bytes, private: list, stops_list=frozenset()) -> list:
+    """What is wrong with one file: a list of short descriptions, never the content. stops_list: what stop_words gave."""
     out = [f"{what}, by its name" for what, pattern in BY_NAME if re.search(pattern, name, re.I)]
     out += [what for what, pattern in BY_CONTENT if re.search(pattern, data)]
     accounts = {a or b for a, b in ACCOUNT.findall(data)} - MADE_UP
     if any(len(set(a)) > 1 for a in accounts):               # 000000000000 and the like are made up
         out.append("an AWS account number")
     text = data.decode("utf-8", errors="ignore")
+    if stops_list and len({" ".join(line.lower().split()) for line in text.splitlines()} & stops_list) >= min(3, len(stops_list)):
+        out.append("lines of your private list of stop words")
     for source, p, stops in private:
         where = sorted({text.count("\n", 0, m.start()) + 1 for m in p.finditer(text)})
         if where or p.search(name):
@@ -140,18 +158,18 @@ def look(name: str, data: bytes, private: list) -> list:
 
 def in_repository(root=ROOT) -> list:
     """[(file, finding)] for every file git keeps."""
-    private, out = private_words(root), []
+    private, listed, out = private_words(root), stop_words(root), []
     for name in git("ls-files", "-z", root=root).decode().split("\0"):
         path = os.path.join(root, name)
         if name and os.path.isfile(path):
             with open(path, "rb") as f:
-                out += [(name, what) for what in look(name, f.read(), private)]
+                out += [(name, what) for what in look(name, f.read(), private, listed)]
     return out
 
 
 def in_push(lines: list, root=ROOT) -> list:
     """[(where, finding)] in the commits a push would publish. lines: what git gives a pre-push hook."""
-    private, out = private_words(root), []
+    private, listed, out = private_words(root), stop_words(root), []
     for line in lines:
         _, sha, _, theirs = line.split()
         if set(sha) == {"0"}:                               # a branch is being deleted: nothing is published
@@ -164,7 +182,7 @@ def in_push(lines: list, root=ROOT) -> list:
         for entry in git("rev-list", "--objects", *new, root=root).decode(errors="replace").splitlines():
             blob, _, name = entry.partition(" ")
             if name and git("cat-file", "-t", blob, root=root).strip() == b"blob":
-                out += [(name, what) for what in look(name, git("cat-file", "blob", blob, root=root), private)]
+                out += [(name, what) for what in look(name, git("cat-file", "blob", blob, root=root), private, listed)]
     return sorted(set(out))
 
 

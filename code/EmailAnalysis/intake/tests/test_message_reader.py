@@ -17,6 +17,7 @@ import message_reader
 import message_state
 import preferences
 import registry as rg
+import stop_words
 import trusted_sender_service as tss
 
 ANN, SHARED = "ann@supplier.example", "news@shared.example"
@@ -45,8 +46,8 @@ class Reading(unittest.TestCase):
         self.prefs = preferences.Preferences(self.service, items, dictionary, self.owner, self.registry)
         self.limits = limits.Limits(self.service, items, self.owner, self.system)
         self.reader = message_reader.MessageReader(self.service, self.log, self.bucket, self.registry, self.states, self.prefs, self.limits,
-                                                   self.owner, self.system)
-        self.ann = self.join(ANN)
+                                                   self.owner, self.system, stop_words=lambda: self.stop)
+        self.ann, self.stop = self.join(ANN), stop_words.parse("biopsy")
         self.request = idmint.mint_event_id()[0]
 
     def join(self, address, status="accepted"):
@@ -193,6 +194,22 @@ class Reading(unittest.TestCase):
         self.assertEqual((got["text"], [(a["name"], a["type"]) for a in got["attachments"]]), ("hello", [("results.pdf", "application/pdf")]))
         for secret in ("secret inside", base64.b64encode(b"secret inside").decode()):
             self.assertNotIn(secret, json.dumps(got))
+
+    def test_a_stop_word_closes_it_and_the_agent_is_not_told_why(self):
+        self.say(self.owner), self.say(self.ann)
+        m = self.arrives()
+        self.assertIn("hello", self.words(m))
+        logged = len(self.accesses())
+        for stop in (stop_words.parse("Hello"), None):                              # a word that was added later, and a list that is not there
+            self.stop = stop
+            self.assertEqual(self.read(m), "not_for_agents")
+        self.assertEqual(len(self.accesses()), logged)
+        self.stop = stop_words.parse("biopsy")
+        named = EmailMessage()
+        named["From"] = ANN
+        named.set_content("see the file")
+        named.add_attachment(b"x", maintype="application", subtype="pdf", filename="Biopsy.pdf")
+        self.assertEqual(self.read(self.arrives(raw=named.as_bytes())), "not_for_agents")
 
     def test_one_that_cannot_be_read_in_full_is_not_for_agents(self):
         self.say(self.owner), self.say(self.ann)

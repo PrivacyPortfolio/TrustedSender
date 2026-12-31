@@ -110,6 +110,26 @@ class Repository(unittest.TestCase):
         with self.assertRaises(SystemExit):
             cp.make_folder(os.path.join(self.root, "inside"), root=self.root)
 
+    def test_the_real_stop_words_never_leave_and_the_sample_may(self):
+        with open(os.path.join(self.dir, "private", "stop-words", "stop_words.txt"), "w", encoding="utf-8") as f:
+            f.write("# mine\nbiopsy\nZebra Fever\nmoon pills\nglass knee\nblue lung\n")
+        self.commit("words.md", "biopsy\nzebra fever\nand moon pills\n")                   # one that the sample has, one line, and a sentence
+        self.assertEqual(self.push()[0], 0)
+        for name, text in (("stop_words.txt", "x\n"), ("my-stop-words.csv", "x\n"), ("notes.md", "zebra  FEVER\nmoon pills\n  glass knee\n")):
+            self.quiet(cp.install_hook, root=self.root)
+            self.commit(name, text)
+            code, said = self.push()
+            self.assertNotEqual(code, 0, name)
+            self.assertIn("stop words", said)
+            self.assertNotRegex(said.lower(), "zebra|moon pills")
+            self.git("reset", "-q", "--hard", "HEAD~1")
+        self.assertEqual(cp.look("a/stop_words.sample.txt", b"biopsy", []), [])
+        self.assertTrue(cp.look("a/stop_words.txt", b"", []))
+
+    def test_the_sample_is_the_one_that_is_known(self):
+        with open(os.path.join(cp.ROOT, "code", "EmailAnalysis", "intake", "stop_words.sample.txt"), encoding="utf-8") as f:
+            self.assertEqual({line.strip() for line in f if line.strip() and not line.startswith("#")}, cp.SAMPLE_WORDS)
+
     def test_the_tree_gives_counts_and_no_names(self):
         for name in ("agreements/Blue Heron NDA.docx", "Heron/x"):
             path = os.path.join(self.dir, "private", *name.split("/"))

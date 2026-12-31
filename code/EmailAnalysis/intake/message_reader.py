@@ -1,6 +1,6 @@
 """message_reader.py -- the way for an agent to get a received message.
 
-    reader = MessageReader(service, events, s3, registry, states, preferences, limits, owner, system)
+    reader = MessageReader(service, events, s3, registry, states, preferences, limits, owner, system, stop_words=...)
     words = reader.read(principal, email_received_event_id)       {from, subject, date, text, attachments}
 
 What an agent gets is the text (safe_copy.read), never the message as it was stored. No attachment is opened, for it or for anybody: it is told the
@@ -10,6 +10,8 @@ Whatever hands a message to an agent gets it here, and an agent is given no othe
 only if all of this is so:
   - it acts for the owner, with a role that may read the owner's activity (there is no narrower permission yet: BACKLOG 94);
   - the message was allowed or released (message_state);
+  - it has none of the stop words (stop_words.py). They are looked for again at each reading, so a word that was added later counts too. If there is no
+    list yet, no agent reads anything;
   - the owner said that agents may read their messages (the preference agents-read-body, which only a person can set);
   - nobody limited the use of sensitive information for the sender's address on the public form (limit_form.py), registered or not;
   - every TrustedSender that the sender's address is linked to said so too, and none of them limited the use of their sensitive
@@ -43,11 +45,11 @@ class NotForYou(Exception):
 
 class MessageReader:
     def __init__(self, service, events, s3, registry, states, preferences, limits, owner: str, system: str, *,
-                 clock_ms=lambda: time.time_ns() // 1_000_000):
-        """registry: the whole registry, because the sender is looked up by address."""
+                 stop_words=lambda: None, clock_ms=lambda: time.time_ns() // 1_000_000):
+        """stop_words: called for each message, gives the stop_words.StopWords, or None if there is no list. registry: the whole registry, because the sender is looked up by address."""
         self._svc, self._events, self._s3, self._registry = service, events, s3, registry
         self._states, self._preferences, self._limits = states, preferences, limits
-        self._owner, self._system, self._clock = owner, system, clock_ms
+        self._owner, self._system, self._stop_words, self._clock = owner, system, stop_words, clock_ms
 
     def read(self, principal, received_id: str) -> dict:
         if principal.actor_type != "agent" or "view-activity" not in self._svc.held_decisions(principal, self._owner):
@@ -64,7 +66,8 @@ class MessageReader:
             words = safe_copy.read(raw)
         except safe_copy.Unreadable:
             raise NotForYou("not_for_agents") from None
-        if words.pop("unread"):
+        listed = self._stop_words()
+        if words.pop("unread") or listed is None or listed.found_in(words):          # one answer for all: it does not say that a word was found
             raise NotForYou("not_for_agents")
         address = tc.sender_address(raw)
         if address is None:
