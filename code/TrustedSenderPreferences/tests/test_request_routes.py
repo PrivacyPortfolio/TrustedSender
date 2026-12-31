@@ -114,6 +114,15 @@ class Asking(unittest.TestCase):
         self.assertEqual(r.body["status"], "open")
         self.assertEqual(self.w.list("owner", waiting_on="owner")[0], r.body["requestId"])
 
+    def test_a_correction_is_asked_by_a_trusted_sender_and_answered_by_the_host(self):
+        r = self.w.ask("sender", "CorrectRecord", record="name", correction=SECRET)
+        self.assertEqual((r.status, r.body["status"]), (202, "open"))
+        self.assertEqual(self.w.answer("helper", r.body["requestId"], "accepted").status, 403)
+        self.assertEqual(self.w.answer("owner", r.body["requestId"], "accepted").body["status"], "accepted")
+        self.assertEqual(self.w.answer("owner", r.body["requestId"], "done").body["status"], "done")
+        self.assertEqual(self.w.get("sender", r.body["requestId"]).body["status"], "done")
+        self.assertNotIn(SECRET, json.dumps(list(self.w.store._events.values()), default=str))
+
     def test_an_agent_with_the_owner_role_is_still_an_agent(self):
         boss_agent = (self.w.client("owner"), "agent", self.w.org)
         r = self.w.ask(boss_agent, "AllowAddress", address=SECRET)

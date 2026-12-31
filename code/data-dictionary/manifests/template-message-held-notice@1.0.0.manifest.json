@@ -1,0 +1,17 @@
+{
+  "message_type": "template:message-held-notice@1.0.0",
+  "kind": "template",
+  "requires": {
+    "dictionary": "^8.0.0"
+  },
+  "files": {
+    "template": "../../../artifacts/templates/message-held-notice.html"
+  },
+  "keys": {
+    "CP_org_name": "host",
+    "CP_domain": "host",
+    "CP_contact_email": "host",
+    "M_message_uuid": "system",
+    "M_message_type": "system"
+  }
+}

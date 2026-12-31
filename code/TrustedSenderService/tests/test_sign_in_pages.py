@@ -114,6 +114,17 @@ class Pages(base.Base):
         self.assertTrue(any("<script>words</script>" in w and "Attachments: 2" in w for w in got["shown"]))
         self.assertEqual(self.lines(got).count("That was us"), 1)
 
+    def test_a_correction_is_asked_for(self):
+        begin, device = self.post("/sign-in/start")[1], base.Device()
+        device.user = "AAAA"
+        start = [ok(begin), ok({"access_token": "T", "expires_in": 600}), ok({"addresses": []}), ok({"items": []}), ok({"items": []})]
+        got = pages.browse(html=made("sign-in"), url=SITE + "/sign-in.html", script=SCRIPT, set={"record-name": " my name ", "correction": "Ann"}, click=["#in", "#wrong button"],
+                           answers=[*start, ok({"status": "open"}, 202)], device={"get": device.answer(begin)})
+        last = got["sent"][-1]
+        self.assertEqual((last["url"], json.loads(last["body"])), (API + "/trusted-sender/action", {"action": "CorrectRecord", "parameters": {"record": "my name", "correction": "Ann"}}))
+        self.assertRegex(last["headers"]["Idempotency-Key"], r"^correct-\d+$")
+        self.assertIn("Thank you. Example Host decides about it and answers here.", got["shown"])
+
     def test_a_person_who_says_no_a_refusal_and_no_answer(self):
         begin = self.post("/sign-in/start")[1]
         answer = base.Device()

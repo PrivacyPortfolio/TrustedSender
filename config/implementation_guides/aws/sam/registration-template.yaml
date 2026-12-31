@@ -1,6 +1,6 @@
 AWSTemplateFormatVersion: "2010-09-09"
 Description: >-
-  TrustedSender registration: the public address the registration pages send to, and the two Lambdas behind it. One stores a
+  TrustedSender registration: the public address the registration pages send to, and the Lambdas behind it. One stores a
   registration as pending and emails a link; the other accepts it when the link's button is pressed. Own stack and own API,
   apart from the API that needs a sign-in. It uses the registry, event log and send store of the other stacks.
   Build with `package_lambda.py --registration`, fill in the parameters with registration_setup.py, then `aws cloudformation
@@ -78,6 +78,62 @@ Resources:
   ConfirmLogs:
     Type: AWS::Logs::LogGroup
     Properties: {RetentionInDays: !Ref LogRetentionDays}
+
+  NoticeLogs:
+    Type: AWS::Logs::LogGroup
+    Properties: {RetentionInDays: !Ref LogRetentionDays}
+
+  NoticeRole:                              # it reads what is held and what they chose, and sends as the Host
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: {Service: lambda.amazonaws.com}
+            Action: "sts:AssumeRole"
+      Policies:
+        - PolicyName: notice
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: Registry
+                Effect: Allow
+                Action: [dynamodb:GetItem, dynamodb:Query]
+                Resource: !Sub "arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${RegistryTableName}"
+              - Sid: WhatIsHeldAndWhatTheyChose
+                Effect: Allow
+                Action: [dynamodb:GetItem, dynamodb:Query]
+                Resource: !Sub "arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${RequestsTableName}"
+                Condition: {"ForAllValues:StringLike": {"dynamodb:LeadingKeys": ["NOTICE", "NOTICED#*", "MAIL#*", "MSG#*", "SENDER#*", "PREF#*", "LIMIT#*"]}, "Null": {"dynamodb:LeadingKeys": "false"}}
+              - Sid: NoteWhatWasTold
+                Effect: Allow
+                Action: dynamodb:PutItem
+                Resource: !Sub "arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${RequestsTableName}"
+                Condition: {"ForAllValues:StringLike": {"dynamodb:LeadingKeys": ["NOTICED#*"]}, "Null": {"dynamodb:LeadingKeys": "false"}}
+              - Sid: EventLogAddAndReadBack
+                Effect: Allow
+                Action: [dynamodb:PutItem, dynamodb:GetItem]
+                Resource: !Sub "arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${EventsTableName}"
+              - Sid: SendStore
+                Effect: Allow
+                Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:UpdateItem, dynamodb:DeleteItem]
+                Resource: !Sub "arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${SendStoreTableName}"
+              - Sid: HashKey
+                Effect: Allow
+                Action: secretsmanager:GetSecretValue
+                Resource: !Ref AddressHashKeyArn
+              - Sid: SendAsTheHostOnly
+                Effect: Allow
+                Action: ses:SendEmail
+                Resource:
+                  - !Sub "arn:${AWS::Partition}:ses:${AWS::Region}:${AWS::AccountId}:identity/*"
+                  - !Sub "arn:${AWS::Partition}:ses:${AWS::Region}:${AWS::AccountId}:configuration-set/${ConfigurationSetName}"
+                Condition: {StringEquals: {"ses:FromAddress": !Ref Sender}}
+              - Sid: WriteItsOwnLog
+                Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt NoticeLogs.Arn
 
   RegisterRole:
     Type: AWS::IAM::Role
@@ -220,6 +276,49 @@ Resources:
           HASH_KEY_SECRET: !Ref AddressHashKeyArn
           ALLOWED_ORIGIN: !Ref SiteOrigin
 
+  NoticeFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      Description: TrustedSender notices (a held message, told to the registered contact once a day at most)
+      Runtime: python3.13
+      Handler: notice_handler.lambda_handler
+      Code: build/registration
+      Role: !GetAtt NoticeRole.Arn
+      MemorySize: 512
+      Timeout: 300
+      ReservedConcurrentExecutions: 1      # two at once could tell somebody twice
+      LoggingConfig: {LogGroup: !Ref NoticeLogs}
+      Environment:
+        Variables:
+          DICTIONARY_PATH: /var/task/dictionary.source.json
+          MANIFESTS_PATH: /var/task/code/data-dictionary/manifests
+          REGISTRY_TABLE: !Ref RegistryTableName
+          REQUESTS_TABLE: !Ref RequestsTableName
+          EVENTS_TABLE: !Ref EventsTableName
+          SEND_STORE_TABLE: !Ref SendStoreTableName
+          SYSTEM_ENTITY_ID: !Ref SystemEntityId
+          HASH_KEY_SECRET: !Ref AddressHashKeyArn
+          HOST_VALUES: !Ref HostValues
+          SENDER: !Ref Sender
+          CAPTURE_BCC: !Ref CaptureAddress
+          CONFIG_SET: !Ref ConfigurationSetName
+
+  NoticeSchedule:
+    Type: AWS::Events::Rule
+    Properties:
+      Description: Looks once an hour for held messages that somebody has to hear of
+      ScheduleExpression: rate(1 hour)
+      Targets:
+        - {Id: notices, Arn: !GetAtt NoticeFunction.Arn}
+
+  NoticePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref NoticeFunction
+      Principal: events.amazonaws.com
+      SourceArn: !GetAtt NoticeSchedule.Arn
+
   PublicApi:
     Type: AWS::ApiGatewayV2::Api
     Properties:
@@ -328,10 +427,10 @@ Resources:
   ErrorAlarm:
     Type: AWS::CloudWatch::Alarm
     Properties:
-      AlarmDescription: A registration or confirmation failed inside the System. The visitor was told to try again.
+      AlarmDescription: A registration, a confirmation or a notice failed inside the System. A visitor was told to try again; a notice is tried again in an hour.
       Metrics:
         - Id: total
-          Expression: FILL(register, 0) + FILL(confirm, 0)   # one that was not called has no value at all
+          Expression: FILL(register, 0) + FILL(confirm, 0) + FILL(notice, 0)   # one that was not called has no value at all
           ReturnData: true
         - Id: register
           ReturnData: false
@@ -343,6 +442,12 @@ Resources:
           ReturnData: false
           MetricStat:
             Metric: {Namespace: AWS/Lambda, MetricName: Errors, Dimensions: [{Name: FunctionName, Value: !Ref ConfirmFunction}]}
+            Period: 300
+            Stat: Sum
+        - Id: notice
+          ReturnData: false
+          MetricStat:
+            Metric: {Namespace: AWS/Lambda, MetricName: Errors, Dimensions: [{Name: FunctionName, Value: !Ref NoticeFunction}]}
             Period: 300
             Stat: Sum
       EvaluationPeriods: 1

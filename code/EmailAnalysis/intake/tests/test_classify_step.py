@@ -215,6 +215,8 @@ class WhoseMailTests(StepBase):
         step._states = states
         step.process(eid), step.process(eid)
         got = [states.mail_of(self.registry.entity_of(p), None, 9) for p in people]
+        held = self.classified(step.process(eid))["evidence"]["action"] == "hold"
+        self.assertEqual([r["sk"] for r in states._items.query("NOTICE", "ent_")], [self.registry.entity_of(p) for p, g in zip(people, got) if g and held])
         self.assertTrue(all(g in ([], [eid]) for g in got))
         return [bool(g) for g in got]
 

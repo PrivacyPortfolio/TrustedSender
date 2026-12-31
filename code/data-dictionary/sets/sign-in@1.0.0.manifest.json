@@ -27,8 +27,8 @@
       "version": "1.0.0",
       "path": "artifacts/pages/sign-in.html",
       "servedAs": "sign-in.html",
-      "artifact_id": "01a2cc5d-46de-7485-a351-1ae9e32c6230",
-      "sha256": "4c79af94e8328b57f64180d51dce77bfdc596071b6525623bbf6133a151699fb"
+      "artifact_id": "01a2cc7c-7427-7b08-a4df-9effc07320cb",
+      "sha256": "21b6fc3e1b5e50db7b0f61fdd88fbd990bc04950d984f3871cf472092b79ca46"
     },
     "link": {
       "version": "1.0.0",
@@ -41,6 +41,12 @@
       "path": "artifacts/templates/sign-in-link-request.html",
       "artifact_id": "01a2cbf2-eb3f-7279-9eb6-f7c37e868964",
       "sha256": "fc9498f1d683d8b8c6cbe0b4b3b9a5e00e479f74d26d034b8ae0f2f1a12cc325"
+    },
+    "heldNotice": {
+      "version": "1.0.0",
+      "path": "artifacts/templates/message-held-notice.html",
+      "artifact_id": "01a2cc7c-7427-7b08-a4df-9f000de172d0",
+      "sha256": "02f9067d3dea89e19df61f088059ed4297eeb894f9b7a8c1bb1c3bea8806b288"
     }
   }
 }

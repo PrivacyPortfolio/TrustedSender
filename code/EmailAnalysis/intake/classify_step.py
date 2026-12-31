@@ -145,6 +145,8 @@ class ClassifyStep:
             whose = self._registry.shown_to(address) if address else None
             if whose:
                 self._states.belongs(received_id, whose)
+                if decision.action == "hold":
+                    self._states.notice(whose, receipt["event_id"])
         self._log({"level": "info", "msg": "message_classified_logged", "eventId": receipt["event_id"],
                    "status": receipt["status"], "action": decision.action, "reasonCode": decision.reason_code,
                    "emailReceivedEventId": received_id})

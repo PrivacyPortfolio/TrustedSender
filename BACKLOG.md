@@ -524,8 +524,9 @@ the owner.
     - What became of each message: `messages.py`, `message_routes.py`, for the addresses that they confirmed and share with nobody, since the
       classify step notes whose mail it is. The four parts of step 4, approved (maintainer, 2026-12-31): this; a safe copy of a held message; a
       signed-in person says that it was theirs and it is released at once, an agent asks the Host; a notice by email without a link, once a day
-      at most, that they can turn off (`message-notices`), and `CorrectRecord`. Built: the first three (`safe_copy.py`, `messages.may_confirm`,
-      `request_desk.py`), and the dictionary (8.8.0, 8.9.0). To deploy, the API stack needs `MailBucket` and `GateKmsArn` for the copy.
+      at most, that they can turn off (`message-notices`), and `CorrectRecord`. Built: `safe_copy.py`, `messages.may_confirm`, `request_desk.py`,
+      `notices.py` (an hourly part of the registration stack), and the dictionary (8.8.0, 8.9.0). `CorrectRecord` is a request that the Host answers and
+      then does by hand. Left: remember for a service that signs with its own domain that its mail was theirs (67); a second channel. To deploy, the API stack needs `MailBucket` and `GateKmsArn` for the copy.
     - Which of the Host's rules concern them.
     - The bundler: datasets put together ahead of time for whoever is signed in, also as an answer to a request for information. The parts
       that read (activity, preferences, limits, addresses) all take (caller, Entity, TrustedSender), so that it can call them.

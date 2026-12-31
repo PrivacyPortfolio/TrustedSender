@@ -37,13 +37,15 @@ ARCHIVE_REQUIREMENTS = ["dkimpy", "dnspython"]
 # What feedback_log imports. No library beyond what the Lambda runtime has.
 FEEDBACK_MODULES = {INTAKE: ["feedback_log", "sns_intake"],
                     SERVICE: ["dynamodb_send_store", "dynamodb_store", "idmint", "registry", "sent_log", "stops", "transport_adapter", "trusted_sender_service"]}
-# What registration_handler and confirm_handler import. The email template and its manifest keep their places relative to each other.
-REGISTRATION_MODULES = {SERVICE: ["confirm_handler", "dynamodb_send_store", "dynamodb_store", "idmint", "message_state", "registration_handler", "registration_intake",
+# What registration_handler, confirm_handler and notice_handler import. The email template and its manifest keep their places relative to each other.
+REGISTRATION_MODULES = {SERVICE: ["carry_out", "confirm_handler", "dynamodb_send_store", "dynamodb_store", "idmint", "limits", "message_state", "notice_handler", "notices",
+                                  "policy_adapter", "preferences", "registration_handler", "registration_intake",
                                   "registered_addresses", "registry", "sent_log", "sign_in_link", "sign_in_tickets", "stops", "transport_adapter", "trusted_sender_service", "verification"],
                         os.path.join(REPO, "code", "TransFormeR"): ["form_render", "page_parts", "template_render"]}
 REGISTRATION_FILES = ["code/data-dictionary/manifests/template-registration-confirm-request@1.0.0.manifest.json",
                       "artifacts/templates/registration-confirm-request.html",
-                      "code/data-dictionary/manifests/template-sign-in-link-request@1.0.0.manifest.json", "artifacts/templates/sign-in-link-request.html"]
+                      "code/data-dictionary/manifests/template-sign-in-link-request@1.0.0.manifest.json", "artifacts/templates/sign-in-link-request.html",
+                      "code/data-dictionary/manifests/template-message-held-notice@1.0.0.manifest.json", "artifacts/templates/message-held-notice.html"]
 PLATFORM = {"x86_64": "manylinux2014_x86_64", "arm64": "manylinux2014_aarch64"}
 SKIP_REQUIREMENTS = {"boto3", "confluent-kafka", "segno"}
 

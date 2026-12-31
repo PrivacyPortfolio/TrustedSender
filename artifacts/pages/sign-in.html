@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex">
 <title>Your record with {{CP_org_name}}</title>
 <meta name="x-dictionary-version" content="8.0.0">
-<meta name="x-artifact" content="01a2cc5d-46de-7485-a351-1ae9e32c6230">
+<meta name="x-artifact" content="01a2cc7c-7427-7b08-a4df-9effc07320cb">
 <meta name="x-origin-domain" content="{{CP_domain}}">
 <meta name="x-operator" content="{{CP_org_name}}">
 <meta name="x-contact" content="{{CP_contact_email}}">
@@ -69,6 +69,12 @@ li span{color:var(--muted);font-size:.875rem;display:block}
       <ul id="addresses"></ul>
       <h2>Latest activity</h2>
       <ul id="activity"></ul>
+      <form id="wrong">
+        <h2>Is something in your record wrong?</h2>
+        <p><label for="record-name">What is wrong</label><br><input id="record-name" required maxlength="200"></p>
+        <p><label for="correction">What it should be. Please leave out health information</label><br><input id="correction" required maxlength="1000"></p>
+        <p><button type="submit" class="alt">Ask for a correction</button></p>
+      </form>
     </div>
     <div id="renew" hidden>
       <p>Your link is ready. This sets up a sign-in on this device and ends any earlier one. For three days after that, no agent can be added.</p>
@@ -160,6 +166,17 @@ li span{color:var(--muted);font-size:.875rem;display:block}
       });
     });
   }
+  var asked = 0;
+  el("wrong").addEventListener("submit", function (event) {
+    event.preventDefault();
+    asked = asked || Date.now();                             // one key until it got through, so that a second try is the same request
+    api.call("POST", "/trusted-sender/action", {action: "CorrectRecord", parameters: {record: el("record-name").value.trim(), correction: el("correction").value.trim()}},
+             {"Idempotency-Key": "correct-" + asked}).then(function () {
+      asked = 0;
+      el("wrong").reset();
+      say("Thank you. " + host + " decides about it and answers here.");
+    }).catch(function (e) { say(SAYS[e.code] || "Something went wrong. Try again.", true); });
+  });
   function shown(isIn) {
     el("mine").hidden = !isIn;
     el("out").hidden = !isIn;
