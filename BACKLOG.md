@@ -553,6 +553,75 @@ the owner.
       - Somebody who lost the mailbox too registers anew with another address, and the Host ends the old registration. Moving one to a new
         address does not exist. A suspended TrustedSender who lost the device has to write to the Host.
       - The copy of the email that the Host keeps holds the link. It works once and for an hour, and the Host can do anything anyway.
+108. **The "Become a TrustedSender" email reads as a door closing** (maintainer, 2026-12-31). It may be the first thing that a future TrustedSender ever gets
+    from the Host. `artifacts/templates/trustedsender-request-response.html` tells somebody who asked to be trusted that everything sent to the inbox is
+    "quarantined by default — deny-all, no exceptions". That was meant to show that nobody is singled out. Rewrite it around cultivating the relationship:
+    what they gain, what the next step is, and who to ask. Seen while looking:
+    - It is not true any more either: mail from a TrustedSender in good standing is let in once it is authenticated, and what may be forged is held, not refused (103).
+    - The subject says "Your request to become a TrustedSender", and the text says that there is no record of their request.
+    - The new addresses added automatically and the tracking pixel are out of date (line in 93), and there is no pixel in the file.
+    - It asks to be taken off the sender's mailing list in the same message, and has spelling mistakes ("recieve", "mesages").
+    To decide: when it is sent, because an answer to somebody who asked and an invitation to somebody who did not are two different emails.
+109. **`AGENTS.md` is for agents that change the repository; one that arrives to use the System finds very little** (maintainer, 2026-12-31). The README of `code/`
+    sends agents there first, so they meet a dead end. What such an agent needs is spread over `trustedsender-preferences-api.yaml`, `agents.py` and the
+    dictionary: whom it acts for, that a person approves its key first, what `read` and `manage` allow, how to ask and what the answers mean, and
+    what it is never given. Proposed: `AGENTS.md` stays for those who change the code, because coding tools look for that name; its first lines send
+    the others to a page of their own, `INTERACTING.md`, and so does the README of `code/`. To decide: that name. What the
+    page says is decided (maintainer): it is for an agent of somebody who might register, and gives in this order why that party might want this, what
+    they can do without disclosing anything, how to help them decide, and how to register if they choose to. Signing in is one line at the end. A
+    draft exists outside the repository. Also:
+    - The working rules in `AGENTS.md` (what is never published, what the maintainer is asked first, which files are not edited by hand) are never
+      replaced or lost. If another text ever takes that name, the rules move to a file of their own first, and the new `AGENTS.md` names it at the top.
+    - A visiting agent meets a Host's site or email, not this repository. The page has to say that no address here is live, and a Host needs a version to
+      publish with its own address; an agent card could point to it (107).
+    - `AGENTS.md` itself is out of date in places: its table says that the API's handler does not run and that there is one example.
+110. **A person has no page to set their preferences on** (maintainer, 2026-12-31). After registering, preferences are read and set through the API
+    (`preference_routes.py`), which is an answer for software and not for a person. `sign-in.html`, the example screen, shows addresses, activity,
+    messages and corrections, and no preferences. Proposed: a preferences part on that example screen, in plain words, with what applies until they
+    choose. There is no portal (107): it stays an example that a Host may take. It would also give `message-notices` its switch. Checked:
+    - What somebody writes in "Communication preferences" on the registration form is kept as text. Nothing turns it into a setting, and nobody is
+      asked to. Either somebody at the Host reads it and answers, or the form has to say that it is a note.
+    - The dictionary has nine preferences, and the code asks two before it acts: `agents-read-body` and `message-notices`. The other seven can be
+      set and change nothing yet (98). A page or a README that offers them has to say so, or offer only what works.
+111. **Orientation, in both directions** (maintainer, 2026-12-31). "Orientation" is the new word for what a TrustedSender goes through after registering (90).
+    Setting up an API client or an agent's key keeps the word onboarding (56), because that is another thing. It can be a live conversation, something
+    done at one's own pace, or both, and that is a preference and not a rule. Each side chooses for itself, and either can invite the other: a
+    TrustedSender can invite the Host, or the Host's agent, to its own. Proposed for the dictionary, to approve first: a preference `orientation`
+    (live, own-pace, both, none) and an action to invite the other side. To settle:
+    - An agent that attends says that it is one and for whom, and agrees to nothing there: agreements are asked for as requests, and a person answers.
+    - `wantsTrustedSender` in `trustedsender-onboarding.src.schema.json` is where "both directions" starts. That form is a draft with no page.
+    - Its questions about CAPTCHAs and a DPA read as a test to pass. Turn each into an offer with something in it for them: "our agent signs every request,
+      so you know that it is us. Would you accept that instead of a CAPTCHA?" (the signature agreement, 90).
+    - `willSignDpa` asks for a DPA that promises not to block agents. A DPA is about personal data, so that promise belongs in the signature agreement, and
+      the DPA stays a question of its own.
+    - "Compliance is bi-directional" (maintainer): what each side asks of the other applies to itself too. Say it as a promise the Host keeps first.
+    - What applies between registering and finishing Orientation (maintainer, the happy path): their address is recognized from the day that they confirm
+      it, what they have not chosen stays "not a yes", and nothing that needs an agreement starts until there is one. So Orientation is an offer and never a
+      gate, and somebody who never finishes it loses nothing. Checked: the first is so under the `open` admission policy, which is the default and
+      the only one built. Three limits to say aloud: recognized means that mail which is really
+      theirs gets in, and mail sent by a service that signs with its own domain is held even so (67). It counts for the
+      contact's address, which the form confirms, and there is no way yet to confirm another, such as the one that a newsletter or an invoice comes
+      from: that belongs early in Orientation (107). And "not a yes" has one exception, by an
+      earlier decision: `message-notices` is sent until they say no, because it protects them.
+112. **The dictionary is written for its makers** (maintainer, 2026-12-31). `worksheet.md`, made by `worksheet.py` with `general-unsubscribe.values.csv`, was meant as
+    the readable view, and nobody kept it up. Built: `dictpatch.py` makes it again with every dictionary change, and a test fails if it is out of date. Left:
+    - It shows the meta tags and the placeholders of a page, and nothing else. A reader who asks what can happen, what can be asked for and what can be
+      chosen (events, actions, preferences, the glossary) has no readable view. It could be made from the dictionary in the same way, with what the
+      code really does beside each (`coverage.py`), so that no table is kept by hand, the one in the README of `config/` included (110).
+    - The `x-artifact` in the values file is in no other file of the repository, so the lines to paste would trace a page to nothing.
+113. **A TrustedSender's agent can accept an agreement by itself** (found 2026-12-31). With `manage` it can answer a `ProposeAgreement` with yes, and end one, and
+    no person is asked. For the Host only a person answers. It can also set that TrustedSender's `agents-read-body` and `phi-to-baa-holders` to yes, where for
+    the Host only a person sets preferences. How to check: `RequestDesk.answer` with an agent that has the manager role for the TrustedSender. Proposed:
+    an agent may propose an agreement, and only a person accepts one, on either side. To decide: whether an agent may end one, and set those two preferences.
+114. **Nothing holds health information back when something is sent** (found 2026-12-31). `phi-to-baa-holders` can be set and no code asks it (98), and nothing looks
+    at what is in an outgoing message. What is built: stop words keep a received message from agents (101), and a match is not certain. So no page may say
+    that PHI is suppressed until this is built. It belongs in the one way out (104).
+115. **READMEs, written in another chat** (maintainer, 2026-12-31). Checked against the code; what was wrong went back to the maintainer. When they are added:
+    - `AGENTS.md` points to parts of READMEs that will not be there: "Status" and "Rules that hold it together" in `README.md`, "Sets" in that of
+      `code/data-dictionary`, and `acceptance-standards.md` to the gate's. Move what still counts, or take the pointer out.
+    - The overview names a Host. The rule in `AGENTS.md` is that the repository names none: decide on an exception for the top README, or leave it out.
+    - The links between them have the names of drafts (`README-code.md`), and have to become paths.
+    - A test could check that every file, folder, route and preference that a README names exists.
 
 ## API, authentication and policy
 
