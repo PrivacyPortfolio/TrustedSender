@@ -9,8 +9,8 @@ A patch is an object of {"dotted.path": value}. Each value replaces what is at t
 dotted paths to take out.
 --apply also gives the dictionary its new version: MINOR, or MAJOR with --major. A leftover "-draft" is
 dropped instead, so 2.0.0-draft becomes 2.0.0. It runs check.py before and after. If the patch causes a new lint error or breaks a check that
-passed, the dictionary is put back. Otherwise it adds a changelog entry, regenerates generated-keys.json
-and the event contract, updates draft sets and moves the patch to patches/applied/.
+passed, the dictionary is put back. Otherwise it adds a changelog entry, regenerates generated-keys.json,
+worksheet.md and the event contract, updates draft sets and moves the patch to patches/applied/.
 """
 import glob
 import hashlib
@@ -66,6 +66,7 @@ def next_version(current, major):
 def regenerate():
     """Files that carry the dictionary version."""
     subprocess.run([sys.executable, "dictlint.py", "--emit", "generated-keys.json"], cwd=HERE, capture_output=True, check=False)
+    subprocess.run([sys.executable, "worksheet.py", "dictionary.source.json", "--values", "general-unsubscribe.values.csv"], cwd=HERE, capture_output=True, check=True)
     service = os.path.join(ROOT, "code", "TrustedSenderService")
     p = subprocess.run([sys.executable, "trusted_sender_service.py", os.path.join(HERE, "dictionary.source.json")],
                        cwd=service, capture_output=True, check=True)
