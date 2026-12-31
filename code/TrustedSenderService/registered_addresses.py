@@ -83,5 +83,6 @@ class RegisteredAddresses:
         self._svc.process_event({
             "type": "RecordAccessed", "idempotency_key": f"addresses-read:{principal.entity_id}:{whose}:{self._clock()}", "actor_type": "system",
             "actor": self._system.entity_id, "acted_for": whose, "subject": principal.entity_id,
-            "evidence": {"recordKind": "registered-addresses", "readerType": principal.actor_type}}, principal=self._system)
+            "evidence": {"recordKind": "registered-addresses", "readerType": principal.actor_type,
+                         "readerSide": "host" if host else "self"}}, principal=self._system)
         return {"trustedSender": tsid, "addresses": [a for a in self._registry.addresses(tsid) if host or a["linkStatus"] != "found"]}

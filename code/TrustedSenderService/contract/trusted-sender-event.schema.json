@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "TrustedSender event (public projection)",
-  "x-dictionary-version": "8.6.0",
+  "x-dictionary-version": "8.7.0",
   "oneOf": [
     {
       "$ref": "#/$defs/FormSubmitted"
@@ -964,6 +964,14 @@
         },
         "log_type": {
           "const": "representative.changed"
+        },
+        "evidence": {
+          "type": "object",
+          "properties": {
+            "role": {},
+            "change": {}
+          },
+          "additionalProperties": false
         }
       },
       "additionalProperties": false,
@@ -1573,6 +1581,16 @@
         },
         "log_type": {
           "const": "record.accessed"
+        },
+        "evidence": {
+          "type": "object",
+          "properties": {
+            "recordKind": {},
+            "access": {},
+            "readerType": {},
+            "readerSide": {}
+          },
+          "additionalProperties": false
         }
       },
       "additionalProperties": false,
@@ -1681,6 +1699,14 @@
         },
         "log_type": {
           "const": "client.changed"
+        },
+        "evidence": {
+          "type": "object",
+          "properties": {
+            "change": {},
+            "scopes": {}
+          },
+          "additionalProperties": false
         }
       },
       "additionalProperties": false,

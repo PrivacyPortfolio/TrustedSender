@@ -168,9 +168,9 @@ class World(unittest.TestCase):
         self.out = os.path.join(self.dir.name, "build", "p.json")
         self.screen = io.StringIO()
 
-    def parameters(self):
+    def parameters(self, *more):
         with contextlib.redirect_stdout(self.screen):
-            api_parameters.main(["--stack", "api", "--events-stack", "ev", "--archive-stack", "arch", "--out", self.out], session=self.session)
+            api_parameters.main(["--stack", "api", "--events-stack", "ev", "--archive-stack", "arch", "--out", self.out, *more], session=self.session)
         with open(self.out, encoding="utf-8") as f:
             return dict(line.split("=", 1) for line in json.load(f))
 
@@ -226,6 +226,22 @@ class Parameters(World):
         self.stack.deploy(p)
         self.assertEqual(self.parameters(), p)
         self.assertIn("Nothing to change", self.screen.getvalue())
+
+    def test_the_sites_are_given_once_and_kept(self):
+        self.assertNotIn("SiteOrigin", self.parameters())
+        sites = ["https://www.host.example", "https://app.host.example"]
+        first = self.parameters("--site", *sites)
+        self.assertEqual([first["SiteOrigin"], first["OtherSiteOrigin"]], sites)
+        self.assertEqual(self.parameters(), first)                             # not said again, before the first deploy
+        self.stack.deploy(first)
+        self.stack.deploy(self.parameters())
+        self.assertEqual(self.parameters()["SiteOrigin"], sites[0])
+        changed = self.parameters("--site", sites[1])
+        self.assertEqual(changed["SiteOrigin"], sites[1])
+        self.assertIn("Deploy once more", self.screen.getvalue().splitlines()[-1])
+        for wrong in (["http://www.host.example"], ["https://www.host.example/page"], [*sites, sites[0]]):
+            with self.assertRaisesRegex(SystemExit, "--site is the https address"):
+                self.parameters("--site", *wrong)
 
     def test_a_missing_stack_is_named(self):
         for name in ("ev", "arch"):

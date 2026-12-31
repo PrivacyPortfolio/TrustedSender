@@ -142,7 +142,7 @@ paths:
         The assertion's audience is this endpoint's URL, it lives at most 5 minutes, and its jti works once.
         Only ES256 and EdDSA are accepted. Every refusal returns the same invalid_client error.
         A new client may only ask for read scopes and holds only the viewer role; both are widened by the
-        operator, never by the client. See code/TrustedSenderService/onboarding.py.
+        operator or by the person it acts for (approveAgent), never by the client. See code/TrustedSenderService/onboarding.py.
       security: []
       requestBody:
         required: true
@@ -173,6 +173,108 @@ paths:
           description: invalid_request, unsupported_grant_type or invalid_scope
         "401":
           description: invalid_client
+  /sign-in/setup/start:
+    post:
+      operationId: startSignInSetup
+      summary: Begin to set up a passkey
+      description: >
+        For a TrustedSender in person, right after confirming the registered address. Not while there is already a passkey.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ticket]
+              properties:
+                ticket: {type: string, description: From confirming the registered address. It works once.}
+      responses:
+        "200":
+          description: The options for navigator.credentials.create.
+          content:
+            application/json:
+              schema: {type: object}
+        "400": {description: invalid_request}
+        "401": {description: "sign_in_failed, whatever the reason"}
+        "503": {description: sign_in_unavailable}
+
+  /sign-in/setup/finish:
+    post:
+      operationId: finishSignInSetup
+      summary: Keep the new passkey
+      description: >
+        Logged as ClientChanged in the TrustedSender's activity.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ticket, credential]
+              properties:
+                ticket: {type: string, description: From confirming the registered address. It works once.}
+                credential: {type: object, description: What navigator.credentials gives back as JSON.}
+      responses:
+        "200":
+          description: ok is true.
+          content:
+            application/json:
+              schema: {type: object}
+        "400": {description: invalid_request}
+        "401": {description: "sign_in_failed, whatever the reason"}
+        "503": {description: sign_in_unavailable}
+
+  /sign-in/start:
+    post:
+      operationId: startSignIn
+      summary: Begin to sign in
+      description: >
+        A challenge for five minutes. It works once.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        "200":
+          description: The options for navigator.credentials.get.
+          content:
+            application/json:
+              schema: {type: object}
+        "400": {description: invalid_request}
+        "401": {description: "sign_in_failed, whatever the reason"}
+        "503": {description: sign_in_unavailable}
+
+  /sign-in/finish:
+    post:
+      operationId: finishSignIn
+      summary: Sign in
+      description: >
+        The token gives access to the caller's own side, with the scopes preferences:read and preferences:write.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [credential]
+              properties:
+                credential: {type: object, description: What navigator.credentials gives back as JSON.}
+      responses:
+        "200":
+          description: The same answer as from /oauth/token.
+          content:
+            application/json:
+              schema: {type: object}
+        "400": {description: invalid_request}
+        "401": {description: "sign_in_failed, whatever the reason"}
+        "503": {description: sign_in_unavailable}
+
   /trusted-sender/action:
     post:
       operationId: submitAction
@@ -263,6 +365,95 @@ paths:
         "401": {$ref: "#/components/responses/Error"}
         "403": {$ref: "#/components/responses/Error"}
         "404": {$ref: "#/components/responses/Error"}
+        "503": {$ref: "#/components/responses/Error"}
+
+  /trusted-sender/agents:
+    get:
+      operationId: listAgents
+      summary: The agents that act for you
+      description: >
+        For the Entity you act for, removed ones included. Needs the decision view-activity. The Host's side can read those of one
+        TrustedSender with trusted_sender.
+      security:
+        - clientAssertionOAuth: ["preferences:read"]
+      parameters:
+        - {name: trusted_sender, in: query, schema: {type: string}, description: A trusted-sender-id.}
+      responses:
+        "200":
+          description: The agents.
+          content:
+            application/json:
+              schema: {type: object, required: [agents], properties: {agents: {type: array, items: {$ref: "#/components/schemas/Agent"}}}}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+        "503": {$ref: "#/components/responses/Error"}
+    post:
+      operationId: approveAgent
+      summary: Approve an agent
+      description: >
+        Only a person does this, signed in. The agent makes the key pair and keeps the private half. Give it the agentId that comes back: it
+        is the client_id for /oauth/token. Approving the same key again is the same approval. Logged as RepresentativeChanged and ClientChanged.
+      security:
+        - clientAssertionOAuth: ["preferences:write"]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [key]
+              properties:
+                key: {type: object, description: "The agent's public key as a JWK: EC P-256 or Ed25519."}
+                access: {type: string, enum: [read, manage], default: read}
+                name: {type: string, maxLength: 60, description: What you call it. Not logged.}
+      responses:
+        "200":
+          description: The agent.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Agent"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+        "503": {$ref: "#/components/responses/Error"}
+
+  /trusted-sender/agents/{agent_id}:
+    put:
+      operationId: changeAgent
+      summary: Change what an agent may do, or remove it
+      description: >
+        Only a person does this, signed in. none removes the agent at once and for good; the tokens it has stop working too.
+      security:
+        - clientAssertionOAuth: ["preferences:write"]
+      parameters:
+        - {name: agent_id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [access]
+              properties:
+                access: {type: string, enum: [read, manage, none]}
+      responses:
+        "200":
+          description: The agent.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Agent"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
         "503": {$ref: "#/components/responses/Error"}
 
   /trusted-sender/limits:
@@ -548,6 +739,18 @@ components:
             "policy:write": Decide mail-handling policy. Granted by the operator, never self-service.
             "classify:run": Ask for a received message to be classified again. Granted by the operator, never self-service.
   schemas:
+    Agent:
+      type: object
+      required: [agentId, name, access, approvedAt]
+      properties:
+        agentId: {type: string}
+        name: {type: string}
+        access:
+          type: string
+          enum: [read, manage, none]
+          description: >
+            read = activity, preferences and limits. manage = also the registered addresses, setting preferences and requests. none = removed.
+        approvedAt: {type: string, format: date-time}
     Limit:
       type: object
       required: [since, requestId]

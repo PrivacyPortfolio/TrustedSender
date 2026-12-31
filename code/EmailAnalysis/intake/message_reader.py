@@ -67,6 +67,6 @@ class MessageReader:
         self._svc.process_event({
             "type": "RecordAccessed", "idempotency_key": f"message-read:{principal.entity_id}:{received_id}:{self._clock() // HOUR}", "actor_type": "system",
             "actor": self._system, "acted_for": self._owner, "subject": principal.entity_id,
-            "evidence": {"recordKind": "message", "recordEventId": received_id, "access": "body", "readerType": "agent"}},
+            "evidence": {"recordKind": "message", "recordEventId": received_id, "access": "body", "readerType": "agent", "readerSide": "host"}},
             principal=tss.Principal(self._system, "system"))
         return raw

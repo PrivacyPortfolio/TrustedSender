@@ -2,4 +2,5 @@ boto3
 confluent-kafka   # only the forwarder's Kafka producer (build_from_env) needs it
 PyJWT          # OAuth client assertions and access tokens (oauth_tokens.py, authorizer.py)
 cryptography   # ES256 / EdDSA keys for PyJWT, and the local sealer
+webauthn       # checks the passkeys that TrustedSenders sign in with (sign_in.py)
 segno          # the QR code sign_ins.py shows; without it the key is typed

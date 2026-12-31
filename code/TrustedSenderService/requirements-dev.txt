@@ -3,3 +3,4 @@ moto          # mocked DynamoDB for the store tests
 jsonschema    # validates projections against the generated contract
 PyJWT          # OAuth client assertions and access tokens (oauth_tokens.py, authorizer.py)
 cryptography   # ES256 / EdDSA keys for PyJWT, and the local sealer
+webauthn       # checks the passkeys that TrustedSenders sign in with (sign_in.py)

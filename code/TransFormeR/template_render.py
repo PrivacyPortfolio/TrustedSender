@@ -105,12 +105,12 @@ def message(manifest: dict, template: bytes, **values) -> dict:
             "template": {"templateId": tag or name, "templateVersion": version, "templateSha256": hashlib.sha256(template).hexdigest()}}
 
 
-def with_endpoint(page: str, url: str) -> str:
-    """The page with its empty data-endpoint filled in."""
+def with_endpoint(page: str, url: str, attribute: str = "data-endpoint") -> str:
+    """The page with its empty data-endpoint, or the attribute named, filled in."""
     _check("endpoint_url", url)
-    if page.count('data-endpoint=""') != 1:
-        raise Refused("the page has no empty data-endpoint")
-    return page.replace('data-endpoint=""', f'data-endpoint="{html.escape(url)}"')
+    if page.count(f'{attribute}=""') != 1:
+        raise Refused(f"the page has no empty {attribute}")
+    return page.replace(f'{attribute}=""', f'{attribute}="{html.escape(url)}"')
 
 
 def main(argv=None) -> int:

@@ -91,7 +91,7 @@ def report() -> dict:
     return {"event": ("logged", {n: n in logged for n in d["events"]}),
             "action": ("carried out", {n: n in desk.carried_out for n in d["actions"]}),
             "preference": ("asked", {n: n in asked for n in d["registration"]["preferences"] if not n.startswith("$")}),
-            "route": ("served by the API's router (the token has its own Lambda)", {" ".join(r): r in served for r in routes}),
+            "route": ("served by the API's router (the token and signing in have Lambdas of their own)", {" ".join(r): r in served for r in routes}),
             "map": ("carried out", {n: n in desk.carried_out for n in offered})}
 
 

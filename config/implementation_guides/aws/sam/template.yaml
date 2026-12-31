@@ -31,6 +31,25 @@ Parameters:
     Description: >-
       Who handles the Host's messages to TrustedSenders, as "name=vendor; name=vendor". The name is what TrustedSenders see and can
       limit; the vendor is what the sending adapter calls itself, such as ses. Empty means that none can be limited by name.
+  SiteOrigin:
+    Type: String
+    Default: ""
+    AllowedPattern: '^(https://[a-z0-9.-]+)?$'
+    Description: >-
+      The Host's site that may call this API from a browser, without a path, such as https://www.host.example.
+      Without one nobody can sign in with a passkey. Agents are not concerned: they are no browser.
+  OtherSiteOrigin:
+    Type: String
+    Default: ""
+    AllowedPattern: '^(https://[a-z0-9.-]+)?$'
+    Description: A second site of the Host's that may do the same, if there is one.
+  PasskeyDomain:
+    Type: String
+    Default: ""
+    AllowedPattern: '^([a-z0-9-]+(\.[a-z0-9-]+)+)?$'
+    Description: >-
+      The domain that passkeys belong to. Every site must be it or below it. Empty means the first site's name without www.
+      After a change everybody has to set up a passkey again.
   TokenIssuer:
     Type: String
     AllowedPattern: '^https://\S+$'
@@ -164,6 +183,8 @@ Rules:
       - {Assert: !Not [!Equals [!Ref NotificationTopicArn, ""]], AssertDescription: "EnableApplier needs NotificationTopicArn"}
 
 Conditions:
+  HasSite: !Not [!Equals [!Ref SiteOrigin, ""]]
+  HasOtherSite: !And [!Condition HasSite, !Not [!Equals [!Ref OtherSiteOrigin, ""]]]
   HasPolicyKey: !Not [!Equals [!Ref PolicyKmsKeyArn, ""]]
   ApplierEnabled: !Equals [!Ref EnableApplier, "true"]
   ApplierReadsKey: !And [!Condition ApplierEnabled, !Condition HasPolicyKey]
@@ -314,6 +335,9 @@ Resources:
   TokenLogs:
     Type: AWS::Logs::LogGroup
     Properties: {RetentionInDays: !Ref LogRetentionDays}
+  SignInLogs:
+    Type: AWS::Logs::LogGroup
+    Properties: {RetentionInDays: !Ref LogRetentionDays}
   AuthorizerLogs:
     Type: AWS::Logs::LogGroup
     Properties: {RetentionInDays: !Ref LogRetentionDays}
@@ -342,6 +366,17 @@ Resources:
         "POST /oauth/token":
           ThrottlingRateLimit: !Ref TokenRateLimit
           ThrottlingBurstLimit: !Ref TokenBurstLimit
+        "POST /sign-in/setup/start": {ThrottlingRateLimit: !Ref TokenRateLimit, ThrottlingBurstLimit: !Ref TokenBurstLimit}
+        "POST /sign-in/setup/finish": {ThrottlingRateLimit: !Ref TokenRateLimit, ThrottlingBurstLimit: !Ref TokenBurstLimit}
+        "POST /sign-in/start": {ThrottlingRateLimit: !Ref TokenRateLimit, ThrottlingBurstLimit: !Ref TokenBurstLimit}
+        "POST /sign-in/finish": {ThrottlingRateLimit: !Ref TokenRateLimit, ThrottlingBurstLimit: !Ref TokenBurstLimit}
+      CorsConfiguration:                   # API Gateway answers the browser's question itself
+        AllowOrigins:                      # a list written out here: SAM puts a list that comes from elsewhere in place of all of this
+          - !If [HasSite, !Ref SiteOrigin, "https://no-site.invalid"]
+          - !If [HasOtherSite, !Ref OtherSiteOrigin, "https://no-other-site.invalid"]
+        AllowMethods: [GET, POST, PUT]
+        AllowHeaders: [authorization, content-type, idempotency-key, if-match, if-none-match]
+        MaxAge: 3600
       # No path, query or client address: /trusted-sender/status/{sender_email} puts an address in the path.
       AccessLogSettings:
         DestinationArn: !GetAtt AccessLogs.Arn
@@ -472,6 +507,88 @@ Resources:
               Action: [kms:Sign, kms:GetPublicKey]
               Resource: !GetAtt TokenSigningKey.Arn
 
+  SignInFunction:
+    Type: AWS::Serverless::Function # a TrustedSender in person, with a passkey: sign_in.py
+    Properties:
+      Handler: sign_in.lambda_handler
+      CodeUri: build/lambda          # made by package_lambda.py; `cloudformation package` does not read it from Globals
+      Description: TrustedSender passkey sign-in
+      LoggingConfig: {LogGroup: !Ref SignInLogs}
+      Environment:
+        Variables:
+          CLIENTS_TABLE: !Ref StateTable
+          REGISTRY_TABLE: !Ref RegistryTable
+          EVENTS_TABLE: !Ref EventsTableName
+          SYSTEM_ENTITY_ID: !Ref SystemEntityId
+          SITE_ORIGINS: !If [HasOtherSite, !Sub "${SiteOrigin},${OtherSiteOrigin}", !Ref SiteOrigin]
+          PASSKEY_DOMAIN: !Ref PasskeyDomain
+          TOKEN_ISSUER: !Ref TokenIssuer
+          TOKEN_AUDIENCE: !Ref TokenAudience
+          TOKEN_URL: !Ref TokenUrl
+          TOKEN_SIGNING_KEY_ID: !Ref TokenSigningKey
+      Events:
+        SetupStart:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /sign-in/setup/start
+            Method: POST
+            Auth: {Authorizer: NONE}            # the ticket from the confirmation counts
+        SetupFinish:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /sign-in/setup/finish
+            Method: POST
+            Auth: {Authorizer: NONE}            # the ticket from the confirmation counts
+        Start:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /sign-in/start
+            Method: POST
+            Auth: {Authorizer: NONE}            # anybody may ask for a challenge
+        Finish:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /sign-in/finish
+            Method: POST
+            Auth: {Authorizer: NONE}            # the passkey counts
+        BrowserAsksFirst:           # the ApiFunction's catch-all would send this to the authorizer, and no page could call the API
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /{proxy+}
+            Method: OPTIONS
+            Auth: {Authorizer: NONE}            # it reads and changes nothing: the answer is the CorsConfiguration
+      Policies:
+        - Version: "2012-10-17"
+          Statement:
+            - Sid: ClientsAndChallenges            # no roles and no policy heads, which are in the same table
+              Effect: Allow
+              Action: [dynamodb:GetItem, dynamodb:PutItem]
+              Resource: !GetAtt StateTable.Arn
+              Condition: {"ForAllValues:StringLike": {"dynamodb:LeadingKeys": ["client#*", "challenge#*"]}, "Null": {"dynamodb:LeadingKeys": "false"}}
+            - Sid: WhoseRegistration
+              Effect: Allow
+              Action: dynamodb:GetItem
+              Resource: !GetAtt RegistryTable.Arn
+              Condition: {"ForAllValues:StringLike": {"dynamodb:LeadingKeys": ["TS#*", "ENT#*", "SIGNIN#*"]}, "Null": {"dynamodb:LeadingKeys": "false"}}
+            - Sid: UseATicket
+              Effect: Allow
+              Action: dynamodb:PutItem
+              Resource: !GetAtt RegistryTable.Arn
+              Condition: {"ForAllValues:StringLike": {"dynamodb:LeadingKeys": ["SIGNIN#*"]}, "Null": {"dynamodb:LeadingKeys": "false"}}
+            - Sid: EventLogAddAndReadBack
+              Effect: Allow
+              Action: [dynamodb:PutItem, dynamodb:GetItem]
+              Resource: !Sub "arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${EventsTableName}"
+            - Sid: SignAccessTokens
+              Effect: Allow
+              Action: [kms:Sign, kms:GetPublicKey]
+              Resource: !GetAtt TokenSigningKey.Arn
+
   AuthorizerFunction:
     Type: AWS::Serverless::Function
     Properties:
@@ -485,6 +602,7 @@ Resources:
           TOKEN_ISSUER: !Ref TokenIssuer
           TOKEN_AUDIENCE: !Ref TokenAudience
           TOKEN_PUBLIC_JWKS: !Ref TokenPublicJwks
+          REGISTRY_TABLE: !Ref RegistryTable
       Policies:
         - Version: "2012-10-17"
           Statement:
@@ -492,6 +610,11 @@ Resources:
               Effect: Allow
               Action: dynamodb:GetItem
               Resource: !GetAtt StateTable.Arn
+            - Sid: StandingOfARegistration
+              Effect: Allow
+              Action: dynamodb:GetItem
+              Resource: !GetAtt RegistryTable.Arn
+              Condition: {"ForAllValues:StringLike": {"dynamodb:LeadingKeys": ["TS#*", "ENT#*"]}, "Null": {"dynamodb:LeadingKeys": "false"}}
 
   # ---- Mail-policy applier (optional) -----------------------------------------------------------------------------------
   # MailPolicyChanged in the event log -> stream -> ApplierFunction -> Mail Manager, then MailPolicyApplied in the log.

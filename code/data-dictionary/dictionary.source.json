@@ -1,6 +1,6 @@
 {
   "$comment": "Source of truth. Placeholder keys are GENERATED from this file by dictlint.py; never hand-edit a generated list. Semver: MINOR = additions, MAJOR = removal/rename/meaning change, PATCH = wording. Released keys are deprecated, never repurposed.",
-  "dictionaryVersion": "8.6.0",
+  "dictionaryVersion": "8.7.0",
   "budget": {
     "maxPlaceholderKeys": 96,
     "maxEventTypes": 32,
@@ -382,7 +382,11 @@
         "role",
         "change"
       ],
-      "meaning": "A representative (relation: subject) was added, removed or given another role. change = added | removed | role-changed."
+      "meaning": "A representative (relation: subject) was added, removed or given another role. change = added | removed | role-changed.",
+      "publicEvidence": [
+        "role",
+        "change"
+      ]
     },
     "RegistrationClosed": {
       "logType": "registration.closed",
@@ -518,9 +522,16 @@
         "recordEventId",
         "access",
         "purpose",
-        "readerType"
+        "readerType",
+        "readerSide"
       ],
-      "meaning": "A person or an agent read a stored record. recordKind = message | event-feed. recordEventId = the event the record belongs to. access = headers | body | events. readerType = human | agent. subject = the Entity that read it. Reading by the platform's own classifier is not logged here."
+      "meaning": "A person or an agent read a stored record. recordKind = message | event-feed | registered-addresses. recordEventId = the event the record belongs to. access = headers | body | events. readerType = human | agent. readerSide = host | self: whether the Host's side read it or the party the record is about. subject = the Entity that read it, which is not shown. Reading by the platform's own classifier is not logged here.",
+      "publicEvidence": [
+        "recordKind",
+        "access",
+        "readerType",
+        "readerSide"
+      ]
     },
     "SuppressionChanged": {
       "logType": "suppression.changed",
@@ -540,7 +551,11 @@
         "keyId",
         "scopes"
       ],
-      "meaning": "An API client was onboarded, changed or removed. change = onboarded | key-added | key-revoked | scopes-changed | removed. keyId names a key; no key, secret or token is ever recorded. scopes = what the client may call after the change."
+      "meaning": "An API client was onboarded, changed or removed. change = onboarded | key-added | key-revoked | scopes-changed | recovered | removed. recovered = access was lost and given again through the registered address, and every earlier sign-in ended. keyId names a key; no key, secret or token is ever recorded. scopes = what the client may call after the change.",
+      "publicEvidence": [
+        "change",
+        "scopes"
+      ]
     },
     "SendWithheld": {
       "logType": "send.withheld",
@@ -1350,6 +1365,18 @@
       "changes": [
         "Merged reopened.patch.json: 1 change(s).",
         "replace events.SuppressionChanged.meaning"
+      ]
+    },
+    {
+      "version": "8.7.0",
+      "changes": [
+        "Merged sign-in-visible.patch.json: 6 change(s).",
+        "replace events.RecordAccessed.evidence",
+        "add events.RecordAccessed.publicEvidence",
+        "replace events.RecordAccessed.meaning",
+        "add events.ClientChanged.publicEvidence",
+        "replace events.ClientChanged.meaning",
+        "add events.RepresentativeChanged.publicEvidence"
       ]
     }
   ],

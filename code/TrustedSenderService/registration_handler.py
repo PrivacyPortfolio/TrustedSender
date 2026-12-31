@@ -3,6 +3,8 @@
 API Gateway (HTTP API) -> lambda_handler. POST the page's JSON; the answer is 200 {"ok": true} or 400 {"ok": false}, and
 429 when there were too many. The submission is stored as pending, and a link to confirm goes to the contact address. Nothing is accepted here.
 
+POST {"email": ...} to .../sign-in-link asks for a link to set up a sign-in again: handle_link.
+
 The answer never says more than that: not whether an address is registered already, and not that a hidden field gave a robot
 away. A submission from a page that this Host did not publish is taken all the same, and logged as such.
 
@@ -11,7 +13,7 @@ day in all. A visitor is counted by a keyed hash of the network address, which i
 
 Environment: DICTIONARY_PATH, REGISTRY_TABLE, EVENTS_TABLE, SYSTEM_ENTITY_ID, ALLOWED_ORIGIN, HASH_KEY_SECRET (as for confirm_handler),
 LIMITS_TABLE, VISITOR_HOURLY, TOTAL_DAILY,
-CONFIRM_URL (the confirm page), KNOWN_ARTIFACTS (the ids of the pages this Host publishes, comma-separated), HOST_VALUES (JSON for
+CONFIRM_URL (the confirm page), SIGN_IN_URL (a screen that takes a ticket; empty where nobody signs in), KNOWN_ARTIFACTS (the ids of the pages this Host publishes, comma-separated), HOST_VALUES (JSON for
 the email template), MANIFESTS_PATH, and for sending SENDER, CAPTURE_BCC, CONFIG_SET and SEND_STORE_TABLE (as for send_one)."""
 import base64
 import hashlib
@@ -91,6 +93,35 @@ def handle(event, intake, verification, origin, known=frozenset(), log=lambda li
     return _reply(200, origin, True)
 
 
+def handle_link(event, links, origin, log=lambda line: print(json.dumps(line)), limits=None):
+    """POST {"email": ...}: a link to set up a sign-in again (sign_in_link.py). links: None where nobody signs in. The answer never says
+    whether the address is known."""
+    http = event.get("requestContext", {}).get("http", {})
+    if http.get("method") == "OPTIONS":
+        return _reply(204, origin)
+    if http.get("method") != "POST":
+        return _reply(405, origin, False)
+    if links is None:
+        return _reply(503, origin, False)
+    if limits and not limits.visitor(http.get("sourceIp", "")):
+        log({"level": "info", "msg": "registration_limit_for_one_visitor"})
+        return _reply(429, origin, False)
+    try:
+        raw = event.get("body") or ""
+        raw = base64.b64decode(raw).decode("utf-8") if event.get("isBase64Encoded") else raw
+        address = json.loads(raw)["email"] if len(raw) <= MAX_BODY else None
+        if not isinstance(address, str):
+            raise ValueError
+    except (ValueError, TypeError, KeyError):
+        return _reply(400, origin, False)
+    if links.due(address):
+        if limits and not limits.total():                # the answer stays the same: only a known address gets this far
+            log({"level": "error", "msg": "registration_limit_for_everyone"})
+        else:
+            links.request(address)
+    return _reply(200, origin, True)
+
+
 def ses_send(adapter, service, sender, system_entity, region, check):
     """send(message) for verification.py: through SES, with the capture copy, logged with the template it was made from. check: a stops.Stops.
     Raises stops.Withheld if the address is closed."""
@@ -119,6 +150,7 @@ def _build():
     import message_state
     import registered_addresses
     import registry
+    import sign_in_link
     import stops
     import transport_adapter as ta
     import trusted_sender_service as tss
@@ -141,11 +173,14 @@ def _build():
     send = ses_send(adapter, service, env["SENDER"], env["SYSTEM_ENTITY_ID"], region, check)
     checks = verification.Verification(intake, send, url=env["CONFIRM_URL"], host=json.loads(env["HOST_VALUES"]), manifests=env["MANIFESTS_PATH"])
     limits = Limits(client, env["LIMITS_TABLE"], key, int(env["VISITOR_HOURLY"]), int(env["TOTAL_DAILY"]))
-    return intake, checks, frozenset(filter(None, env.get("KNOWN_ARTIFACTS", "").split(","))), limits
+    links = sign_in_link.SignInLink(intake.registry, send, env["SIGN_IN_URL"], host=json.loads(env["HOST_VALUES"]), manifests=env["MANIFESTS_PATH"]) if env.get("SIGN_IN_URL") else None
+    return intake, checks, frozenset(filter(None, env.get("KNOWN_ARTIFACTS", "").split(","))), limits, links
 
 
 def lambda_handler(event, context):
     global _parts
     _parts = _parts or _build()
-    intake, checks, known, limits = _parts
+    intake, checks, known, limits, links = _parts
+    if (event.get("rawPath") or "").endswith("/sign-in-link"):
+        return handle_link(event, links, os.environ["ALLOWED_ORIGIN"], limits=limits)
     return handle(event, intake, checks, os.environ["ALLOWED_ORIGIN"], known, limits=limits)

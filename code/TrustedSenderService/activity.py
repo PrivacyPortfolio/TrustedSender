@@ -56,11 +56,12 @@ class Activity:
 
     def read(self, principal, entity: str, trusted_sender: str | None = None, before: str | None = None, limit: int = 50) -> dict:
         whose, names = self._whose(principal, entity, trusted_sender)
-        reader = principal.entity_id
+        reader, side = principal.entity_id, "host" if entity == self._owner else "self"
         self._svc.process_event({
-            "type": "RecordAccessed", "idempotency_key": f"activity-read:{reader}:{whose}:{self._clock() // HOUR}", "actor_type": "system", "actor": self._system,
+            "type": "RecordAccessed", "idempotency_key": f"activity-read:{reader}:{side}:{whose}:{self._clock() // HOUR}", "actor_type": "system", "actor": self._system,
             "acted_for": whose, "subject": reader,
-            "evidence": {"recordKind": "event-feed", "access": "events", "readerType": principal.actor_type}}, principal=tss.Principal(self._system, "system"))
+            "evidence": {"recordKind": "event-feed", "access": "events", "readerType": principal.actor_type,
+                         "readerSide": side}}, principal=tss.Principal(self._system, "system"))
         limit = max(1, min(limit, MAX))
         shown, more = [], True
         while more and len(shown) <= limit:                            # hidden ones are passed over, and never named: not even as the place to go on from

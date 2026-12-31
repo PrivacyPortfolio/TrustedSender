@@ -82,8 +82,9 @@ class Template(unittest.TestCase):
         for name in ("feedback-lambda-template.yaml", "capture-template.yaml", "sent-archive-template.yaml"):
             self.assertNotIn("AddressCopyKey", read(SAM, name))
 
-    def test_only_two_posts_are_public_and_only_the_hosts_site_may_read_the_answer(self):
-        self.assertEqual(re.findall(r"RouteKey: (.+)", self.code), ["POST /registrations", "POST /registrations/confirm"])
+    def test_only_three_posts_are_public_and_only_the_hosts_site_may_read_the_answer(self):
+        self.assertEqual(re.findall(r"RouteKey: (.+)", self.code), ["POST /registrations", "POST /registrations/sign-in-link", "POST /registrations/confirm"])
+        self.assertEqual(set(re.findall(r"RouteKey: POST (.+)", self.code)), set(re.findall(r"/\*/POST(/\S+)\"", self.code)))      # each may call its function
         self.assertIn("AllowOrigins: [!Ref SiteOrigin]", self.code)
         self.assertRegex(self.code, r"ThrottlingRateLimit: \d+, ThrottlingBurstLimit: \d+")
 
@@ -128,6 +129,8 @@ with mock_aws():
     assert [i for i in db.scan(TableName="registry")["Items"] if i["sk"]["S"].startswith("ADDR#") and "sealed" in i], "no copy was kept"
     token = mailed[0]["text"].split("#token=")[1].split()[0]
     two = [confirm_handler.lambda_handler(post({"token": t}), None)["statusCode"] for t in ("wrong", token, token)]
+    ask = {**post({"email": json.load(open("submission.json"))["contactEmail"]}), "rawPath": "/registrations/sign-in-link"}
+    assert registration_handler.lambda_handler(ask, None)["statusCode"] == 200
     kinds = sorted(i["type"]["S"] for i in db.scan(TableName="events")["Items"] if "type" in i)
     home = os.path.realpath(os.getcwd())
     strays = [n for n, m in list(sys.modules.items()) if n in os.environ["OURS"].split(",") and os.path.dirname(os.path.realpath(m.__file__)) != home]
@@ -159,14 +162,14 @@ class Package(unittest.TestCase):
             env.update(AWS_DEFAULT_REGION="us-east-1", AWS_ACCESS_KEY_ID="x", AWS_SECRET_ACCESS_KEY="x", DICTIONARY_PATH="dictionary.source.json",
                        MANIFESTS_PATH=os.path.join("code", "data-dictionary", "manifests"), REGISTRY_TABLE="registry", REQUESTS_TABLE="requests", EVENTS_TABLE="events", SEND_STORE_TABLE="sends",
                        LIMITS_TABLE="limits", SYSTEM_ENTITY_ID="ent_" + "0" * 26, HASH_KEY_SECRET="key", ALLOWED_ORIGIN="https://www.host.example", CONFIRM_URL=SITE + "/registration-confirm.html",
-                       HOST_VALUES=json.dumps(HOST), KNOWN_ARTIFACTS="", SENDER=HOST["CP_contact_email"], CAPTURE_BCC=CAPTURE, CONFIG_SET="tls", VISITOR_HOURLY="5", TOTAL_DAILY="9",
+                       HOST_VALUES=json.dumps(HOST), KNOWN_ARTIFACTS="", SENDER=HOST["CP_contact_email"], SIGN_IN_URL=SITE + "/sign-in.html", CAPTURE_BCC=CAPTURE, CONFIG_SET="tls", VISITOR_HOURLY="5", TOTAL_DAILY="9",
                        OURS=",".join(n for names in pl.REGISTRATION_MODULES.values() for n in names))
             p = subprocess.run([sys.executable, "-c", RUN], cwd=out, env=env, capture_output=True, text=True)
         lines = [line for line in p.stdout.splitlines() if line.startswith("RESULT ")]
         self.assertTrue(lines, p.stderr[-2500:])
         one, two, kinds, strays, to = json.loads(lines[0][7:])
         self.assertEqual((one, two, strays, to), (200, [400, 200, 400], [], payload["contactEmail"]))
-        self.assertEqual(kinds, ["EmailSent", "FormSubmitted", "FormSubmitted", "RegistrationStatusChanged", "RegistrationStatusChanged", "VerificationConfirmed", "VerificationSent"])
+        self.assertEqual(kinds, ["EmailSent", "EmailSent", "FormSubmitted", "FormSubmitted", "RegistrationStatusChanged", "RegistrationStatusChanged", "VerificationConfirmed", "VerificationSent"])
 
 
 class FakeAws:
@@ -225,7 +228,7 @@ class Setup(unittest.TestCase):
         got = self.parameters()
         block = read(SAM, "registration-template.yaml").split("\nResources:")[0].split("\nParameters:\n")[1].split("\nConditions:")[0]
         needed = {p.split(":")[0] for p in re.split(r"(?m)^  (?=\w)", block) if p.strip() and "Default:" not in p}
-        self.assertEqual(set(got) - needed, {"KnownArtifacts", "AlarmTopicArn"})
+        self.assertEqual(set(got) - needed, {"KnownArtifacts", "AlarmTopicArn", "SignInUrl"})
         self.assertLessEqual(needed, set(got))
         self.assertEqual((got["SiteOrigin"], got["ConfirmUrl"]), ("https://www.host.example", SITE + "/registration-confirm.html"))
         self.assertEqual(json.loads(got["HostValues"]), HOST)
@@ -273,15 +276,27 @@ class Setup(unittest.TestCase):
 
     def test_the_pages_are_made_from_the_deployed_stack(self):
         got = self.parameters()
-        self.aws.stacks["ts-registration"] = (got, {"RegistrationEndpoint": "https://api.example/registrations", "ConfirmEndpoint": "https://api.example/registrations/confirm"})
+        self.aws.stacks["ts-registration"] = (got, {"RegistrationEndpoint": "https://api.example/registrations", "ConfirmEndpoint": "https://api.example/registrations/confirm",
+                                                     "SignInLinkEndpoint": "https://api.example/registrations/sign-in-link"})
         self.run_it("pages")
         self.run_it("pages")                                             # again after a change: the pages are replaced
         made = os.path.join(self.folder, "templates", "registration")
-        self.assertEqual(sorted(os.listdir(made)), ["generic_form_submission_handler.js", "registration-confirm.html", "registration.html"])
+        self.assertEqual(sorted(os.listdir(made)), ["generic_form_submission_handler.js", "passkey_sign_in.js", "registration-confirm.html", "registration.html"])
+        self.assertIn('data-sign-in=""', read(made, "registration-confirm.html"))
         self.assertIn('data-endpoint="https://api.example/registrations"', read(made, "registration.html"))
         self.assertIn('data-endpoint="https://api.example/registrations/confirm"', read(made, "registration-confirm.html"))
         self.assertNotIn("{{", read(made, "registration.html") + read(made, "registration-confirm.html"))
         self.assertIn(SITE + "/", self.screen.getvalue())
+        self.aws.stacks["ts-api"][1]["ApiEndpoint"] = "https://signin.example"
+        self.run_it("pages")                                             # an API that no site may call yet
+        self.assertIn('data-sign-in=""', read(made, "registration-confirm.html"))
+        self.aws.stacks["ts-api"][0]["SiteOrigin"] = "https://www.host.example"
+        self.run_it("pages")
+        for name in ("registration-confirm.html", "sign-in.html"):
+            self.assertIn('data-sign-in="https://signin.example"', read(made, name))
+            self.assertNotIn("{{", read(made, name))
+        self.assertIn('data-ask-link="https://api.example/registrations/sign-in-link"', read(made, "sign-in.html"))
+        self.assertEqual((got["SignInUrl"], self.parameters()["SignInUrl"]), ("", SITE + "/sign-in.html"))
 
 
 if __name__ == "__main__":

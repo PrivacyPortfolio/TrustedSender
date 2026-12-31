@@ -516,21 +516,28 @@ the owner.
     - Only the Host's Entity has a mail policy here (`api_router.only_the_owners`, and the applier checks it again). Before, a TrustedSender
       with the scope `policy:write` could have replaced the Host's.
     - A TrustedSender has no way yet to get a sign-in (56). Until then none of this reaches them.
+    - Agents: `agents.py`, `agent_routes.py`. A person approves one by its public key, to read or to manage, changes that, and removes it at
+      once; the Host in person does the same for its own. Left: what an agent has to hand over is a key that somebody pastes. Its agent card
+      (`agentEndpoint` in the registration form) could carry it, once we fetch one safely.
     - Registering and leaving with an agent: the endpoints exist for the forms, and the agent calls the same ones.
     - Declare, correct and remove an address; say which of their own senders may write to the Host (90); who acts for them.
     - What became of each of their messages and why, in general terms; which of the Host's rules concern them.
     - The bundler: datasets put together ahead of time for whoever is signed in, also as an answer to a request for information. The parts
       that read (activity, preferences, limits, addresses) all take (caller, Entity, TrustedSender), so that it can call them.
-    - `RecordAccessed` does not mention `registered-addresses` as a `recordKind`, and has no public evidence: a TrustedSender sees that a record
-      was read, and not which, or whether by the Host. Needs a dictionary change.
-
-## API, authentication and policy
-
-18. **`/trusted-sender/status/{sender_email}` is in the contract and not served.** It puts an email address in the URL, where logs keep it;
-    decide whether to drop it in favor of a list of linked addresses. `/unsubscribe` and its form-vendor schema are gone from
-    the contract (maintainer); an unsubscribe is not a request to the API at all (96).
-22. **Add one end-to-end example:** request, resulting event, response. The policy route can serve as it is.
-42. **Registration intake: deploy it.** Built in `code/TrustedSenderService/registration_intake.py`, in memory only.
+    - Sign-in, approved (maintainer, 2026-12-31): a person with a passkey, set up from the page that confirms their address; an agent with its
+      own key, approved by that person, who can widen it up to what they have. Never `policy:write` or `classify:run`. Access follows the
+      registration: none while pending, reading and asking while suspended, none once it ended. A lost sign-in is given again through the
+      registered address, after which addresses and agents cannot be changed for three days. Losing it never affects mail. Built: the
+      dictionary (8.7.0), so that they see who read what and who can sign in, and the passkey: `sign_in.py` and `SignInFunction` on the
+      server, `passkey_sign_in.js` in the browser, tried with a made-up device only. No screen is part of it (maintainer: no portal, and
+      signing in is not tied to one): the confirmation page offers to set it up, `sign-in.html` is an example, and any other screen on a site
+      of the Host's needs the script alone. To deploy: `--site` in `api_parameters.py`, and settle the passkeys' domain first, because a change
+      makes everybody set up again.
+      A lost sign-in: `sign_in_link.py`, and the hold in `oauth_clients.HOLD_MS`. Left:
+      - Whatever changes an address or who the contact is has to ask `held_until_ms` first, as `agents.py` does.
+      - Somebody who lost the mailbox too registers anew with another address, and the Host ends the old registration. Moving one to a new
+        address does not exist. A suspended TrustedSender who lost the device has to write to the Host.
+      - The copy of the email that the Host keeps holds the link. It works once and for an hour, and the Host can do anything anyway.
     - Decide: acceptance waits until the contact address is verified, which differs from `form-payload-mapping.md`.
       Accepting at once would let anyone register another person's address as trusted. Confirm, then update the mapping.
     - To build: deploy the confirm page and `confirm_handler.py` (set the page's `data-endpoint` and the link URL; API

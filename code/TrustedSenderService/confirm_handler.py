@@ -1,6 +1,7 @@
 """confirm_handler: the endpoint behind the confirm page.
 
-API Gateway (HTTP API) -> lambda_handler. POST {"token": "...", "artifactId": "..."} answers 200 {"ok": true} or 400 {"ok": false}.
+API Gateway (HTTP API) -> lambda_handler. POST {"token": "...", "artifactId": "..."} answers 200 {"ok": true, "signIn": a ticket}
+or 400 {"ok": false}. The ticket lets the page set up a passkey (sign_in.py). Without one the registration is accepted all the same.
 A GET never confirms anything.
 
 Environment: DICTIONARY_PATH, REGISTRY_TABLE, EVENTS_TABLE, SYSTEM_ENTITY_ID, ALLOWED_ORIGIN, and HASH_KEY_SECRET
@@ -16,10 +17,10 @@ from registry import hash_key
 MAX_BODY = 1024
 
 
-def _reply(status, origin, ok=None):
+def _reply(status, origin, ok=None, **more):
     headers = {"Access-Control-Allow-Origin": origin, "Access-Control-Allow-Methods": "POST",
                "Access-Control-Allow-Headers": "content-type", "Cache-Control": "no-store"}
-    body = "" if ok is None else json.dumps({"ok": ok})
+    body = "" if ok is None else json.dumps({"ok": ok, **more})
     return {"statusCode": status, "headers": headers, "body": body}
 
 
@@ -39,7 +40,13 @@ def handle(event, verification, origin):
         token = None
     if not isinstance(token, str):
         return _reply(400, origin, False)
-    return _reply(200, origin, True) if verification.confirm(token, artifact) else _reply(400, origin, False)
+    whose = verification.confirm(token, artifact)
+    if not whose:
+        return _reply(400, origin, False)
+    try:
+        return _reply(200, origin, True, signIn=verification.ticket(whose))
+    except Exception:                                                  # it is accepted. Failing now would tell them that it is not
+        return _reply(200, origin, True)
 
 
 _verification = None

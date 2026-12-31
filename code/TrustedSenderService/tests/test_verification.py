@@ -1,4 +1,5 @@
 import hashlib
+import json
 import os
 import re
 import sys
@@ -6,6 +7,7 @@ import unittest
 from datetime import datetime, timedelta, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # the code under test
+import confirm_handler
 import verification as vf
 import test_registration_intake as base
 from test_registration_intake import payload
@@ -64,6 +66,14 @@ class Verifying(unittest.TestCase):
         self.now += timedelta(hours=49)
         self.assertFalse(self.v.confirm(self.token()))
         self.assertEqual(self.status(), "pending")
+
+    def test_they_are_accepted_even_if_no_ticket_can_be_made(self):
+        self.v.request(self.tsid)
+        def fails(tsid):
+            raise OSError
+        self.v.ticket = fails
+        out = confirm_handler.handle({"requestContext": {"http": {"method": "POST"}}, "body": json.dumps({"token": self.token()})}, self.v, "https://www.host.example")
+        self.assertEqual((out["statusCode"], json.loads(out["body"]), self.status()), (200, {"ok": True}, "accepted"))
 
     def test_resends_are_limited(self):
         self.assertTrue(self.v.request(self.tsid))

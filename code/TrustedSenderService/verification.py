@@ -17,6 +17,7 @@ from datetime import datetime, timedelta, timezone
 
 import idmint
 import registry as rg
+import sign_in_tickets
 import stops
 import trusted_sender_service as tss
 
@@ -82,7 +83,7 @@ class Verification:
         return True
 
     def confirm(self, token, artifact_id=None):
-        """True or False only, so a caller learns nothing about why a token was refused. artifact_id: the page the button was on.
+        """The trusted-sender-id, or False, so a caller learns nothing about why a token was refused. artifact_id: the page the button was on.
         What is logged first is just that: a form was submitted. What follows from it is logged after."""
         key = _hash(str(token))
         row = self.items.get(f"VERIFY#{key}", "-")
@@ -101,4 +102,8 @@ class Verification:
             return False
         # the limit on sending protects a mailbox from strangers; its owner has just answered, and may register again within the hour
         self.items.put((f"IDN#{self.intake.registry.find(self._address(tsid))}", "VSENT", {"at": ""}))
-        return True
+        return tsid
+
+    def ticket(self, tsid):
+        """For whoever has just confirmed: it lets them set up a sign-in (sign_in.py)."""
+        return sign_in_tickets.Tickets(self.items, lambda: self.clock().timestamp()).make(tsid)

@@ -33,8 +33,8 @@
     "handler": {
       "version": "1.0.0",
       "path": "code/TrustedSenderService/registration_handler.py",
-      "artifact_id": "01a2c94a-681e-7c42-9643-fe2c6f7a9035",
-      "sha256": "95cd693a5c9aed53c308dea091ed55a25a26a745b2555de5d77f0f4eb509ea73"
+      "artifact_id": "01a2cbf2-eb20-7ed3-8968-8d4ccbaa76fe",
+      "sha256": "af3eef50f6ff071ea920904054a3e76224c3661d96d2bbbb2d3484e20b3fa5f3"
     },
     "intake": {
       "version": "1.0.0",
@@ -51,21 +51,21 @@
     "verification": {
       "version": "1.0.0",
       "path": "code/TrustedSenderService/verification.py",
-      "artifact_id": "01a2c8e9-8522-7246-b2ed-1fcaa6614e14",
-      "sha256": "adbf683fdad761a70ab0420f7fb8b17d1376a3c1f701bb55a47d1f9bb633f7d1"
+      "artifact_id": "01a2cb83-6c7d-7c59-aa05-aecf6380cce5",
+      "sha256": "d6e035f19353e9ecdc77c2ea1aeec34d36f666c7960ef9c94a66e22d4af296b8"
     },
     "confirmPage": {
       "version": "1.0.0",
       "path": "artifacts/pages/registration-confirm.html",
       "servedAs": "registration-confirm.html",
-      "artifact_id": "01a2c823-fa79-7fc8-b595-4e47e6037e7e",
-      "sha256": "7916b501d1ec7c4c768cc4ce3b480035b72da9958a1f8c4eaf98669b209818d6"
+      "artifact_id": "01a2cb9d-6d23-70bc-9f6d-f9f4fe0d95d8",
+      "sha256": "8e97a7f1e2d2da6c08c6e0743c156d021483719860adb06e848f8b53cfac00bc"
     },
     "confirmHandler": {
       "version": "1.0.0",
       "path": "code/TrustedSenderService/confirm_handler.py",
-      "artifact_id": "01a2c8e9-8523-7f26-9f6a-0458963d94c7",
-      "sha256": "38607bcafec19b7d0e6186a8dfe39d5bfa87aa094c0473eb9c084fe0655122f8"
+      "artifact_id": "01a2cb83-6c7e-7e28-a150-86005024d490",
+      "sha256": "70f575aaf5eb6a8d2322b62c1146ace443181d170fe9d3629c756ee12025875d"
     },
     "backupHandler": {
       "version": "1.0.0",
@@ -80,10 +80,17 @@
       "sha256": "3d1cbce1e310d481dc03e0fedd92607d1407d10fca368ab29aa409a74d6dd8cf"
     },
     "dictionary": {
-      "version": "8.6.0",
+      "version": "8.7.0",
       "path": "code/data-dictionary/dictionary.source.json",
       "artifact_id": "01a2bef5-bb74-787e-89d2-74bb40907a9c",
-      "sha256": "41e216687f5db6e5ec4791fc6810464ea7186aa5501e4f6c48bef994be6b7df1"
+      "sha256": "83b677f3cee37b82b65d81347780393fe1aaa037c79adb5c9b20c4a8b23cec25"
+    },
+    "signInScript": {
+      "version": "1.0.0",
+      "path": "code/TransFormeR/passkey_sign_in.js",
+      "servedAs": "passkey_sign_in.js",
+      "artifact_id": "01a2cbf2-eb21-7149-a050-d127c7609905",
+      "sha256": "5d1300d0d50ddfcd8ab59a40d82de295bad4a592378283b1cf5e859917e9d657"
     }
   }
 }

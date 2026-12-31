@@ -75,6 +75,7 @@ class Deps:
     limits: object | None = None       # limits.Limits; None = not configured
     registry: object | None = None     # registry.Registry, with the key that hashes addresses; None = not configured
     owner: str | None = None           # whose installation this is: the only Entity with a mail policy here; None = not configured
+    agents: object | None = None       # agents.Agents; None = not configured
     addresses: object | None = None    # registered_addresses.RegisteredAddresses; None = not configured
 
 
@@ -93,6 +94,7 @@ class Operation:
     template: str               # '/trusted-sender/policy/{kind}'
     scope: str
     handler: Callable[[Request, Deps], Response]
+    while_suspended: bool = False           # a TrustedSender whose registration is suspended can read everything, and do what says so here
 
     def pattern(self):
         return re.compile("^" + re.sub(r"\{([a-z_]+)\}", r"(?P<\1>[^/]+)", self.template) + "/?$")
@@ -123,6 +125,8 @@ class Router:
             if op.scope not in scopes:
                 raise ApiError(403, "insufficient_scope", "this client was not granted the scope this operation needs",
                                {"WWW-Authenticate": f'Bearer error="insufficient_scope", scope="{op.scope}"'})
+            if event["requestContext"]["authorizer"]["lambda"].get("standing") == "suspended" and op.method != "GET" and not op.while_suspended:
+                raise ApiError(403, "registration_suspended", "while your registration is suspended you can read, and ask the Host")
             req = Request(method, path, params, self._query(event), self._headers(event),
                           self._body(event, method), principal, scopes, rid,
                           event["requestContext"]["authorizer"]["lambda"].get("acted_for"))

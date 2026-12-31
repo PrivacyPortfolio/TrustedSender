@@ -46,7 +46,7 @@ TRANSFORMER = os.path.join(ROOT, "code", "TransFormeR")
 REQUIREMENTS = ["code/TrustedSenderService/requirements-dev.txt", "code/TrustedSenderService/requirements.txt",
                 "code/TransFormeR/requirements.txt", "code/EmailAnalysis/requirements.txt"]
 MODULES = {"boto3": "boto3", "moto": "moto", "jsonschema": "jsonschema", "jwt": "PyJWT", "cryptography": "cryptography",
-           "dkim": "dkimpy", "dns": "dnspython", "segno": "segno"}      # what the tests import: the package that has it
+           "dkim": "dkimpy", "dns": "dnspython", "segno": "segno", "webauthn": "webauthn"}      # what the tests import: the package that has it
 
 
 def missing() -> list:
