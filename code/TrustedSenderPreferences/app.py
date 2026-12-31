@@ -36,7 +36,9 @@ import complaints
 import event_actions
 import limit_routes
 import limits
+import message_routes
 import message_state
+import messages
 import policy_routes
 import preference_routes
 import preferences
@@ -52,7 +54,7 @@ from registry import Directory, DynamoItems, Registry, hash_key
 from representation_store import DynamoRepresentations
 
 OPERATIONS: list[Operation] = [*policy_routes.OPERATIONS, *classify_routes.OPERATIONS, *request_routes.OPERATIONS, *preference_routes.OPERATIONS,
-                               *activity_routes.OPERATIONS, *limit_routes.OPERATIONS, *address_routes.OPERATIONS, *agent_routes.OPERATIONS]    # one list per module that owns operations
+                               *activity_routes.OPERATIONS, *limit_routes.OPERATIONS, *address_routes.OPERATIONS, *agent_routes.OPERATIONS, *message_routes.OPERATIONS]    # one list per module that owns operations
 _log = logging.getLogger("api")
 _router: Router | None = None
 
@@ -69,7 +71,7 @@ def build_deps(*, ddb, s3, events_table: str, state_table: str, bucket: str, dic
     events = DynamoDBStore(ddb, events_table)
     reps = DynamoRepresentations(ddb, state_table)
     service = tss.TrustedSenderService(dictionary, events, None, reps, clock=clock)
-    desk, kept, seen, limited, shown, theirs, specs, heads = None, None, None, None, None, None, S3SpecStore(s3, bucket, kms_key_id), DynamoPolicyHeads(ddb, state_table)
+    desk, kept, seen, limited, shown, theirs, mail, specs, heads = None, None, None, None, None, None, None, S3SpecStore(s3, bucket, kms_key_id), DynamoPolicyHeads(ddb, state_table)
     if requests_table and owner and system:
         items = DynamoItems(ddb, requests_table)                       # the classify step has to note its decisions in the same table
         lists = carry_out.AddressLists(service, heads, specs, owner, registry)
@@ -85,10 +87,11 @@ def build_deps(*, ddb, s3, events_table: str, state_table: str, bucket: str, dic
                                         complaints=complaints.Complaints(events, states, directory),
                                         clock_ms=clock or (lambda: time.time_ns() // 1_000_000))
         seen = activity.Activity(service, events, dictionary, owner, system, clock or (lambda: time.time_ns() // 1_000_000), directory, desk)
+        mail = messages.Messages(service, events, states, owner, directory)
         theirs = agents.Agents(service, items, DynamoClientStore(ddb, state_table), reps, owner, system, clock or (lambda: time.time_ns() // 1_000_000), directory)
         if registry and registry.seal:
             shown = registered_addresses.RegisteredAddresses(service, registry, owner, system, clock or (lambda: time.time_ns() // 1_000_000))
-    return Deps(service=service, desk=desk, preferences=kept, activity=seen, limits=limited, registry=registry, addresses=shown, agents=theirs, owner=owner, specs=specs, heads=heads, log=log,
+    return Deps(service=service, desk=desk, preferences=kept, activity=seen, limits=limited, registry=registry, addresses=shown, agents=theirs, messages=mail, owner=owner, specs=specs, heads=heads, log=log,
                 reclassify=classify_routes.sqs_requester(sqs, classify_queue_url) if sqs and classify_queue_url else None)
 
 

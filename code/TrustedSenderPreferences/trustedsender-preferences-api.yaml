@@ -532,6 +532,57 @@ paths:
         "404": {$ref: "#/components/responses/Error"}
         "503": {$ref: "#/components/responses/Error"}
 
+  /trusted-sender/messages:
+    get:
+      operationId: listMessages
+      summary: What became of the messages sent from your addresses
+      description: >
+        Newest first, for the addresses that you confirmed and share with nobody, from the day this was deployed. A message here was sent in
+        your name, which does not mean that you sent it. Needs the decision view-activity. The Host's side has to give trusted_sender.
+      security:
+        - clientAssertionOAuth: ["preferences:read"]
+      parameters:
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 50}}
+        - {name: before, in: query, schema: {type: string}, description: The next of the page before.}
+        - {name: trusted_sender, in: query, schema: {type: string}, description: A trusted-sender-id.}
+      responses:
+        "200":
+          description: The messages. next is there when there are older ones.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: "#/components/schemas/MessageStatus"}}
+                  next: {type: string}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+        "503": {$ref: "#/components/responses/Error"}
+
+  /trusted-sender/messages/{event_id}:
+    get:
+      operationId: getMessage
+      summary: What became of one message
+      security:
+        - clientAssertionOAuth: ["preferences:read"]
+      parameters:
+        - {name: event_id, in: path, required: true, schema: {type: string}, description: Its messageEventId.}
+        - {name: trusted_sender, in: query, schema: {type: string}, description: "A trusted-sender-id, for the Host's side."}
+      responses:
+        "200":
+          description: The message.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/MessageStatus"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+        "503": {$ref: "#/components/responses/Error"}
+
   /trusted-sender/preferences:
     get:
       operationId: getPreferences
@@ -689,32 +740,6 @@ paths:
         "409": {$ref: "#/components/responses/Error"}
         "503": {$ref: "#/components/responses/Error"}
 
-  /trusted-sender/status/{sender_email}:
-    get:
-      security:
-        - clientAssertionOAuth: ["preferences:read"]
-      summary: Look up current trust status for a sender
-      description: >
-        Lets a sender or their agent check current standing before or after
-        submitting an action — useful for agents that want to confirm state
-        rather than assume the POST succeeded silently.
-      parameters:
-        - name: sender_email
-          in: path
-          required: true
-          schema:
-            type: string
-            format: email
-      responses:
-        "200":
-          description: Current status
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/TrustedSenderStatus"
-        "404":
-          description: No record for this sender
-
 components:
   responses:
     Error:
@@ -751,6 +776,21 @@ components:
           description: >
             read = activity, preferences and limits. manage = also the registered addresses, setting preferences and requests. none = removed.
         approvedAt: {type: string, format: date-time}
+    MessageStatus:
+      type: object
+      required: [messageEventId, receivedAt, status]
+      properties:
+        messageEventId: {type: string}
+        messageId: {type: string, description: "The message's own Message-ID, to find it among what you sent. Whoever wrote the message chose it."}
+        receivedAt: {type: string, format: date-time}
+        status:
+          type: string
+          enum: [waiting, received, held, released, closed]
+          description: waiting = nothing decided yet. released = held, and then let in. closed = not accepted.
+        reason:
+          type: string
+          enum: [not-confirmed, under-complaint]
+          description: "Why it is held. not-confirmed = we could not confirm that it came from you."
     Limit:
       type: object
       required: [since, requestId]
@@ -813,17 +853,6 @@ components:
               at: {type: string, format: date-time}
               by: {type: string, enum: [owner, agent, counterparty, rule]}
               reason: {type: string}
-    TrustedSenderStatus:
-      type: object
-      properties:
-        sender_email:
-          type: string
-        trust_status:
-          type: string
-        last_updated:
-          type: string
-          format: date-time
-
     EntityId:
       type: string
       pattern: "^ent_[0-9A-HJKMNP-TV-Z]{26}$"

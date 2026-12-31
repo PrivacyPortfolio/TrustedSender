@@ -1,0 +1,14 @@
+{
+  "$comment": "A TrustedSender sees what became of its mail, says what was its own, and hears of what is held (maintainer, 2026-12-31).",
+  "registration.preferences.message-notices": {
+    "meaning": "whether they get a notice at their registered address when a message sent in their name is held. It has no link and says nothing about the message. The owner's own setting is to send it, once a day at most",
+    "values": [
+      "yes",
+      "no"
+    ],
+    "untilSet": "not set"
+  },
+  "events.MessageReleased.meaning": "A held message was let through. classifiedEventId = the MessageClassified it overrides, which is never edited. requestEventId = the request that led to it, if any. reasonCode = confirmed-by-sender when the TrustedSender whose address it was sent from said, signed in and in person, that it was theirs; absent when the owner's side decided. It covers only mail addressed to the Entity acted for. Releasing is not delivering: MessageDelivered records whether the mailbox server took it.",
+  "actions.ReleaseMessage.description": "Let a held message through. event_id = its EmailReceived event. A TrustedSender can use it for a held message sent from an address that it confirmed as its own.",
+  "actions.NotifyContact.description": "Tell a TrustedSender's registered contact, in a message from a template, that something concerns them. change = what happened, such as message-held."
+}

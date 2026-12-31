@@ -377,7 +377,7 @@ Resources:
         AllowMethods: [GET, POST, PUT]
         AllowHeaders: [authorization, content-type, idempotency-key, if-match, if-none-match]
         MaxAge: 3600
-      # No path, query or client address: /trusted-sender/status/{sender_email} puts an address in the path.
+      # No path, query or client address: they hold ids.
       AccessLogSettings:
         DestinationArn: !GetAtt AccessLogs.Arn
         Format: >-
