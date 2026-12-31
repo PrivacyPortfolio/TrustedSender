@@ -562,19 +562,12 @@ the owner.
     - The new addresses added automatically and the tracking pixel are out of date (line in 93), and there is no pixel in the file.
     - It asks to be taken off the sender's mailing list in the same message, and has spelling mistakes ("recieve", "mesages").
     To decide: when it is sent, because an answer to somebody who asked and an invitation to somebody who did not are two different emails.
-109. **`AGENTS.md` is for agents that change the repository; one that arrives to use the System finds very little** (maintainer, 2026-12-31). The README of `code/`
-    sends agents there first, so they meet a dead end. What such an agent needs is spread over `trustedsender-preferences-api.yaml`, `agents.py` and the
-    dictionary: whom it acts for, that a person approves its key first, what `read` and `manage` allow, how to ask and what the answers mean, and
-    what it is never given. Proposed: `AGENTS.md` stays for those who change the code, because coding tools look for that name; its first lines send
-    the others to a page of their own, `INTERACTING.md`, and so does the README of `code/`. To decide: that name. What the
-    page says is decided (maintainer): it is for an agent of somebody who might register, and gives in this order why that party might want this, what
-    they can do without disclosing anything, how to help them decide, and how to register if they choose to. Signing in is one line at the end. A
-    draft exists outside the repository. Also:
-    - The working rules in `AGENTS.md` (what is never published, what the maintainer is asked first, which files are not edited by hand) are never
-      replaced or lost. If another text ever takes that name, the rules move to a file of their own first, and the new `AGENTS.md` names it at the top.
-    - A visiting agent meets a Host's site or email, not this repository. The page has to say that no address here is live, and a Host needs a version to
-      publish with its own address; an agent card could point to it (107).
-    - `AGENTS.md` itself is out of date in places: its table says that the API's handler does not run and that there is one example.
+109. **Two pages for agents** (maintainer, 2026-12-31). `AGENTS.md` is for agents that change the code, and keeps the working rules. `INTERACTING.md` is for an agent of
+    somebody who might register. A name does not bring anybody there, so what counts are the links: `AGENTS.md` sends them on in its first line, and
+    the README of `code/`, an invitation and a Host's site have to link to it. Left:
+    - The README of `code/` sends agents to `AGENTS.md`: change that to `INTERACTING.md`.
+    - A visiting agent meets a Host's site or email, not this repository. A Host needs a version to publish with its own address (107).
+    - The working rules are never replaced or lost. If another text ever takes the name `AGENTS.md`, they move to a file of their own first.
 110. **A person has no page to set their preferences on** (maintainer, 2026-12-31). After registering, preferences are read and set through the API
     (`preference_routes.py`), which is an answer for software and not for a person. `sign-in.html`, the example screen, shows addresses, activity,
     messages and corrections, and no preferences. Proposed: a preferences part on that example screen, in plain words, with what applies until they
@@ -618,7 +611,6 @@ the owner.
 115. **READMEs, written in another chat** (maintainer, 2026-12-31). Checked against the code; what was wrong went back to the maintainer. When they are added:
     - `AGENTS.md` points to parts of READMEs that will not be there: "Status" and "Rules that hold it together" in `README.md`, "Sets" in that of
       `code/data-dictionary`, and `acceptance-standards.md` to the gate's. Move what still counts, or take the pointer out.
-    - The overview names a Host. The rule in `AGENTS.md` is that the repository names none: decide on an exception for the top README, or leave it out.
     - The links between them have the names of drafts (`README-code.md`), and have to become paths.
     - A test could check that every file, folder, route and preference that a README names exists.
 
