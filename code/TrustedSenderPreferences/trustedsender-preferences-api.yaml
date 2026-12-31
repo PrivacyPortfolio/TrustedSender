@@ -592,6 +592,7 @@ paths:
       description: >
         For a person, signed in, while the message is held (409 not_held). Text only: no markup, picture or attachment, and web addresses are
         written so that nothing makes a link of them. Show it as text: somebody else may have written it. Each look is logged as RecordAccessed.
+        For the Host's side also a message of its own that waits because of a stop word: event_id is then its SendWithheld event, without trusted_sender.
       security:
         - clientAssertionOAuth: ["preferences:read"]
       parameters:
@@ -613,6 +614,7 @@ paths:
                   text: {type: string}
                   truncated: {type: boolean}
                   attachments: {type: integer, description: How many there are. None is shown.}
+                  to: {type: array, items: {type: string}, description: "Only for a message that was to go out."}
         "400": {$ref: "#/components/responses/Error"}
         "401": {$ref: "#/components/responses/Error"}
         "403": {$ref: "#/components/responses/Error"}
@@ -745,7 +747,8 @@ paths:
       summary: Accept, refuse, finish or withdraw a request
       description: >
         The side that was asked decides; the side that asked can only withdraw, and either side can end an agreement. Only a
-        person answers for the owner, never an agent. A refusal needs a reason. When the owner accepts what an agent wants to
+        person answers for the owner, never an agent. On either side an agent can propose an agreement, and only a person accepts
+        one (403 person_needed). A refusal needs a reason. When the owner accepts what an agent wants to
         ask a TrustedSender, the request goes on to them. Nobody can accept a deletion request yet. A TrustedSender ends its own
         limit by withdrawing it; no other status can be given to it (409 not_a_question).
       security:

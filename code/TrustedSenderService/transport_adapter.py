@@ -67,6 +67,7 @@ class SendRequest:
     tls_required: bool = True
     deadline_seconds: Optional[int] = None
     governance_labels: list[str] = field(default_factory=list)  # broker-side only
+    agreement: Optional[str] = None           # the agreement with the one party that this goes to, for X-Agreement. Only stops.py sets it
     cleared: Optional[frozenset] = None       # the recipients that were checked. Only stops.py sets it
 
 
@@ -193,6 +194,8 @@ class SesAdapter(TransportAdapter):
         if req.in_reply_to_header:
             headers.append({"Name": "In-Reply-To", "Value": req.in_reply_to_header})
             headers.append({"Name": "References", "Value": req.in_reply_to_header})
+        if req.agreement:                         # never proof of anything: whoever decides something asks the record
+            headers.append({"Name": "X-Agreement", "Value": req.agreement})
         if req.one_click_url:                     # that SES's DKIM signature covers both, as RFC 8058 requires, is UNVERIFIED
             headers.append({"Name": "List-Unsubscribe", "Value": f"<{req.one_click_url}>"})
             headers.append({"Name": "List-Unsubscribe-Post", "Value": "List-Unsubscribe=One-Click"})

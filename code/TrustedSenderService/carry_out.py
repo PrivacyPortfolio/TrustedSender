@@ -9,6 +9,7 @@ run() can be called again for the same request: after a crash it finishes what w
 """
 import time
 
+import held_mail
 import message_state
 import policy_adapter as pa
 
@@ -101,13 +102,40 @@ class Releases:
     needs = "release-message"
     CONFIRMED = "confirmed-by-sender"
 
-    def __init__(self, service, events, states, owner: str, system: str):
-        """events: the event store, to read the EmailReceived. states: a message_state.MessageStates."""
+    def __init__(self, service, events, states, owner: str, system: str, held=None):
+        """events: the event store, to read the EmailReceived. states: a message_state.MessageStates. held: a held_mail.HeldMail, for messages that were to
+        go out: only a person of the Host's lets one of those go (maintainer), and it is sent by whatever calls held.deliver."""
+        self._held = held
         self._svc, self._events, self._states, self._ours = service, events, states, (owner, system)
         self._owner = owner
 
     def check(self, action: str, params: dict) -> None:
-        self._releasable(params["event_id"])
+        if self.person_only(params):
+            self._still_waits(params["event_id"])
+        else:
+            self._releasable(params["event_id"])
+
+    def person_only(self, params: dict) -> bool:
+        """Whether no agent may decide this, whatever its role."""
+        return self._held is not None and self._held.row(params["event_id"]) is not None
+
+    def _still_waits(self, event_id):
+        state = self._held.state(event_id)
+        if state == held_mail.DROPPED:
+            raise NotDone(409, "dropped", "this message was dropped, or waited too long, and its copy is gone")
+        return state == held_mail.WAITING
+
+    def _let_go(self, event_id, request_id, principal):
+        if principal.actor_type != "human" or self.needs not in self._svc.held_decisions(principal, self._owner):
+            raise NotDone(403, "person_needed", "only a person of the Host's lets an outgoing message go")
+        if not self._still_waits(event_id):
+            return None
+        released = self._svc.process_event({
+            "type": "MessageReleased", "idempotency_key": f"let-go:{event_id}", **_signed(principal), "acted_for": self._owner,
+            "evidence": {"withheldEventId": event_id, "requestEventId": request_id}}, principal=principal)["event_id"]
+        if self._held.end(event_id, held_mail.RELEASED, released) != held_mail.RELEASED:
+            raise NotDone(409, "dropped", "somebody dropped this message at the same moment")
+        return released
 
     def _releasable(self, received_id):
         """(the EmailReceived, the decision to override), or None if the message is through already."""
@@ -129,6 +157,8 @@ class Releases:
 
     def run(self, action: str, params: dict, request_id: str, principal):
         received_id = params["event_id"]
+        if self.person_only(params):
+            return self._let_go(received_id, request_id, principal)
         found = self._releasable(received_id)
         if found is None:
             return None

@@ -458,7 +458,7 @@ the owner.
       with a held one as `ownerOnly`, so a release does not open it to agents. Who sent it cannot tell. No list: nothing is for agents. No match
       proves nothing. In the same step: a message that cannot be read in full, or whose virus check did not pass, is held also for a TrustedSender
       in good standing, and only the Host's side lets it in; one that failed the virus check nobody does. Left:
-      - Nothing tells the Host that such a message waits. A TrustedSender who always encrypts waits every time (maintainer: held, at least for now).
+      - A TrustedSender who always encrypts waits every time (maintainer: held, at least for now). The Host is told that it waits (116).
       - Before deploying, see in a real notification that the gate gives `virusVerdict`: PASS. Without it every message is held.
       - The classify step needs `s3:GetObject` on `stop-words/*` and `s3:ListBucket`. Its own stack does not exist yet.
       - A new list counts for what an agent reads from then on. The recorded decision changes only when a message is classified again.
@@ -478,7 +478,7 @@ the owner.
       classified again before it can be reported.
     - It holds an address, not a domain or messages that look alike. A sender who changes the address gets past it.
     - Whatever delivers mail to a person's mailbox has to ask `message_state.py`. Nothing does, because delivery is not built (74).
-    - Nothing tells the owner that a complaint waits, and nothing gives a TrustedSender the event-id of a message that was forged in their name.
+    - The Host is told that a complaint waits (116). Nothing gives a TrustedSender the event-id of a message that was forged in their name.
     - A Recipient can report any message whose event-id they know, because no event says whose mailbox it was for.
     - The hash of an address changes with the registry's key, so neither a hold nor a closed address outlasts a new key. For a closed one that matters: move
       them when the key is changed.
@@ -493,7 +493,7 @@ the owner.
 104. **One door out** (maintainer: matters most). Built, not deployed: `stops.Stops.allowed` checks every message for closed addresses, stops and
     limits, and `transport_adapter.py`, the only code that calls the mail provider, refuses a recipient that was not checked. Left:
     - It cannot see what the Host sends with its own mail program. The provider's own suppression list would cover more, and is not filled.
-    - The preferences for outgoing mail (`channels`, `replies`, `phi-to-baa-holders`) are not asked here yet (98, 101).
+    - The preferences for outgoing mail (`channels`, `replies`) are not asked here yet (98).
     - To deploy: `ts-registration` has a new parameter, `RequestsTableName`; `registration_setup.py` fills it in.
 105. **Spam reports and bounces stop the mail** (maintainer: whoever marks a message as spam gets nothing more, the messages of the Program included,
     until they contact the Host or register again). Built, not deployed: `feedback_log.py` puts the address on the stop list, `address_list.py` shows,
@@ -553,6 +553,82 @@ the owner.
       - Somebody who lost the mailbox too registers anew with another address, and the Host ends the old registration. Moving one to a new
         address does not exist. A suspended TrustedSender who lost the device has to write to the Host.
       - The copy of the email that the Host keeps holds the link. It works once and for an hour, and the Host can do anything anyway.
+108. **The "Become a TrustedSender" email reads as a door closing** (maintainer, 2026-12-31). It may be the first thing that a future TrustedSender ever gets
+    from the Host. `artifacts/templates/trustedsender-request-response.html` tells somebody who asked to be trusted that everything sent to the inbox is
+    "quarantined by default — deny-all, no exceptions". That was meant to show that nobody is singled out. Rewrite it around cultivating the relationship:
+    what they gain, what the next step is, and who to ask. Seen while looking:
+    - It is not true any more either: mail from a TrustedSender in good standing is let in once it is authenticated, and what may be forged is held, not refused (103).
+    - The subject says "Your request to become a TrustedSender", and the text says that there is no record of their request.
+    - The new addresses added automatically and the tracking pixel are out of date (line in 93), and there is no pixel in the file.
+    - It asks to be taken off the sender's mailing list in the same message, and has spelling mistakes ("recieve", "mesages").
+    To decide: when it is sent, because an answer to somebody who asked and an invitation to somebody who did not are two different emails.
+109. **Two pages for agents** (maintainer, 2026-12-31). `AGENTS.md` is for agents that change the code, and keeps the working rules. `INTERACTING.md` is for an agent of
+    somebody who might register. A name does not bring anybody there, so what counts are the links: `AGENTS.md` sends them on in its first line, and
+    the README of `code/`, an invitation and a Host's site have to link to it. Left:
+    - The README of `code/` sends agents to `AGENTS.md`: change that to `INTERACTING.md`.
+    - A visiting agent meets a Host's site or email, not this repository. A Host needs a version to publish with its own address (107).
+    - The working rules are never replaced or lost. If another text ever takes the name `AGENTS.md`, they move to a file of their own first.
+110. **A person has no page to set their preferences on** (maintainer, 2026-12-31). After registering, preferences are read and set through the API
+    (`preference_routes.py`), which is an answer for software and not for a person. `sign-in.html`, the example screen, shows addresses, activity,
+    messages and corrections, and no preferences. Proposed: a preferences part on that example screen, in plain words, with what applies until they
+    choose. There is no portal (107): it stays an example that a Host may take. It would also give `message-notices` its switch. Checked:
+    - What somebody writes in "Communication preferences" on the registration form is kept as text. Nothing turns it into a setting, and nobody is
+      asked to. Either somebody at the Host reads it and answers, or the form has to say that it is a note.
+    - The dictionary has nine preferences, and the code asks two before it acts: `agents-read-body` and `message-notices`. The other seven can be
+      set and change nothing yet (98). A page or a README that offers them has to say so, or offer only what works.
+111. **Orientation, in both directions** (maintainer, 2026-12-31). "Orientation" is the new word for what a TrustedSender goes through after registering (90).
+    Setting up an API client or an agent's key keeps the word onboarding (56), because that is another thing. It can be a live conversation, something
+    done at one's own pace, or both, and that is a preference and not a rule. Each side chooses for itself, and either can invite the other: a
+    TrustedSender can invite the Host, or the Host's agent, to its own. Proposed for the dictionary, to approve first: a preference `orientation`
+    (live, own-pace, both, none) and an action to invite the other side. To settle:
+    - An agent that attends says that it is one and for whom, and agrees to nothing there: agreements are asked for as requests, and a person answers.
+    - `wantsTrustedSender` in `trustedsender-onboarding.src.schema.json` is where "both directions" starts. That form is a draft with no page.
+    - Its questions about CAPTCHAs and a DPA read as a test to pass. Turn each into an offer with something in it for them: "our agent signs every request,
+      so you know that it is us. Would you accept that instead of a CAPTCHA?" (the signature agreement, 90).
+    - `willSignDpa` asks for a DPA that promises not to block agents. A DPA is about personal data, so that promise belongs in the signature agreement, and
+      the DPA stays a question of its own.
+    - "Compliance is bi-directional" (maintainer): what each side asks of the other applies to itself too. Say it as a promise the Host keeps first.
+    - What applies between registering and finishing Orientation (maintainer, the happy path): their address is recognized from the day that they confirm
+      it, what they have not chosen stays "not a yes", and nothing that needs an agreement starts until there is one. So Orientation is an offer and never a
+      gate, and somebody who never finishes it loses nothing. Checked: the first is so under the `open` admission policy, which is the default and
+      the only one built. Three limits to say aloud: recognized means that mail which is really
+      theirs gets in, and mail sent by a service that signs with its own domain is held even so (67). It counts for the
+      contact's address, which the form confirms, and there is no way yet to confirm another, such as the one that a newsletter or an invoice comes
+      from: that belongs early in Orientation (107). And "not a yes" has one exception, by an
+      earlier decision: `message-notices` is sent until they say no, because it protects them.
+112. **The dictionary is written for its makers** (maintainer, 2026-12-31). `worksheet.md`, made by `worksheet.py` with `general-unsubscribe.values.csv`, was meant as
+    the readable view, and nobody kept it up. Built: `dictpatch.py` makes it again with every dictionary change, and a test fails if it is out of date. Left:
+    - It shows the meta tags and the placeholders of a page, and nothing else. A reader who asks what can happen, what can be asked for and what can be
+      chosen (events, actions, preferences, the glossary) has no readable view. It could be made from the dictionary in the same way, with what the
+      code really does beside each (`coverage.py`), so that no table is kept by hand, the one in the README of `config/` included (110).
+    - The `x-artifact` in the values file is in no other file of the repository, so the lines to paste would trace a page to nothing.
+113. **Only a person accepts an agreement, on either side** (maintainer, 2026-12-31). Built, not deployed: `RequestDesk.answer` refuses an agent
+    (`person_needed`), which can still propose one and say that it has one. To decide: whether an agent may end an agreement, and whether a TrustedSender's
+    agent may set `agents-read-body` and `phi-to-baa-holders` to yes for it, where for the Host only a person sets preferences. It can do both today.
+114. **Stop words hold back what goes out, too** (maintainer, 2026-12-31). Built, not deployed: `stops.py` looks at what somebody wrote in a message, with the
+    list that incoming mail is checked with, and keeps the whole message in `held_mail.py` until a person of the Host's lets it go (`ReleaseMessage` with its
+    `SendWithheld`) or drops it (`held_mail.py drop`). After 14 days nobody can let it go. The wording of a template is not searched, or a stop word could
+    stop the message that confirms an address and lock somebody out. Left:
+    - It cannot see what the Host sends with its own mail program. That takes a rule at its mail provider.
+    - Nothing that is deployed sends anything but templates, so nothing would be held there. Whatever sends free text needs `stop_words` and `held`, may write to
+      `held-out/*` in `PolicyBucket`, and has to call `HeldMail.deliver`, which sends what was let go.
+    - Health information may go out without waiting to whoever holds a business associate agreement (maintainer). `ProposeAgreement` has a `kind`, and
+      `RequestDesk.agreement_in_force` says whether a `baa` is in force, a person of each side having agreed. Only words below `[health]` in the list count, every
+      recipient has to be the confirmed address of a holder, and they have to have chosen `phi-to-baa-holders`. `X-Agreement` is on every message to one holder
+      alone. It is not proof and not a secret, and says nothing about the content. Whatever sends needs `preferences` and `agreements` for this.
+      Whether two recorded answers are a signed BAA is a question for the Host's lawyer. Left: no event says that something went out because of a BAA; the
+      kind of an agreement is not on any screen yet; and nothing keeps the signed document (the private folder has a place for it).
+    - Dropping one is kept with it and not logged: there is no event for it.
+    - It does not look at the names of the people that it goes to.
+115. **READMEs, written in another chat** (maintainer, 2026-12-31). Checked against the code; what was wrong went back to the maintainer. When they are added:
+    - `AGENTS.md` points to parts of READMEs that will not be there: "Status" and "Rules that hold it together" in `README.md`, "Sets" in that of
+      `code/data-dictionary`, and `acceptance-standards.md` to the gate's. Move what still counts, or take the pointer out.
+    - The links between them have the names of drafts (`README-code.md`), and have to become paths.
+    - A test could check that every file, folder, route and preference that a README names exists.
+116. **The Host is told that something waits** (maintainer, 2026-12-31). Built, not deployed: `host_notice.py`, in the hourly function of the registration stack
+    (new parameter `OwnerEntityId`, which `registration_setup.py` fills in). One email a day at most, with numbers and nothing else: requests that wait for the
+    Host, outgoing mail that a stop word holds (114), and mail from TrustedSenders that somebody has to look at. Again after a week if something still waits.
+    Left: no switch to turn it off; and the function may now read requests, their text included, to count them.
 
 ## API, authentication and policy
 

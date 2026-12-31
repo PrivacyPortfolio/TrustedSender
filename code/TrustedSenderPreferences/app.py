@@ -34,6 +34,7 @@ import carry_out
 import classify_routes
 import complaints
 import event_actions
+import held_mail
 import limit_routes
 import limits
 import message_routes
@@ -76,12 +77,13 @@ def build_deps(*, ddb, s3, events_table: str, state_table: str, bucket: str, dic
         items = DynamoItems(ddb, requests_table)                       # the classify step has to note its decisions in the same table
         lists = carry_out.AddressLists(service, heads, specs, owner, registry)
         states = message_state.MessageStates(items)
-        releases = carry_out.Releases(service, events, states, owner, system)
+        held = held_mail.HeldMail(items, s3, bucket, kms_key_id, clock or (lambda: time.time_ns() // 1_000_000))
+        releases = carry_out.Releases(service, events, states, owner, system, held)
         directory = registry or (Directory(DynamoItems(ddb, registry_table)) if registry_table else None)
         kept = preferences.Preferences(service, items, dictionary, owner, directory, **({"clock_ms": clock} if clock else {}))
         limited = limits.Limits(service, items, owner, system, intermediaries, directory)
         clients, now = DynamoClientStore(ddb, state_table), clock or (lambda: time.time_ns() // 1_000_000)
-        mail = messages.Messages(service, events, states, owner, Directory(registry.items) if registry else directory, s3=s3, clients=clients, system=system, clock_ms=now)
+        mail = messages.Messages(service, events, states, owner, Directory(registry.items) if registry else directory, s3=s3, clients=clients, system=system, clock_ms=now, held=held)
         desk = request_desk.RequestDesk(service, items, owner, system, dictionary["requests"]["statuses"],
                                         decider=decider,
                                         registry=directory, carriers={a: c for c in (lists, releases) for a in c.ACTIONS}, limits=limited,

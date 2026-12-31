@@ -68,6 +68,15 @@ class Caller:
     may_write: bool
 
 
+def _person_only(carrier, params) -> bool:
+    asks = getattr(carrier, "person_only", None)
+    return bool(asks and asks(params))
+
+
+def _ms(moment: str) -> int:
+    return int(datetime.datetime.fromisoformat(moment.replace("Z", "+00:00")).timestamp() * 1000)
+
+
 def _iso(ms: int) -> str:
     return datetime.datetime.fromtimestamp(ms / 1000, tz=datetime.timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
@@ -151,7 +160,7 @@ class RequestDesk:
                 self._take_effect(logged["event_id"], row)
             return self._view(caller, logged["event_id"])
 
-        answer = self._first_answer(caller, action, other, workflow_id)
+        answer = self._first_answer(caller, action, params, other, workflow_id)
         asked = "counterparty" if other and caller.side in ("owner", "helper") else "owner"
         due = None if self._instructs(caller.side, action) else self._days.get(action)      # nobody has to answer
         evidence = {"kind": action, "direction": "from-owner" if caller.side in ("owner", "helper") else "to-owner", "channel": "api",
@@ -159,6 +168,8 @@ class RequestDesk:
                         answer.decision, "counterparty" if asked == "counterparty" else "nobody")}
         if action == "FileComplaint":
             evidence["reason"] = params["complaint"]                   # one of the schema's fixed values
+        if action == "ProposeAgreement":
+            evidence["reason"] = params.get("kind", "other")
         if about:
             evidence["sourceEventId"] = about["event_id"]
         if due:
@@ -235,7 +246,7 @@ class RequestDesk:
         except KeyError:
             raise Refused(404, "unknown_trusted_sender", "no such trusted-sender-id") from None
 
-    def _first_answer(self, caller, action, other, workflow_id):
+    def _first_answer(self, caller, action, params, other, workflow_id):
         if caller.side == "owner":
             return permissions.Answer(permissions.YES, "owner")
         if self._instructs(caller.side, action):
@@ -245,19 +256,20 @@ class RequestDesk:
         if caller.side in ("recipient", "counterparty") or (self._complains(action) and other is None):    # whoever complains, the owner decides
             return permissions.Answer(permissions.ASK, "asks-the-owner")
         if caller.principal.actor_type != "agent":                     # a person with a lesser role
-            return self._unless_it_needs_more(caller, action) or permissions.Default().decide(permissions.Ask(caller.principal.entity_id, self._owner, action, other, workflow_id))
-        return self._unless_it_needs_more(caller, action) or self._decider.decide(permissions.Ask(caller.principal.entity_id, self._owner, action, other, workflow_id))
+            return self._unless_it_needs_more(caller, action, params) or permissions.Default().decide(permissions.Ask(caller.principal.entity_id, self._owner, action, other, workflow_id))
+        return self._unless_it_needs_more(caller, action, params) or self._decider.decide(permissions.Ask(caller.principal.entity_id, self._owner, action, other, workflow_id))
 
     def _authorized(self, caller, row):
         """May this agent decide this request for the owner?"""
         carrier = self._carriers.get(row["action"])
         return bool(carrier) and caller.side == "helper" and caller.principal.entity_id != row["asker"] and (
-            carrier.needs in self._svc.held_decisions(caller.principal, self._owner))
+            carrier.needs in self._svc.held_decisions(caller.principal, self._owner)) and not _person_only(carrier, json.loads(row["parameters"]))
 
-    def _unless_it_needs_more(self, caller, action):
+    def _unless_it_needs_more(self, caller, action, params):
         """A yes lets nobody do what their role does not allow, so an action that this caller could not carry out goes to the owner."""
         carrier = self._carriers.get(action)
-        if carrier and carrier.needs not in self._svc.held_decisions(caller.principal, self._owner):
+        if carrier and (carrier.needs not in self._svc.held_decisions(caller.principal, self._owner) or (
+                caller.principal.actor_type != "human" and _person_only(carrier, params))):
             return permissions.Answer(permissions.ASK, "needs-the-owner")
         return None
 
@@ -295,6 +307,25 @@ class RequestDesk:
                 self._step(request_id, row, "withdrawn", "nobody", "counterparty")
             self._limits.lift(request_id, identifier)
 
+    # ------------------------------------------------------------------ agreements
+    def agreement_in_force(self, entity: str, kind: str):
+        """The request-id of the newest agreement of this kind (requests.agreementKinds) with this TrustedSender that is in force, or None. A person of each side
+        has to have agreed: whoever accepts one is a person, and one that their agent proposed on its own does not count, nor one of the Host's agents
+        that went out without the Host's word."""
+        for request_id in sorted((r["sk"].split("#", 1)[1] for r in self._items.query(f"PARTY#{entity}", "REQ#")), reverse=True):
+            row = self._items.get(f"REQ#{request_id}", "-")
+            if not row or row["action"] != "ProposeAgreement" or json.loads(row["parameters"]).get("kind", "other") != kind:
+                continue
+            steps = self._steps(request_id)
+            if not steps or steps[-1]["status"] != "accepted" or steps[-1]["by"] not in ("owner", "counterparty"):
+                continue
+            if row.get("by_agent") is not False and not (row["side"] == "helper" and any(s["by"] == "owner" for s in steps)):
+                continue
+            until = steps[-1].get("valid_until")
+            if until is None or _ms(until) > self._clock():
+                return request_id
+        return None
+
     # ------------------------------------------------------------------ carrying out
     @staticmethod
     def _carried(do, *args):
@@ -314,6 +345,7 @@ class RequestDesk:
         request_id, ev = logged["event_id"], logged["evidence"]
         row = {"action": body["action"], "parameters": json.dumps(body.get("parameters", {}), ensure_ascii=False), "obo": body.get("obo"),
                "digest": digest, "side": caller.side, "party": caller.party, "asker": caller.principal.entity_id,
+               "by_agent": caller.principal.actor_type != "human",
                "other": other, "to": body.get("to"), "asked": "counterparty" if other else "owner",
                # waiting on nobody means that an answer was to follow at once; until it is stored, the owner has it
                "waiting_on": "owner" if ev["waitingOn"] == "nobody" else ev["waitingOn"],
@@ -346,6 +378,8 @@ class RequestDesk:
             allowed = (caller.side == "owner" or self._authorized(caller, row)) if asked == "owner" else caller.party == row.get("other")
         if not allowed:
             raise Refused(403, "not_yours_to_answer", "the side that was asked decides; the side that asked can only withdraw")
+        if row["action"] == "ProposeAgreement" and status in ("accepted", "done") and caller.principal.actor_type != "human":
+            raise Refused(403, "person_needed", "an agent can propose an agreement, and only a person accepts one")          # on either side (maintainer)
         instruction = self._instructs(row["side"], row["action"])
         if instruction and status != "withdrawn":
             raise Refused(409, "not_a_question", "a TrustedSender's limit on reaching them is an instruction: it is in force until they withdraw it")

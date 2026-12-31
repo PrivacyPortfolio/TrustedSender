@@ -308,6 +308,66 @@ class Answering(unittest.TestCase):
         self.assertEqual(self.w.answer("owner", rid, "withdrawn").status, 403)
         self.assertEqual(self.w.answer("owner", rid, "accepted", validUntil="2027-12-31T00:00:00Z").status, 400)
 
+    def test_only_a_person_accepts_an_agreement_on_either_side(self):
+        w, theirs = self.w, self.w.client()
+        w.reps.add(theirs, w.sender, "manager", s.NOW - 1)
+        agent = (theirs, "agent", w.sender)
+        offered = w.ask("owner", "ProposeAgreement", to=w.ts, terms="x").body["requestId"]
+        for status in ("accepted", "done"):
+            r = w.answer(agent, offered, status)
+            self.assertEqual((r.status, r.body["code"]), (403, "person_needed"), status)
+        self.assertEqual(w.get("sender", offered).body["status"], "open")
+        self.assertEqual(w.answer(agent, offered, "acknowledged").status, 200)                  # it can say that it has it
+        self.assertEqual(w.answer("sender", offered, "accepted").body["status"], "accepted")
+        proposed = w.ask(agent, "ProposeAgreement", terms="x")
+        self.assertEqual(proposed.status, 202)
+        self.assertEqual(w.answer("helper", proposed.body["requestId"], "accepted").status, 403)
+        self.assertEqual(w.answer("owner", proposed.body["requestId"], "accepted").body["status"], "accepted")
+        task = w.ask("owner", "RequestTask", to=w.ts, task="x").body["requestId"]
+        self.assertEqual(w.answer(agent, task, "accepted").body["status"], "accepted")          # what is no agreement stays as it was
+
+    def test_which_agreement_is_in_force_and_that_a_person_of_each_side_agreed(self):
+        w, theirs = self.w, self.w.client()
+        w.reps.add(theirs, w.sender, "manager", s.NOW - 1)
+        agent, force = (theirs, "agent", w.sender), lambda kind="baa", who=None: w.desk.agreement_in_force(who or w.sender, kind)
+        self.assertIsNone(force())
+        rid = w.ask("owner", "ProposeAgreement", to=w.ts, terms="x", kind="baa").body["requestId"]
+        self.assertIsNone(force(), "only proposed")
+        w.answer("sender", rid, "accepted")
+        self.assertEqual((force(), force("dpa"), force("other"), force(who=w.sender2)), (rid, None, None, None))
+        self.assertEqual(w.events("RequestRecorded")[-1]["evidence"]["reason"], "baa")
+        w.answer("sender", rid, "withdrawn")
+        self.assertIsNone(force(), "either side can end it")
+        by_agent = w.ask(agent, "ProposeAgreement", terms="x", kind="baa").body["requestId"]
+        w.answer("owner", by_agent, "accepted")
+        self.assertIsNone(force(), "nobody on their side has agreed, only their agent")
+        until = w.ask("sender", "ProposeAgreement", terms="x", kind="baa").body["requestId"]
+        w.answer("owner", until, "accepted", validUntil=request_desk._iso(w.clock.ms + 60_000))
+        self.assertEqual(force(), until)
+        w.clock.ms += 60_000
+        self.assertIsNone(force(), "it ran out")
+        plain = w.ask("sender", "ProposeAgreement", terms="this is a BAA").body["requestId"]
+        w.answer("owner", plain, "accepted")
+        self.assertEqual((force(), force("other")), (None, plain), "what the terms say is not what kind it is")
+        self.assertEqual(w.ask("sender", "ProposeAgreement", terms="x", kind="hipaa").status, 400)
+
+    def test_what_a_helper_proposes_counts_once_the_owner_let_it_go(self):
+        w = self.w
+        rid = w.ask("helper", "ProposeAgreement", to=w.ts, terms="x", kind="baa").body["requestId"]
+        w.answer("owner", rid, "accepted")
+        self.assertIsNone(w.desk.agreement_in_force(w.sender, "baa"))
+        w.answer("sender", rid, "accepted")
+        self.assertEqual(w.desk.agreement_in_force(w.sender, "baa"), rid)
+
+        class Yes:
+            def decide(self, ask):
+                return request_desk.permissions.Answer(request_desk.permissions.YES, "rule:x")
+        w.answer("sender", rid, "withdrawn")
+        w.desk._decider = Yes()
+        rid = w.ask("helper", "ProposeAgreement", to=w.ts, terms="x", kind="baa").body["requestId"]
+        w.answer("sender", rid, "accepted")
+        self.assertIsNone(w.desk.agreement_in_force(w.sender, "baa"), "no person of the Host's agreed to that one")
+
     def test_impossible_answers(self):
         rid = self.w.ask("sender", "RequestTask", task="x").body["requestId"]
         for body in ({}, {"status": "maybe"}, {"status": "accepted", "note": "x"}, {"status": "refused", "reason": 5},

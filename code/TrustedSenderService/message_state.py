@@ -9,7 +9,7 @@ SENDER#<that hash>, so that it counts for all mail from the address. If it ends,
 block. A person can open the address again (address_list.py), not the message. For a TrustedSender in good standing it is put with the message alone: their address is never held or closed.
 
 MAIL#<entity> -> the EmailReceived event-ids of the messages sent from a TrustedSender's address, for messages.py. NOTICE -> an entity, if something was held
-that it has to hear of (notices.py).
+that it has to hear of (notices.py). LOOK -> the messages of theirs that the Host has to look at (host_notice.py).
 
 now() is one of
   allow | hold | block | restrict     the latest decision; hold also while a phishing complaint that counts for
@@ -81,6 +81,14 @@ class MessageStates:
         row = self._items.get("NOTICE", entity)
         if not row or row["decision"] < decision_id:                   # an event-id begins with its time: an older one is no news
             self._items.put(("NOTICE", entity, {"decision": decision_id}))
+
+    def look_at(self, received_id: str) -> None:
+        """A message from a TrustedSender that a person of the Host's has to look at: host_notice.py."""
+        self._items.put(("LOOK", received_id, {}))
+
+    def to_look_at(self) -> list[str]:
+        """Every one there ever was: ask looks() and now() about each."""
+        return [row["sk"] for row in self._items.query("LOOK", "0")]
 
     def mail_of(self, entity: str, before: str | None, limit: int) -> list[str]:
         """Newest first: an event-id begins with its time."""

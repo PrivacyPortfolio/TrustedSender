@@ -1,6 +1,8 @@
 # AGENTS.md
 
-For AI agents reading or changing this repository. Curated by Claude at the maintainer's request.
+**Acting for somebody who was invited to become a TrustedSender, or is thinking about it? Read `INTERACTING.md`. This page is not for you.**
+
+For AI agents that read or change the code in this repository. Curated by Claude at the maintainer's request.
 Last reviewed: 2026-12-31.
 
 ## What this is
@@ -32,11 +34,11 @@ The dictionary lint reports 0 errors. Keep it that way, and do not silence the l
 |---|---|---|
 | `code/data-dictionary/` | Vocabulary, linter, manifests | Under review; change it only with a patch and `dictpatch.py`. No `-draft` versions |
 | `code/TrustedSenderService/` | Event processor, store, forwarder, publisher | Tested against mocks only |
-| `code/examples/` | Scenarios to copy: each folder is one, and its tests run with the checks | One so far, in memory |
+| `code/examples/` | Scenarios to copy: each folder is one, and its tests run with the checks | Ten, all in memory |
 | `code/TransFormeR/` | Renders forms from schemas; keeps versions of pages, forms and templates; drafts TrustedSender versions of them | Tested |
 | `code/EmailAnalysis/` | Mail intake, comparison, TLS audit | Partly tested; see `README.md`, Status |
 | `docs/acceptance-standards.md` | Ten checks the system must pass, each with a test and a status | Keep the status current when a test lands |
-| `code/TrustedSenderPreferences/` | OpenAPI contract and a handler | Contract only; the handler does not run |
+| `code/TrustedSenderPreferences/` | The API: OpenAPI contract, router and routes | Tested against mocks; an early version was deployed on 2026-12-28 |
 | `artifacts/` | Forms, pages, templates | Drafts |
 | `config/` | Vendor setup and conversion guides | AWS in progress; others mostly placeholders |
 
@@ -50,7 +52,7 @@ The dictionary lint reports 0 errors. Keep it that way, and do not silence the l
 - The caller's sign-in determines which datasets are bundled (maintainer). What the Host can configure and monitor about the relationship, a
   TrustedSender can too, for its own side, through the same endpoint; a form for people and an agent call the same one. Whose data comes back
   never depends on something typed into the request, except that the Host's side names the TrustedSender it asks about.
-- The repository names no Host: use `host.example` for a domain, `person@host.example` for a mailbox, and `trustedsender-` as the prefix of
+- The repository names no Host, except in the top `README.md` and `LICENSE`, which name PrivacyPortfolio (maintainer). Everywhere else use `host.example` for a domain, `person@host.example` for a mailbox, and `trustedsender-` as the prefix of
   a resource. A real value comes from the environment or a deploy parameter.
 - `x-endpoint`, `x-schema-ref` and `x-agent-card` are set by whoever generates an artifact, so it can be traced
   to an agent. They are not fixed values in this repository.

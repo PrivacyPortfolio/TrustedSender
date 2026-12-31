@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Make a readable worksheet from the data dictionary, in the layout of the original .md.
 
-  python worksheet.py dictionary_source.json --values my-page.values.csv --profile interaction-page
+  python worksheet.py dictionary.source.json --values general-unsubscribe.values.csv      (worksheet.md; dictpatch.py does this)
+  python worksheet.py dictionary.source.json --values my-page.values.csv --profile message -o my-page.md
 
 Type your values in the .values.csv file, then run again. The worksheet is overwritten every run;
 your values file is only ever created or added to, never rewritten."""

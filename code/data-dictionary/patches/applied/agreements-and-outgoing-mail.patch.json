@@ -1,0 +1,39 @@
+{
+  "$comment": "Stop words in outgoing mail, and which agreement is a BAA (approved by the maintainer, 2026-12-31).",
+  "events.SendWithheld.meaning": "A message, or its copy to one recipient, was not sent. to-identifier = the recipient, by internal id. reason = suppressed | preference | no-agreement | not-templated | unconfirmed-address | unregistered-address | limit | closed | stop-word. preference = the registration.preferences name, when reason is preference. closed = a phishing complaint closed the address. causeEventId = the event that explains it. It is a choice made before sending, never a delivery failure. stop-word = it has a word that the Host wants a person to look at first. For that reason, and for no-agreement and preference when health information was found in it, the whole message is kept, there is no to-identifier, and a person of the Host's can let it go. It never says which word.",
+  "events.MessageReleased.evidence": [
+    "emailReceivedEventId",
+    "classifiedEventId",
+    "requestEventId",
+    "reasonCode",
+    "withheldEventId"
+  ],
+  "events.MessageReleased.meaning": "A held message was let through. classifiedEventId = the MessageClassified it overrides, which is never edited. requestEventId = the request that led to it, if any. reasonCode = confirmed-by-sender when the TrustedSender whose address it was sent from said, signed in and in person, that it was theirs; the Entity acted for is then that TrustedSender. Absent when the owner's side decided: then it covers only mail addressed to the Entity acted for. Releasing is not delivering: MessageDelivered records whether the mailbox server took it. A message that was classified as ownerOnly stays closed to agents after it is released. withheldEventId = the SendWithheld of an outgoing message that a person let go; there is then no emailReceivedEventId.",
+  "actions.ReleaseMessage.description": "Let a held message through. event_id = its EmailReceived event. A TrustedSender can use it for a held message sent from an address that it confirmed as its own. For an outgoing message that was held back, event_id = its SendWithheld event, and only a person of the Host's can let it go.",
+  "actions.ProposeAgreement.params": [
+    "terms",
+    "kind"
+  ],
+  "actions.ProposeAgreement.description": "Propose an agreement to the other side. kind = a requests.agreementKinds value; without it, other. An agent can propose one, and only a person accepts one.",
+  "requests.agreementKinds": {
+    "baa": {
+      "meaning": "a business associate agreement: health information may be sent to whoever holds it, if they also chose so (phi-to-baa-holders)"
+    },
+    "dpa": {
+      "meaning": "a data processing agreement: how personal data may be used"
+    },
+    "signature": {
+      "meaning": "each side accepts an agent's signature in place of codes and CAPTCHAs, for named actions"
+    },
+    "other": {
+      "meaning": "any other"
+    }
+  },
+  "metaTags.tags.x-agreement": {
+    "profiles": [
+      "message"
+    ],
+    "format": "uuid",
+    "description": "The agreement in force between the sender and the one party that this message goes to: the event-id of the request in which it was made. Opaque, and only the two sides can look it up. It is on every message to them, so it says nothing about what is in one. It is never proof: whoever decides something asks the record and not the tag."
+  }
+}

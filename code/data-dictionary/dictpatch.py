@@ -9,8 +9,8 @@ A patch is an object of {"dotted.path": value}. Each value replaces what is at t
 dotted paths to take out.
 --apply also gives the dictionary its new version: MINOR, or MAJOR with --major. A leftover "-draft" is
 dropped instead, so 2.0.0-draft becomes 2.0.0. It runs check.py before and after. If the patch causes a new lint error or breaks a check that
-passed, the dictionary is put back. Otherwise it adds a changelog entry, regenerates generated-keys.json
-and the event contract, updates draft sets and moves the patch to patches/applied/.
+passed, the dictionary is put back. Otherwise it adds a changelog entry, regenerates generated-keys.json,
+worksheet.md and the event contract, updates draft sets and moves the patch to patches/applied/.
 """
 import glob
 import hashlib
@@ -61,6 +61,11 @@ def next_version(current, major):
         return current[: -len("-draft")]
     x, y, _ = (int(n) for n in current.split("."))
     return f"{x + 1}.0.0" if major else f"{x}.{y + 1}.0"
+
+
+def worksheet():
+    """worksheet.md, which a check compares with the dictionary."""
+    subprocess.run([sys.executable, "worksheet.py", "dictionary.source.json", "--values", "general-unsubscribe.values.csv"], cwd=HERE, capture_output=True, check=True)
 
 
 def regenerate():
@@ -129,10 +134,12 @@ def main(argv):
     content = text.replace("\n", "\r\n" if b"\r\n" in original else "\n").encode("utf-8")
     with open(source, "wb") as f:
         f.write(content)
+    worksheet()                                    # before the checks: with the old one, one of them fails and no patch would ever be merged
     after = failures()
     if after - before:
         with open(source, "wb") as f:
             f.write(original)
+        worksheet()
         print("refused, dictionary unchanged. It would cause:\n" + "\n".join(sorted(after - before)))
         return 1
     regenerate()

@@ -35,6 +35,7 @@ SIGNS_IN = ("registration-confirm", "sign-in")      # the pages that also need t
 SOURCES = {"RegistryTableName": ("api", 1, "RegistryTableName"), "RequestsTableName": ("api", 1, "RequestsTableName"), "AddressHashKeyArn": ("api", 1, "AddressHashKeyArn"),
            "AddressCopyKeyArn": ("api", 1, "AddressCopyKeyArn"), "EventsTableName": ("events", 1, "EventsTableName"),
            "SendStoreTableName": ("send_store", 1, "SendStoreTableName"), "SystemEntityId": ("archive", 0, "SystemEntityId"),
+           "OwnerEntityId": ("api", 0, "OwnerEntityId"),
            "CaptureAddress": ("capture", 0, "CaptureAddress"), "ConfigurationSetName": ("feedback", 0, "ConfigurationSetName")}
 
 

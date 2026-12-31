@@ -2,7 +2,11 @@
 # folder and change it there. Never put a real word in this one.
 #
 # One word or phrase on a line, in any case, with or without accents. Only whole words count: "test" does not find "contest".
+# Words about health stand below a line that says [health]. If other words follow them, put [other] in between. Only health words can go out to
+# somebody who has a business associate agreement (BAA) with you. Any other word always waits for you.
+#
 # A * at the end of a word stands for any ending: diagnos* finds diagnosis and diagnosed.
+[health]
 diagnos*
 prescription
 medication

@@ -73,11 +73,11 @@ def _known(payload, keys):
 class Unsubscribe:
     def __init__(self, registry, service, system_entity: str, send=None, *, one_click_url="https://example.invalid/unsubscribe",
                  confirm_url="https://example.invalid/confirm", host=None, clock=lambda: datetime.now(timezone.utc),
-                 manifests=os.path.join(HERE, "..", "data-dictionary", "manifests"), limits=None, states=None):
+                 manifests=os.path.join(HERE, "..", "data-dictionary", "manifests"), limits=None, states=None, stop_words=None, held=None):
         """send(message): as for verification.py. Only universal() uses it. host: what the email says about the Host.
-        limits, states: as for stops.Stops, asked before anything is sent."""
+        limits, states, stop_words, held: as for stops.Stops, asked before anything is sent."""
         self.registry, self.items, self.service, self.system = registry, registry.items, service, system_entity
-        self.stops = stops.Stops(registry, service, system_entity, limits, states)
+        self.stops = stops.Stops(registry, service, system_entity, limits, states, stop_words, held)
         self._send, self._one_click, self._confirm = send, one_click_url, confirm_url
         self._host, self._clock, self._manifests, self._tokens = host, clock, manifests, _Tokens(self.items)
 
@@ -85,10 +85,10 @@ class Unsubscribe:
     def link(self, address: str, message_id: str) -> str:
         return f"{self._one_click}?token={ut.mint(self.registry.resolve_or_create(address), message_id, self._tokens, now=self._clock())}"
 
-    def send(self, adapter, request, *, region: str, program: bool = False, template: dict | None = None):
+    def send(self, adapter, request, *, region: str, program: bool = False, template: dict | None = None, filled: list | None = None):
         """Sends to those who may be sent to, and logs who was left out. None if that was everybody. A message to one person that is not
-        about the Program gets a one-click link. A message to several has none, because the link would not know who followed it."""
-        request = self.stops.allowed(request, program=program, template=template, channel=adapter.channel, vendor=adapter.vendor)
+        about the Program gets a one-click link. filled: as for stops.allowed. A message to several has none, because the link would not know who followed it."""
+        request = self.stops.allowed(request, program=program, template=template, filled=filled, channel=adapter.channel, vendor=adapter.vendor)
         if request is None:
             return None
         everyone = [*request.to, *request.cc, *request.bcc]
