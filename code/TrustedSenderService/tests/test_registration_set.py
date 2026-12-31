@@ -17,6 +17,7 @@ import message_state
 import registration_handler as rh
 import registration_intake as ri
 import registry as rg
+import sign_in_tickets
 import stops
 import test_registration_intake as base
 import transport_adapter as ta
@@ -87,7 +88,11 @@ class Registration(unittest.TestCase):
                 self.assertEqual(opened["sent"], [])                                       # a mail scanner that opens the link confirms nothing
                 self.assertNotIn("token", opened["address"])
                 pressed = browse(html=host_page("registration-confirm", "/registrations/confirm"), url=link, click="#go", answer={"status": 200, "body": "{}"})
-                self.assertEqual(confirm_handler.handle(post(pressed["sent"][0]["body"]), self.checks, SITE)["statusCode"], 200)
+                answer = confirm_handler.handle(post(pressed["sent"][0]["body"]), self.checks, SITE)
+                self.assertEqual(answer["statusCode"], 200)
+                whose = sign_in_tickets.Tickets(self.registry.items, lambda: self.checks.clock().timestamp()).whose(json.loads(answer["body"])["signIn"])
+                self.assertEqual(self.registry.submission_of(whose)["trusted_sender_id"], whose)
+                self.assertIn(whose, self.registry.registrations_of(values["contactEmail"]))
                 self.assertEqual(self.registry.lookup(values["contactEmail"]).sender_class, "TrustedSender")
                 shown = re.search(r'name="x-artifact" content="([^"]+)"', host_page("registration-confirm", "/registrations/confirm")).group(1)
                 log = [e for e in self.store._events.values()][-3:]

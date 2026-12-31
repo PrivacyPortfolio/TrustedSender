@@ -525,7 +525,9 @@ the owner.
       own key, approved by that person, who can widen it up to what they have. Never `policy:write` or `classify:run`. Access follows the
       registration: none while pending, reading and asking while suspended, none once it ended. A lost sign-in is given again through the
       registered address, after which addresses and agents cannot be changed for three days. Losing it never affects mail. Built: the
-      dictionary (8.7.0), so that they see who read what and who can sign in.
+      dictionary (8.7.0), so that they see who read what and who can sign in, and the server's side of the passkey (`sign_in.py`,
+      `SignInFunction`), tried with a made-up device only. The confirmation hands the page a ticket that no page uses yet. To deploy: `--site`
+      in `api_parameters.py`. A registration that ends stops new sign-ins; a token given before lasts up to ten minutes more.
 
 ## API, authentication and policy
 

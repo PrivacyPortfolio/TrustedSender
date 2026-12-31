@@ -173,6 +173,108 @@ paths:
           description: invalid_request, unsupported_grant_type or invalid_scope
         "401":
           description: invalid_client
+  /sign-in/setup/start:
+    post:
+      operationId: startSignInSetup
+      summary: Begin to set up a passkey
+      description: >
+        For a TrustedSender in person, right after confirming the registered address. Not while there is already a passkey.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ticket]
+              properties:
+                ticket: {type: string, description: From confirming the registered address. It works once.}
+      responses:
+        "200":
+          description: The options for navigator.credentials.create.
+          content:
+            application/json:
+              schema: {type: object}
+        "400": {description: invalid_request}
+        "401": {description: "sign_in_failed, whatever the reason"}
+        "503": {description: sign_in_unavailable}
+
+  /sign-in/setup/finish:
+    post:
+      operationId: finishSignInSetup
+      summary: Keep the new passkey
+      description: >
+        Logged as ClientChanged in the TrustedSender's activity.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ticket, credential]
+              properties:
+                ticket: {type: string, description: From confirming the registered address. It works once.}
+                credential: {type: object, description: What navigator.credentials gives back as JSON.}
+      responses:
+        "200":
+          description: ok is true.
+          content:
+            application/json:
+              schema: {type: object}
+        "400": {description: invalid_request}
+        "401": {description: "sign_in_failed, whatever the reason"}
+        "503": {description: sign_in_unavailable}
+
+  /sign-in/start:
+    post:
+      operationId: startSignIn
+      summary: Begin to sign in
+      description: >
+        A challenge for five minutes. It works once.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        "200":
+          description: The options for navigator.credentials.get.
+          content:
+            application/json:
+              schema: {type: object}
+        "400": {description: invalid_request}
+        "401": {description: "sign_in_failed, whatever the reason"}
+        "503": {description: sign_in_unavailable}
+
+  /sign-in/finish:
+    post:
+      operationId: finishSignIn
+      summary: Sign in
+      description: >
+        The token gives access to the caller's own side, with the scopes preferences:read and preferences:write.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [credential]
+              properties:
+                credential: {type: object, description: What navigator.credentials gives back as JSON.}
+      responses:
+        "200":
+          description: The same answer as from /oauth/token.
+          content:
+            application/json:
+              schema: {type: object}
+        "400": {description: invalid_request}
+        "401": {description: "sign_in_failed, whatever the reason"}
+        "503": {description: sign_in_unavailable}
+
   /trusted-sender/action:
     post:
       operationId: submitAction

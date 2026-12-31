@@ -11,6 +11,7 @@ The file holds internal ids and no secrets. build/ is not committed."""
 import argparse
 import json
 import os
+import re
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -60,6 +61,7 @@ def main(argv=None, session=None) -> int:
     ap.add_argument("--stack", required=True)
     ap.add_argument("--events-stack", required=True)
     ap.add_argument("--archive-stack", required=True)
+    ap.add_argument("--site", help="where TrustedSenders sign in, for example https://www.host.example")
     ap.add_argument("--region", default="us-east-1")
     ap.add_argument("--out", default=os.path.join(HERE, "build", "api-parameters.json"))
     args = ap.parse_args(argv)
@@ -70,7 +72,12 @@ def main(argv=None, session=None) -> int:
     if os.path.exists(args.out):
         with open(args.out, encoding="utf-8") as f:
             before = dict(line.split("=", 1) for line in json.load(f))
+    if args.site and not re.fullmatch(r"https://[a-z0-9.-]+", args.site):
+        raise SystemExit("--site is the https address of your site without a path, for example https://www.host.example")
     params, todo = work_out(session.client("cloudformation"), session.client("kms"), args.stack, args.events_stack, args.archive_stack, before)
+    if args.site and params.get("SiteOrigin") != args.site:
+        todo = "Deploy once more with this file. Then it is ready." if todo.startswith("Nothing") else todo
+        params = {**params, "SiteOrigin": args.site}
     os.makedirs(os.path.dirname(args.out), exist_ok=True)
     with open(args.out, "w", encoding="utf-8", newline="\n") as f:
         json.dump([f"{k}={v}" for k, v in sorted(params.items())], f, indent=1)

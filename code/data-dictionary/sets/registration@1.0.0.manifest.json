@@ -51,8 +51,8 @@
     "verification": {
       "version": "1.0.0",
       "path": "code/TrustedSenderService/verification.py",
-      "artifact_id": "01a2c8e9-8522-7246-b2ed-1fcaa6614e14",
-      "sha256": "adbf683fdad761a70ab0420f7fb8b17d1376a3c1f701bb55a47d1f9bb633f7d1"
+      "artifact_id": "01a2cb83-6c7d-7c59-aa05-aecf6380cce5",
+      "sha256": "d6e035f19353e9ecdc77c2ea1aeec34d36f666c7960ef9c94a66e22d4af296b8"
     },
     "confirmPage": {
       "version": "1.0.0",
@@ -64,8 +64,8 @@
     "confirmHandler": {
       "version": "1.0.0",
       "path": "code/TrustedSenderService/confirm_handler.py",
-      "artifact_id": "01a2c8e9-8523-7f26-9f6a-0458963d94c7",
-      "sha256": "38607bcafec19b7d0e6186a8dfe39d5bfa87aa094c0473eb9c084fe0655122f8"
+      "artifact_id": "01a2cb83-6c7e-7e28-a150-86005024d490",
+      "sha256": "70f575aaf5eb6a8d2322b62c1146ace443181d170fe9d3629c756ee12025875d"
     },
     "backupHandler": {
       "version": "1.0.0",

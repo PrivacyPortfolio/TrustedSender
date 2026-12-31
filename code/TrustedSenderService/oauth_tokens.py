@@ -108,10 +108,12 @@ class TokenService:
         assertion = params.get("client_assertion", "")
         if params.get("client_assertion_type") != CLIENT_ASSERTION_TYPE or not assertion:
             raise OAuthError("invalid_request", "client_assertion is required")
-        client, claims = self._authenticate(assertion)
+        client, _ = self._authenticate(assertion)
+        return self.grant(client, set(params.get("scope", "").split()))
 
+    def grant(self, client, asked=frozenset()) -> dict:
+        """A token for a client that has just proved who it is: here with its key, in sign_in.py with a passkey."""
         granted = set(client.scopes)
-        asked = set(params.get("scope", "").split())
         if asked - granted:
             raise OAuthError("invalid_scope")
         scopes = sorted(asked or granted)

@@ -5,6 +5,7 @@ the stream event is built by hand from the stored item. Skips without boto3 and 
 import importlib.util
 import json
 import os
+import re
 import subprocess
 import sys
 import unittest
@@ -30,6 +31,7 @@ if boto3 is not None:
     import oauth_clients
     import policy_adapter as pa
     import representation_store as rs
+    import sign_in
     import support as s
     from test_mailmanager_policy_adapter import CFG, FakeMM, client_error
 
@@ -197,7 +199,7 @@ class TemplateAgreesWithCodeTests(unittest.TestCase):
             alone = f.read()
         self.assertNotIn("  EventsTable:\n", self.text)
         self.assertIn('  EventsTableName:\n    Type: String\n    AllowedPattern', self.text)      # no default: it must be given
-        self.assertEqual(self.text.count("EVENTS_TABLE: !Ref EventsTableName\n"), 2)
+        self.assertEqual(self.text.count("EVENTS_TABLE: !Ref EventsTableName\n"), 3)
         for output, use in (("EventsTableName", "EventsTableName"), ("EventsStreamArn", "EventsTableStreamArn")):
             self.assertIn(f"  {output}: ", alone)
             self.assertIn(f"  {use}:\n    Type: String", self.text)
@@ -210,7 +212,7 @@ class TemplateAgreesWithCodeTests(unittest.TestCase):
     def test_the_package_command_can_find_every_functions_code(self):
         """`aws cloudformation package` uploads the CodeUri of a function, and leaves one in Globals alone."""
         self.assertNotIn("CodeUri", self.text[self.text.index("\nGlobals:"):self.text.index("\nConditions:")])
-        for name in ("ApiFunction", "TokenFunction", "AuthorizerFunction", "ApplierFunction"):
+        for name in ("ApiFunction", "TokenFunction", "SignInFunction", "AuthorizerFunction", "ApplierFunction"):
             self.assertIn("\n      CodeUri: build/lambda ", self._function(name), name)
 
     def test_the_api_function_answers_every_route(self):
@@ -220,7 +222,27 @@ class TemplateAgreesWithCodeTests(unittest.TestCase):
         self.assertNotIn("Path:", events)
         self.assertNotIn("Method:", events)
         self.assertNotIn("Authorizer: NONE", events)
-        self.assertEqual(self.text.count("Authorizer: NONE"), 1)                    # the token endpoint, and nothing else
+        self.assertEqual([(m, f) for f in ("TokenFunction", "SignInFunction") for m in re.findall(r"Path: (\S+)\n.*\n +Auth: \{Authorizer: NONE\}", self._function(f))],
+                         [("/oauth/token", "TokenFunction"), *((p, "SignInFunction") for p in sign_in.ROUTES), ("/{proxy+}", "SignInFunction")])
+        self.assertIn("Path: /{proxy+}\n            Method: OPTIONS\n", self.text)
+        self.assertEqual(self.text.count("Authorizer: NONE"), 6)                    # where a sign-in begins, and nothing else
+
+    def test_the_sign_in_function_reaches_no_role_no_address_and_no_policy(self):
+        part = self._function("SignInFunction")
+        self.assertEqual(re.findall(r'LeadingKeys": (\[.+?\])', part), ['["client#*", "challenge#*"]', '["TS#*", "ENT#*", "SIGNIN#*"]', '["SIGNIN#*"]'])
+        self.assertEqual(part.count("Resource: !GetAtt StateTable.Arn") + part.count("Resource: !GetAtt RegistryTable.Arn"), 3)
+        for word in ("AddressCopyKey", "AddressHashKey", "PolicyBucket", "RequestsTable", "DeleteItem", "UpdateItem", "Scan", "Query"):
+            self.assertNotIn(word, part)
+        source = open(sign_in.__file__, encoding="utf-8").read() + open(os.path.join(ROOT, "code", "TrustedSenderService", "oauth_clients.py"), encoding="utf-8").read()
+        wanted = set(re.findall(r'env(?:\.get\(|\[)"([A-Z_]+)"', source)) - {"DICTIONARY_PATH"}
+        self.assertEqual(set(re.findall(r"^          ([A-Z_]+):", part, re.M)), wanted)
+        for route in sign_in.ROUTES:
+            self.assertIn(f'"POST {route}": {{ThrottlingRateLimit: !Ref TokenRateLimit', self.text)
+
+    def test_only_the_hosts_site_may_call_from_a_browser(self):
+        cors = self.text.split("CorsConfiguration:")[1].split("AccessLogSettings")[0]
+        self.assertIn('AllowOrigins: [!If [HasSite, !Ref SiteOrigin, "https://no-site.invalid"]]', cors)
+        self.assertNotIn("*", cors)
 
     def test_the_api_function_can_keep_requests_and_cannot_change_or_delete_them(self):
         api = self._function("ApiFunction")
@@ -313,7 +335,7 @@ class TemplateAgreesWithCodeTests(unittest.TestCase):
         packager = _load_packager()
         listed = {name for names in packager.MODULES.values() for name in names}
         code = ("import sys, os; sys.path[:0] = sys.argv[1:]\n"
-                "import app, authorizer, oauth_tokens, applier_app\n"
+                "import app, authorizer, oauth_tokens, sign_in, applier_app\n"
                 "import json; print(json.dumps(sorted(m for m, v in sys.modules.items() if getattr(v, '__file__', None)"
                 " and os.path.dirname(os.path.abspath(v.__file__)) in [os.path.abspath(a) for a in sys.argv[1:]])))")
         out = subprocess.run([sys.executable, "-c", code, *packager.MODULES], capture_output=True, text=True, check=False)
