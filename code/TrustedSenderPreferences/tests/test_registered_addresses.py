@@ -31,7 +31,7 @@ class World(base.Desk):
 
     def read(self, who, **query):
         r = self.req(who, "GET", PATH, query=query)
-        return [a["address"] for a in r.body["addresses"]] if r.status == 200 else (r.status, r.body["code"])
+        return sorted((a["address"] for a in r.body["addresses"]), key=str) if r.status == 200 else (r.status, r.body["code"])
 
 
 class Reading(unittest.TestCase):
@@ -42,9 +42,15 @@ class Reading(unittest.TestCase):
         self.assertEqual(self.w.read("sender"), [OWN, MAILER])
         self.assertEqual(self.w.read("sender2"), [MAILER])
         for who in ("owner", "helper"):
-            self.assertEqual(self.w.read(who, trusted_sender=self.w.ts), [OWN, MAILER, GUESS])
+            self.assertEqual(self.w.read(who, trusted_sender=self.w.ts), [OWN, GUESS, MAILER])
             self.assertEqual(self.w.read(who), (400, "invalid_request"))
             self.assertEqual(self.w.read(who, trusted_sender="A" * len(self.w.ts))[0], 404)
+
+    def test_the_oldest_comes_first(self):
+        for day, address in ((2, "a@shop.example"), (1, "z@shop.example")):
+            self.w.registry.bind(address, self.w.ts2, added_by="contact", at=f"2026-01-0{day}T00:00:00.000000Z")
+        got = self.w.req("sender2", "GET", PATH).body["addresses"]
+        self.assertEqual([a["address"] for a in got], ["z@shop.example", "a@shop.example", MAILER])
 
     def test_a_trusted_sender_cannot_name_anybody_not_even_itself(self):
         for whose in (self.w.ts, self.w.ts2):
@@ -99,7 +105,7 @@ class Reading(unittest.TestCase):
         self.w.registry.bind("old@shop.example", self.w.ts, added_by="contact")
         self.w.registry.bind(OWN, self.w.ts, added_by="contact", use="reply-to")
         self.w.registry.seal = seal
-        self.assertEqual(self.w.read("sender"), [OWN, MAILER, None, OWN])
+        self.assertEqual(self.w.read("sender"), [None, OWN, OWN, MAILER])
 
     def test_a_deployment_without_it_says_so(self):
         self.w.deps.addresses = None
