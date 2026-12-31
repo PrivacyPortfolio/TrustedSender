@@ -308,6 +308,24 @@ class Answering(unittest.TestCase):
         self.assertEqual(self.w.answer("owner", rid, "withdrawn").status, 403)
         self.assertEqual(self.w.answer("owner", rid, "accepted", validUntil="2027-12-31T00:00:00Z").status, 400)
 
+    def test_only_a_person_accepts_an_agreement_on_either_side(self):
+        w, theirs = self.w, self.w.client()
+        w.reps.add(theirs, w.sender, "manager", s.NOW - 1)
+        agent = (theirs, "agent", w.sender)
+        offered = w.ask("owner", "ProposeAgreement", to=w.ts, terms="x").body["requestId"]
+        for status in ("accepted", "done"):
+            r = w.answer(agent, offered, status)
+            self.assertEqual((r.status, r.body["code"]), (403, "person_needed"), status)
+        self.assertEqual(w.get("sender", offered).body["status"], "open")
+        self.assertEqual(w.answer(agent, offered, "acknowledged").status, 200)                  # it can say that it has it
+        self.assertEqual(w.answer("sender", offered, "accepted").body["status"], "accepted")
+        proposed = w.ask(agent, "ProposeAgreement", terms="x")
+        self.assertEqual(proposed.status, 202)
+        self.assertEqual(w.answer("helper", proposed.body["requestId"], "accepted").status, 403)
+        self.assertEqual(w.answer("owner", proposed.body["requestId"], "accepted").body["status"], "accepted")
+        task = w.ask("owner", "RequestTask", to=w.ts, task="x").body["requestId"]
+        self.assertEqual(w.answer(agent, task, "accepted").body["status"], "accepted")          # what is no agreement stays as it was
+
     def test_impossible_answers(self):
         rid = self.w.ask("sender", "RequestTask", task="x").body["requestId"]
         for body in ({}, {"status": "maybe"}, {"status": "accepted", "note": "x"}, {"status": "refused", "reason": 5},

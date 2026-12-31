@@ -609,10 +609,9 @@ the owner.
       chosen (events, actions, preferences, the glossary) has no readable view. It could be made from the dictionary in the same way, with what the
       code really does beside each (`coverage.py`), so that no table is kept by hand, the one in the README of `config/` included (110).
     - The `x-artifact` in the values file is in no other file of the repository, so the lines to paste would trace a page to nothing.
-113. **A TrustedSender's agent can accept an agreement by itself** (found 2026-12-31). With `manage` it can answer a `ProposeAgreement` with yes, and end one, and
-    no person is asked. For the Host only a person answers. It can also set that TrustedSender's `agents-read-body` and `phi-to-baa-holders` to yes, where for
-    the Host only a person sets preferences. How to check: `RequestDesk.answer` with an agent that has the manager role for the TrustedSender. Proposed:
-    an agent may propose an agreement, and only a person accepts one, on either side. To decide: whether an agent may end one, and set those two preferences.
+113. **Only a person accepts an agreement, on either side** (maintainer, 2026-12-31). Built, not deployed: `RequestDesk.answer` refuses an agent
+    (`person_needed`), which can still propose one and say that it has one. To decide: whether an agent may end an agreement, and whether a TrustedSender's
+    agent may set `agents-read-body` and `phi-to-baa-holders` to yes for it, where for the Host only a person sets preferences. It can do both today.
 114. **Nothing holds health information back when something is sent** (found 2026-12-31). `phi-to-baa-holders` can be set and no code asks it (98), and nothing looks
     at what is in an outgoing message. What is built: stop words keep a received message from agents (101), and a match is not certain. So no page may say
     that PHI is suppressed until this is built. It belongs in the one way out (104).

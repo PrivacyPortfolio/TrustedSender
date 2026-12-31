@@ -346,6 +346,8 @@ class RequestDesk:
             allowed = (caller.side == "owner" or self._authorized(caller, row)) if asked == "owner" else caller.party == row.get("other")
         if not allowed:
             raise Refused(403, "not_yours_to_answer", "the side that was asked decides; the side that asked can only withdraw")
+        if row["action"] == "ProposeAgreement" and status in ("accepted", "done") and caller.principal.actor_type != "human":
+            raise Refused(403, "person_needed", "an agent can propose an agreement, and only a person accepts one")          # on either side (maintainer)
         instruction = self._instructs(row["side"], row["action"])
         if instruction and status != "withdrawn":
             raise Refused(409, "not_a_question", "a TrustedSender's limit on reaching them is an instruction: it is in force until they withdraw it")

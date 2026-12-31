@@ -745,7 +745,8 @@ paths:
       summary: Accept, refuse, finish or withdraw a request
       description: >
         The side that was asked decides; the side that asked can only withdraw, and either side can end an agreement. Only a
-        person answers for the owner, never an agent. A refusal needs a reason. When the owner accepts what an agent wants to
+        person answers for the owner, never an agent. On either side an agent can propose an agreement, and only a person accepts
+        one (403 person_needed). A refusal needs a reason. When the owner accepts what an agent wants to
         ask a TrustedSender, the request goes on to them. Nobody can accept a deletion request yet. A TrustedSender ends its own
         limit by withdrawing it; no other status can be given to it (409 not_a_question).
       security:
