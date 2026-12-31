@@ -36,8 +36,20 @@ Parameters:
     Default: ""
     AllowedPattern: '^(https://[a-z0-9.-]+)?$'
     Description: >-
-      The Host's site, without a path. TrustedSenders sign in on a page there, and only that site may call this API from a browser.
-      Passkeys belong to it: after a change everybody has to set up again. Without it nobody can sign in with a passkey.
+      The Host's site that may call this API from a browser, without a path, such as https://www.host.example.
+      Without one nobody can sign in with a passkey. Agents are not concerned: they are no browser.
+  OtherSiteOrigin:
+    Type: String
+    Default: ""
+    AllowedPattern: '^(https://[a-z0-9.-]+)?$'
+    Description: A second site of the Host's that may do the same, if there is one.
+  PasskeyDomain:
+    Type: String
+    Default: ""
+    AllowedPattern: '^([a-z0-9-]+(\.[a-z0-9-]+)+)?$'
+    Description: >-
+      The domain that passkeys belong to. Every site must be it or below it. Empty means the first site's name without www.
+      After a change everybody has to set up a passkey again.
   TokenIssuer:
     Type: String
     AllowedPattern: '^https://\S+$'
@@ -172,6 +184,7 @@ Rules:
 
 Conditions:
   HasSite: !Not [!Equals [!Ref SiteOrigin, ""]]
+  HasOtherSite: !And [!Condition HasSite, !Not [!Equals [!Ref OtherSiteOrigin, ""]]]
   HasPolicyKey: !Not [!Equals [!Ref PolicyKmsKeyArn, ""]]
   ApplierEnabled: !Equals [!Ref EnableApplier, "true"]
   ApplierReadsKey: !And [!Condition ApplierEnabled, !Condition HasPolicyKey]
@@ -358,7 +371,9 @@ Resources:
         "POST /sign-in/start": {ThrottlingRateLimit: !Ref TokenRateLimit, ThrottlingBurstLimit: !Ref TokenBurstLimit}
         "POST /sign-in/finish": {ThrottlingRateLimit: !Ref TokenRateLimit, ThrottlingBurstLimit: !Ref TokenBurstLimit}
       CorsConfiguration:                   # API Gateway answers the browser's question itself
-        AllowOrigins: [!If [HasSite, !Ref SiteOrigin, "https://no-site.invalid"]]
+        AllowOrigins:                      # a list written out here: SAM puts a list that comes from elsewhere in place of all of this
+          - !If [HasSite, !Ref SiteOrigin, "https://no-site.invalid"]
+          - !If [HasOtherSite, !Ref OtherSiteOrigin, "https://no-other-site.invalid"]
         AllowMethods: [GET, POST, PUT]
         AllowHeaders: [authorization, content-type, idempotency-key, if-match, if-none-match]
         MaxAge: 3600
@@ -505,7 +520,8 @@ Resources:
           REGISTRY_TABLE: !Ref RegistryTable
           EVENTS_TABLE: !Ref EventsTableName
           SYSTEM_ENTITY_ID: !Ref SystemEntityId
-          SITE_ORIGIN: !Ref SiteOrigin
+          SITE_ORIGINS: !If [HasOtherSite, !Sub "${SiteOrigin},${OtherSiteOrigin}", !Ref SiteOrigin]
+          PASSKEY_DOMAIN: !Ref PasskeyDomain
           TOKEN_ISSUER: !Ref TokenIssuer
           TOKEN_AUDIENCE: !Ref TokenAudience
           TOKEN_URL: !Ref TokenUrl

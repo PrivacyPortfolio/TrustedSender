@@ -14,8 +14,9 @@ The person acts as their own Entity, which holds the owner role for itself and f
 no token; a suspended one does. This never touches mail: whoever cannot sign in is still let through.
 
 A challenge is one we made, for this step, not used and not old. Every refusal looks the same from outside. The library `webauthn` checks the
-passkey itself. Environment: CLIENTS_TABLE, REGISTRY_TABLE, EVENTS_TABLE, SYSTEM_ENTITY_ID, SITE_ORIGIN, DICTIONARY_PATH and the TOKEN_*
-settings of oauth_tokens.py. Not run against AWS or a real device yet."""
+passkey itself. No page is part of this: passkey_sign_in.js does the browser's half for any screen. A passkey belongs to a domain, so all the
+Host's sites can share it. Environment: CLIENTS_TABLE, REGISTRY_TABLE, EVENTS_TABLE, SYSTEM_ENTITY_ID, SITE_ORIGINS (comma-separated),
+PASSKEY_DOMAIN (default: the first site's name without www.), DICTIONARY_PATH and the TOKEN_* settings of oauth_tokens.py. Not run against AWS or a real device yet."""
 import base64
 import json
 import logging
@@ -40,11 +41,15 @@ MAX_BODY = 16_384
 
 
 class SignIns:
-    def __init__(self, clients, registry, service, tokens, system: str, origin: str, clock=time.time):
-        """clients: an oauth_clients.ClientStore. tokens: an oauth_tokens.TokenService. origin: the Host's site, https://www.host.example"""
+    def __init__(self, clients, registry, service, tokens, system: str, origins: list, clock=time.time, domain: str | None = None):
+        """clients: an oauth_clients.ClientStore. tokens: an oauth_tokens.TokenService. origins: the sites with a screen that
+        signs in, such as https://www.host.example. domain: what the passkeys belong to. After a change everybody sets up again."""
         self._clients, self._registry, self._svc, self._tokens = clients, registry, service, tokens
-        self._system, self._origin, self._now = tss.Principal(system, "system"), origin, clock
-        self._site = urlsplit(origin).hostname
+        self._system, self._origins, self._now = tss.Principal(system, "system"), list(origins), clock
+        names = [urlsplit(o).hostname for o in origins]
+        self._site = domain or names[0].removeprefix("www.")
+        if any(n != self._site and not n.endswith("." + self._site) for n in names):
+            raise ValueError(f"every site must be {self._site} or below it: a browser gives its passkeys to no other")
         self.tickets = Tickets(registry.items, clock)
 
     # ------------------------------------------------------------------ setting up
@@ -134,7 +139,7 @@ class SignIns:
 
     def _checked(self, verify, **what):
         try:
-            return verify(expected_rp_id=self._site, expected_origin=self._origin, require_user_verification=True, **what)
+            return verify(expected_rp_id=self._site, expected_origin=self._origins, require_user_verification=True, **what)
         except Exception as exc:                                       # whatever a stranger sends is a refusal and never an error of ours
             raise Refused(type(exc).__name__) from exc
 
@@ -187,7 +192,7 @@ def _build() -> SignIns | None:
     from oauth_clients import DynamoClientStore
     from oauth_tokens import KmsSigner, TokenService
     env = os.environ
-    if not env.get("SITE_ORIGIN"):
+    if not env.get("SITE_ORIGINS"):
         return None
     path = env.get("DICTIONARY_PATH") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "dictionary.source.json")
     with open(path, encoding="utf-8") as f:
@@ -197,7 +202,8 @@ def _build() -> SignIns | None:
     tokens = TokenService(clients, KmsSigner(boto3.client("kms"), env["TOKEN_SIGNING_KEY_ID"]), issuer=env["TOKEN_ISSUER"], audience=env["TOKEN_AUDIENCE"],
                           token_url=env["TOKEN_URL"])
     people = rg.Registry(rg.DynamoItems(db, env["REGISTRY_TABLE"]), b"not used")            # it looks up no address
-    return SignIns(clients, people, tss.TrustedSenderService(dictionary, DynamoDBStore(db, env["EVENTS_TABLE"]), None), tokens, env["SYSTEM_ENTITY_ID"], env["SITE_ORIGIN"])
+    return SignIns(clients, people, tss.TrustedSenderService(dictionary, DynamoDBStore(db, env["EVENTS_TABLE"]), None), tokens, env["SYSTEM_ENTITY_ID"],
+                   env["SITE_ORIGINS"].split(","), domain=env.get("PASSKEY_DOMAIN") or None)
 
 
 def lambda_handler(event, context=None):

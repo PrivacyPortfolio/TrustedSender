@@ -58,8 +58,8 @@
       "version": "1.0.0",
       "path": "artifacts/pages/registration-confirm.html",
       "servedAs": "registration-confirm.html",
-      "artifact_id": "01a2c823-fa79-7fc8-b595-4e47e6037e7e",
-      "sha256": "7916b501d1ec7c4c768cc4ce3b480035b72da9958a1f8c4eaf98669b209818d6"
+      "artifact_id": "01a2cb9d-6d23-70bc-9f6d-f9f4fe0d95d8",
+      "sha256": "8e97a7f1e2d2da6c08c6e0743c156d021483719860adb06e848f8b53cfac00bc"
     },
     "confirmHandler": {
       "version": "1.0.0",
@@ -84,6 +84,13 @@
       "path": "code/data-dictionary/dictionary.source.json",
       "artifact_id": "01a2bef5-bb74-787e-89d2-74bb40907a9c",
       "sha256": "83b677f3cee37b82b65d81347780393fe1aaa037c79adb5c9b20c4a8b23cec25"
+    },
+    "signInScript": {
+      "version": "1.0.0",
+      "path": "code/TransFormeR/passkey_sign_in.js",
+      "servedAs": "passkey_sign_in.js",
+      "artifact_id": "01a2cb9d-6d24-734d-be32-482cfdac71f7",
+      "sha256": "5c7b3b7c354aaa24642f2d16812de6c8bd1bbfae1b1713e5bb16c33ede4b6eac"
     }
   }
 }

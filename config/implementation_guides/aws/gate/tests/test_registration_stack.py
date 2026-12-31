@@ -277,11 +277,20 @@ class Setup(unittest.TestCase):
         self.run_it("pages")
         self.run_it("pages")                                             # again after a change: the pages are replaced
         made = os.path.join(self.folder, "templates", "registration")
-        self.assertEqual(sorted(os.listdir(made)), ["generic_form_submission_handler.js", "registration-confirm.html", "registration.html"])
+        self.assertEqual(sorted(os.listdir(made)), ["generic_form_submission_handler.js", "passkey_sign_in.js", "registration-confirm.html", "registration.html"])
+        self.assertIn('data-sign-in=""', read(made, "registration-confirm.html"))
         self.assertIn('data-endpoint="https://api.example/registrations"', read(made, "registration.html"))
         self.assertIn('data-endpoint="https://api.example/registrations/confirm"', read(made, "registration-confirm.html"))
         self.assertNotIn("{{", read(made, "registration.html") + read(made, "registration-confirm.html"))
         self.assertIn(SITE + "/", self.screen.getvalue())
+        self.aws.stacks["ts-api"][1]["ApiEndpoint"] = "https://signin.example"
+        self.run_it("pages")                                             # an API that no site may call yet
+        self.assertIn('data-sign-in=""', read(made, "registration-confirm.html"))
+        self.aws.stacks["ts-api"][0]["SiteOrigin"] = "https://www.host.example"
+        self.run_it("pages")
+        for name in ("registration-confirm.html", "sign-in.html"):
+            self.assertIn('data-sign-in="https://signin.example"', read(made, name))
+            self.assertNotIn("{{", read(made, name))
 
 
 if __name__ == "__main__":

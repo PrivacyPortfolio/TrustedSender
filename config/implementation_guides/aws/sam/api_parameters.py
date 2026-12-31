@@ -52,7 +52,8 @@ def work_out(cfn, kms, stack, events_stack, archive_stack, before: dict) -> tupl
     if not archive or not archive[0].get("SystemEntityId"):
         raise SystemExit(f"stack {archive_stack} has no SystemEntityId: deploy sent-archive-template.yaml first")
     return {"EventsTableName": events[1]["EventsTableName"], "SystemEntityId": archive[0]["SystemEntityId"],
-            "OwnerEntityId": before.get("OwnerEntityId") or idmint.mint_entity_id(), **addresses(NOWHERE, [])}, \
+            "OwnerEntityId": before.get("OwnerEntityId") or idmint.mint_entity_id(), **addresses(NOWHERE, []),
+            **{name: before[name] for name in ("SiteOrigin", "OtherSiteOrigin") if before.get(name)}}, \
         "Deploy with this file, then run this again."
 
 
@@ -61,7 +62,7 @@ def main(argv=None, session=None) -> int:
     ap.add_argument("--stack", required=True)
     ap.add_argument("--events-stack", required=True)
     ap.add_argument("--archive-stack", required=True)
-    ap.add_argument("--site", help="where TrustedSenders sign in, for example https://www.host.example")
+    ap.add_argument("--site", nargs="+", help="the site a TrustedSender may sign in from, for example https://www.host.example")
     ap.add_argument("--region", default="us-east-1")
     ap.add_argument("--out", default=os.path.join(HERE, "build", "api-parameters.json"))
     args = ap.parse_args(argv)
@@ -72,12 +73,13 @@ def main(argv=None, session=None) -> int:
     if os.path.exists(args.out):
         with open(args.out, encoding="utf-8") as f:
             before = dict(line.split("=", 1) for line in json.load(f))
-    if args.site and not re.fullmatch(r"https://[a-z0-9.-]+", args.site):
-        raise SystemExit("--site is the https address of your site without a path, for example https://www.host.example")
+    sites = dict(zip(("SiteOrigin", "OtherSiteOrigin"), args.site or []))
+    if len(args.site or []) > 2 or not all(re.fullmatch(r"https://[a-z0-9.-]+", s) for s in sites.values()):
+        raise SystemExit("--site is the https address of your site without a path, for example https://www.host.example. There can be two, with a space between")
     params, todo = work_out(session.client("cloudformation"), session.client("kms"), args.stack, args.events_stack, args.archive_stack, before)
-    if args.site and params.get("SiteOrigin") != args.site:
+    if any(params.get(k) != v for k, v in sites.items()):
         todo = "Deploy once more with this file. Then it is ready." if todo.startswith("Nothing") else todo
-        params = {**params, "SiteOrigin": args.site}
+        params = {**params, **sites}
     os.makedirs(os.path.dirname(args.out), exist_ok=True)
     with open(args.out, "w", encoding="utf-8", newline="\n") as f:
         json.dump([f"{k}={v}" for k, v in sorted(params.items())], f, indent=1)

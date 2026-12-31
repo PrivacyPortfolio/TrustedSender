@@ -1,0 +1,15 @@
+{
+  "message_type": "page:sign-in@1.0.0",
+  "kind": "page",
+  "requires": {
+    "dictionary": "^8.0.0"
+  },
+  "files": {
+    "page": "../../../artifacts/pages/sign-in.html"
+  },
+  "keys": {
+    "CP_org_name": "host",
+    "CP_domain": "host",
+    "CP_contact_email": "host"
+  }
+}

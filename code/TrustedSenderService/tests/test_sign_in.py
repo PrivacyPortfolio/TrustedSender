@@ -39,7 +39,7 @@ def b64(b):
 class Device:
     """What a phone does: makes a key for one site and signs that site's challenges."""
 
-    def __init__(self, site="www.host.example", origin=SITE, unlocked=True, counts=False):
+    def __init__(self, site="host.example", origin=SITE, unlocked=True, counts=False):
         self.key, self.id = ec.generate_private_key(ec.SECP256R1()), os.urandom(16)
         self.site, self.origin, self.unlocked, self.counts, self.count, self.user = site, origin, unlocked, counts, 0, None
 
@@ -76,7 +76,7 @@ class Base(unittest.TestCase):
         self.people, self.signer, self.system = rg.Registry(items, b"k"), ot.LocalSigner(), idmint.mint_entity_id()
         self.service = tss.TrustedSenderService(D, self.log, None, tss.MemoryRepresentations(), clock=lambda: int(self.now * 1000))
         tokens = ot.TokenService(self.clients, self.signer, issuer=ISSUER, audience=AUDIENCE, token_url=ISSUER + "/oauth/token", clock=lambda: self.now)
-        self.s = sign_in.SignIns(self.clients, self.people, self.service, tokens, self.system, SITE, clock=lambda: self.now)
+        self.s = sign_in.SignIns(self.clients, self.people, self.service, tokens, self.system, [SITE, "https://app.host.example"], clock=lambda: self.now)
         self.ts = self.people.add_trusted_sender("accepted")
         self.entity = self.people.entity_of(self.ts)
 
@@ -130,7 +130,7 @@ class SettingUp(Base):
         options = self.post("/sign-in/setup/start", ticket=self.s.tickets.make(self.ts))[1]
         self.assertNotIn("ann", json.dumps(options))
         self.assertEqual((options["rp"]["id"], options["authenticatorSelection"]["userVerification"], options["authenticatorSelection"]["residentKey"]),
-                         ("www.host.example", "required", "required"))
+                         ("host.example", "required", "required"))
 
     def test_a_ticket_works_once_for_half_an_hour(self):
         ticket = self.s.tickets.make(self.ts)
@@ -174,6 +174,25 @@ class SettingUp(Base):
             self.assertEqual(self.set_up(device), self.REFUSED)
         self.assertIsNone(self.clients.get(self.entity))
         self.assertEqual(self.events(), [])
+
+
+class NoOneSite(Base):
+    def test_a_passkey_made_on_one_site_works_on_another_of_the_hosts_and_nowhere_else(self):
+        device = Device()
+        self.set_up(device)
+        for origin, status in (("https://app.host.example", 200), ("https://old.host.example", 401), ("https://host.example", 401)):
+            device.origin = origin
+            self.assertEqual(self.sign_in(device)[0], status, origin)
+
+    def test_the_domain_can_be_named_and_every_site_has_to_be_in_it(self):
+        def built(origins, domain=None):
+            return sign_in.SignIns(self.clients, self.people, self.service, None, self.system, origins, domain=domain).start()["rpId"]
+        self.assertEqual(built([SITE]), "host.example")
+        self.assertEqual(built(["https://ts.host.example"]), "ts.host.example")
+        self.assertEqual(built(["https://ts.host.example"], "host.example"), "host.example")
+        for origins, domain in (([SITE, "https://other.example"], None), ([SITE], "other.example"), (["https://nothost.example"], "host.example")):
+            with self.assertRaises(ValueError):
+                built(origins, domain)
 
 
 class SigningIn(Base):
@@ -285,7 +304,7 @@ class AsDeployed(unittest.TestCase):
         dynamodb_store.create_table(db, "events")
         key = kms.create_key(KeySpec="ECC_NIST_P256", KeyUsage="SIGN_VERIFY")["KeyMetadata"]["KeyId"]
         env = {"AWS_DEFAULT_REGION": "us-east-1", "CLIENTS_TABLE": "state", "REGISTRY_TABLE": "registry", "EVENTS_TABLE": "events", "SYSTEM_ENTITY_ID": idmint.mint_entity_id(),
-               "SITE_ORIGIN": SITE, "TOKEN_ISSUER": ISSUER, "TOKEN_AUDIENCE": AUDIENCE, "TOKEN_URL": ISSUER + "/oauth/token", "TOKEN_SIGNING_KEY_ID": key, "DICTIONARY_PATH": DICT_PATH}
+               "SITE_ORIGINS": SITE + ",https://app.host.example", "TOKEN_ISSUER": ISSUER, "TOKEN_AUDIENCE": AUDIENCE, "TOKEN_URL": ISSUER + "/oauth/token", "TOKEN_SIGNING_KEY_ID": key, "DICTIONARY_PATH": DICT_PATH}
         people = rg.Registry(rg.DynamoItems(db, "registry"), b"k")
         ticket, device = sign_in.Tickets(people.items).make(people.add_trusted_sender("accepted")), Device()
 

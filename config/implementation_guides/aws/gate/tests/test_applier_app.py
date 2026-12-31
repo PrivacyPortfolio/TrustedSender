@@ -241,7 +241,9 @@ class TemplateAgreesWithCodeTests(unittest.TestCase):
 
     def test_only_the_hosts_site_may_call_from_a_browser(self):
         cors = self.text.split("CorsConfiguration:")[1].split("AccessLogSettings")[0]
-        self.assertIn('AllowOrigins: [!If [HasSite, !Ref SiteOrigin, "https://no-site.invalid"]]', cors)
+        origins = re.search(r"AllowOrigins: .*\n((?: +- .+\n)+)", cors).group(1)              # items, not one !If or !Ref: SAM would drop the methods and headers
+        self.assertEqual(re.findall(r"- !If \[(\w+), !Ref (\w+), \"https://[a-z-]+\.invalid\"\]", origins), [("HasSite", "SiteOrigin"), ("HasOtherSite", "OtherSiteOrigin")])
+        self.assertEqual(origins.count("\n"), 2)
         self.assertNotIn("*", cors)
 
     def test_the_api_function_can_keep_requests_and_cannot_change_or_delete_them(self):

@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<title>Your record with {{CP_org_name}}</title>
+<meta name="x-dictionary-version" content="8.0.0">
+<meta name="x-artifact" content="01a2cb9f-8a71-7607-b3f2-4f938328f63e">
+<meta name="x-origin-domain" content="{{CP_domain}}">
+<meta name="x-operator" content="{{CP_org_name}}">
+<meta name="x-contact" content="{{CP_contact_email}}">
+<style>
+:root{
+  --bg:#ebf0f3; --surface:#fbfcfd; --ink:#13202a; --muted:#53636f;
+  --line:#c3cfd8; --accent:#0e6b8a; --accent-ink:#fff; --err:#b3261e; --ok:#1d6b45;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#0f171d;--surface:#16212a;--ink:#e6edf1;--muted:#9aabb7;--line:#2e3f4b;--accent:#4cb8d8;--accent-ink:#06161d;--err:#ff8a80;--ok:#6fd3a0;color-scheme:dark}
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 1rem/1.55 var(--sans);padding:clamp(1rem,4vw,3rem) 1rem}
+main{max-width:40rem;margin:0 auto}
+h1{font-size:clamp(1.7rem,5vw,2.3rem);line-height:1.15;font-weight:600;margin:0 0 .75rem;letter-spacing:-.01em}
+.lede{color:var(--muted);margin:0 0 2rem;max-width:60ch}
+input:focus-visible,textarea:focus-visible,button:focus-visible,.choice:has(input:focus-visible){outline:3px solid var(--accent);outline-offset:2px}
+[hidden]{display:none!important}
+.err{color:var(--err);font-size:.875rem;margin:.35rem 0 0}
+button{font:inherit;font-weight:600;background:var(--accent);color:var(--accent-ink);border:0;border-radius:4px;padding:.75rem 1.4rem;cursor:pointer}
+button.alt{background:transparent;color:var(--ink);border:1px solid var(--line);font-weight:500;padding:.5rem .9rem}
+button:disabled{opacity:.6;cursor:progress}
+.fine{color:var(--muted);font-size:.875rem;margin:1rem 0 0}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:clamp(1.1rem,4vw,2rem)}
+.panel p{margin:0 0 1rem}
+.panel p:last-child{margin-bottom:0}
+h2{font-size:1.15rem;margin:1.75rem 0 .5rem}
+ul{margin:0;padding:0;list-style:none}
+li{padding:.5rem 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+li span{color:var(--muted);font-size:.875rem;display:block}
+</style>
+</head>
+<body>
+<!-- One screen for signing in, and only an example: everything it does is in passkey_sign_in.js, which any other screen can use instead.
+     data-sign-in: the API's address. Empty until it is deployed. -->
+<main id="record" data-sign-in="">
+  <h1>Your record</h1>
+  <p class="lede">What {{CP_org_name}} keeps about you as a TrustedSender, and who has read it.</p>
+  <div class="panel">
+    <p><button type="button" id="in">Sign in</button> <button type="button" id="out" class="alt" hidden>Sign out</button></p>
+    <p id="status" role="status"></p>
+    <div id="mine" hidden>
+      <h2>Your addresses</h2>
+      <ul id="addresses"></ul>
+      <h2>Latest activity</h2>
+      <ul id="activity"></ul>
+    </div>
+    <p class="fine">Is something wrong? Write to {{CP_contact_email}}.</p>
+  </div>
+  <noscript><p class="err">Turn on JavaScript to sign in.</p></noscript>
+</main>
+<script src="passkey_sign_in.js"></script>
+<script>
+(function () {
+  "use strict";
+  function el(id) { return document.getElementById(id); }
+  var base = el("record").dataset.signIn;
+  var api = null, host = document.querySelector('meta[name="x-operator"]').content;
+  var SAYS = {unsupported: "This browser cannot use a passkey. Try a newer one, or your phone.", cancelled: "You were not signed in. Try again when you are ready.",
+              refused: "That did not work. If you have not set up a sign-in, use the link from your registration email.",
+              signed_out: "You are signed out. Sign in again.", unreachable: "We could not reach the server. Try again."};
+  var READ = {"event-feed": "your activity", "registered-addresses": "your addresses", "message": "a message"};
+  var HOW = {found: "found by us", declared: "not confirmed yet", confirmed: "confirmed"};
+
+  function say(text, isError) {
+    el("status").textContent = text;
+    el("status").className = isError ? "err" : "";
+  }
+  // as text and never as markup: what is shown here was typed by somebody
+  function list(id, rows, none) {
+    el(id).textContent = "";
+    (rows.length ? rows : [[none, ""]]).forEach(function (row) {
+      var li = document.createElement("li"), small = document.createElement("span");
+      li.textContent = row[0];
+      small.textContent = row[1];
+      li.appendChild(small);
+      el(id).appendChild(li);
+    });
+  }
+  function when(text) { return new Date(text).toLocaleString(); }
+  function told(e) {
+    var ev = e.evidence || {};
+    if (e.type !== "RecordAccessed") return e.type.replace(/([a-z])([A-Z])/g, "$1 $2") + (ev.toStatus ? ": " + ev.toStatus : ev.change ? ": " + ev.change : "");
+    return (ev.readerSide === "host" ? host : "Your side") + " read " + (READ[ev.recordKind] || "a record") + (ev.readerType === "agent" ? ", by an agent" : "");
+  }
+  function shown(isIn) {
+    el("mine").hidden = !isIn;
+    el("out").hidden = !isIn;
+    el("in").hidden = isIn;
+    if (!isIn) { list("addresses", [], ""); list("activity", [], ""); }          // nothing stays behind on a shared screen
+  }
+
+  el("in").addEventListener("click", function () {
+    api = base && window.TrustedSenderSignIn && window.TrustedSenderSignIn(base);
+    if (!api) return say("Signing in is not available yet.", true);
+    el("in").disabled = true;
+    say("");
+    api.signIn().then(function () {
+      return Promise.all([api.call("GET", "/trusted-sender/addresses"), api.call("GET", "/trusted-sender/activity?limit=20")]);
+    }).then(function (got) {
+      list("addresses", got[0].addresses.map(function (a) { return [a.address || "An address we cannot show", (HOW[a.linkStatus] || a.linkStatus) + ", since " + when(a.since)]; }), "None");
+      list("activity", got[1].items.map(function (e) { return [told(e), when(e.recorded_at)]; }), "Nothing yet");
+      shown(true);
+    }).catch(function (e) {
+      if (api) api.signOut();
+      shown(false);
+      say(SAYS[e.code] || "Something went wrong. Try again.", true);
+    }).then(function () { el("in").disabled = false; });
+  });
+  el("out").addEventListener("click", function () {
+    api.signOut();
+    shown(false);
+    say("You are signed out.");
+  });
+}());
+</script>
+</body>
+</html>

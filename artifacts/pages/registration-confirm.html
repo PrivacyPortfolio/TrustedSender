@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex">
 <title>Confirm your registration with {{CP_org_name}}</title>
 <meta name="x-dictionary-version" content="8.0.0">
-<meta name="x-artifact" content="01a2c823-fa79-7fc8-b595-4e47e6037e7e">
+<meta name="x-artifact" content="01a2cb9d-6d23-70bc-9f6d-f9f4fe0d95d8">
 <meta name="x-origin-domain" content="{{CP_domain}}">
 <meta name="x-operator" content="{{CP_org_name}}">
 <meta name="x-contact" content="{{CP_contact_email}}">
@@ -42,17 +42,24 @@ button:disabled{opacity:.6;cursor:progress}
 </style>
 </head>
 <body>
-<!-- data-endpoint: URL of confirm_handler.py once it is deployed. Empty until then. -->
-<main id="confirm" data-endpoint="">
+<!-- data-endpoint: URL of confirm_handler.py once it is deployed. Empty until then.
+     data-sign-in: the API's address. Empty, or without passkey_sign_in.js beside this page, it offers no sign-in and all else works. -->
+<main id="confirm" data-endpoint="" data-sign-in="">
   <h1>Confirm your registration</h1>
   <p class="lede">Someone registered your email address with the TrustedSender Program of {{CP_org_name}}. Confirm only if it was you.</p>
   <div class="panel">
     <p><button type="button" id="go" disabled>Confirm registration</button></p>
     <p id="status" role="status"></p>
-    <p class="fine">If it was not you, close this page. The registration will not be accepted.</p>
+    <div id="offer" hidden>
+      <p>You can also sign in to see and change what is kept about you. Your device asks for your fingerprint, face or PIN, which never leaves it.</p>
+      <p><button type="button" id="setup" class="alt">Set up sign-in</button></p>
+      <p id="setup-status" role="status"></p>
+    </div>
+    <p class="fine" id="not-you">If it was not you, close this page. The registration will not be accepted.</p>
   </div>
   <noscript><p class="err">Turn on JavaScript to confirm your registration.</p></noscript>
 </main>
+<script src="passkey_sign_in.js"></script>
 <script>
 (function () {
   "use strict";
@@ -68,6 +75,29 @@ button:disabled{opacity:.6;cursor:progress}
     status.textContent = text;
     status.className = isError ? "err" : "";
   }
+  // They are accepted by now, whatever happens here.
+  function offer(ticket) {
+    var base = document.getElementById("confirm").dataset.signIn;
+    var api = ticket && base && window.TrustedSenderSignIn && window.TrustedSenderSignIn(base);
+    if (!api || !api.supported()) return;
+    var setup = document.getElementById("setup"), told = document.getElementById("setup-status");
+    document.getElementById("offer").hidden = false;
+    setup.addEventListener("click", function () {
+      setup.disabled = true;
+      told.textContent = "";
+      told.className = "";
+      api.setUp(ticket).then(function () {
+        setup.hidden = true;
+        told.textContent = "Done. This device can sign you in from now on.";
+      }).catch(function (e) {
+        var again = e.code === "cancelled" || e.code === "unreachable";
+        setup.disabled = !again;
+        told.className = "err";
+        told.textContent = again ? "Nothing was set up. You can try again." : "It could not be set up. Your registration is not affected.";
+      });
+    });
+  }
+
   if (!token) return say("This link is incomplete. Open the whole link from your email.", true);
   button.disabled = false;
 
@@ -78,7 +108,12 @@ button:disabled{opacity:.6;cursor:progress}
     say("Confirming…");
     fetch(endpoint, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({token: token, artifactId: artifact})})
       .then(function (r) {
-        if (r.ok) { button.hidden = true; return say("Confirmed. Your registration is accepted."); }
+        if (r.ok) {
+          button.hidden = true;
+          document.getElementById("not-you").hidden = true;
+          say("Confirmed. Your registration is accepted.");
+          return r.json().then(function (answer) { offer(answer.signIn); }).catch(function () {});     // no sign-in to offer, and nothing lost
+        }
         if (r.status === 400) return say("This link has expired or was already used. Register again to get a new one.", true);
         throw new Error(r.status);
       })
