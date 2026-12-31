@@ -4,8 +4,8 @@ A Client is an Entity (an agent or a person's program) that calls the API with a
 keeps only the public key. Its entity_id is both its OAuth client_id and the actor in the events it logs.
 
 Least privilege by default: a new client may only read (DEFAULT_SCOPES) and holds only the 'viewer' role
-(DEFAULT_ROLE, which grants view-activity and nothing else) for the Entity it acts for. Widening either is an
-operator decision, not something a client can do for itself."""
+(DEFAULT_ROLE, which grants view-activity and nothing else) for the Entity it acts for. Widening either is for the
+operator, or for the person it acts for (agents.py), and not something a client can do for itself."""
 import json
 import threading
 from dataclasses import asdict, dataclass, field
@@ -39,6 +39,7 @@ class Client:
     mfa_verified_at_ms: int | None = None
     keys: dict = field(default_factory=dict)  # kid -> {jwk, alg, added_at_ms, revoked_at_ms}
     passkeys: dict = field(default_factory=dict)  # credential id -> {public_key, sign_count, added_at_ms, revoked_at_ms}: sign_in.py
+    approved_by: str | None = None  # the person who approved an agent, signed in: agents.py
     created_at_ms: int = 0
     version: int = 0
 
@@ -49,8 +50,9 @@ class Client:
         return {k: v for k, v in self.passkeys.items() if v.get("revoked_at_ms") is None}
 
     def can_authenticate(self) -> bool:
-        """With a key, after a code from an authenticator app, or with a passkey, which is both at once: the device, and what unlocks it."""
-        return self.status == "active" and (self.mfa_verified_at_ms is not None and bool(self.active_keys()) or bool(self.active_passkeys()))
+        """With a key, after a code from an authenticator app or the approval of a person who was signed in, or with a passkey, which is both
+        at once: the device, and what unlocks it."""
+        return self.status == "active" and (bool(self.mfa_verified_at_ms is not None or self.approved_by) and bool(self.active_keys()) or bool(self.active_passkeys()))
 
     def to_doc(self) -> str:
         return json.dumps(asdict(self), sort_keys=True, separators=(",", ":"))

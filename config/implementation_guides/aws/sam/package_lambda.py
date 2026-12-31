@@ -24,9 +24,9 @@ GATE = os.path.join(REPO, "config", "implementation_guides", "aws", "gate")
 DICTIONARY = os.path.join(REPO, "code", "data-dictionary", "dictionary.source.json")
 REQUEST_SCHEMA = os.path.join(REPO, "artifacts", "forms", "trustedsender-request-response.schema.json")   # request_routes reads it
 # What app, authorizer, oauth_tokens, sign_in and applier_app import, found by importing them.
-MODULES = {SERVICE: ["activity", "authorizer", "carry_out", "complaints", "dynamodb_store", "event_actions", "idmint", "limits", "message_state", "oauth_clients", "oauth_tokens", "onboarding",
+MODULES = {SERVICE: ["activity", "agents", "authorizer", "carry_out", "complaints", "dynamodb_store", "event_actions", "idmint", "limits", "message_state", "oauth_clients", "oauth_tokens", "onboarding",
                      "permissions", "policy_adapter", "policy_stores", "preferences", "registered_addresses", "registry", "representation_store", "request_desk", "schema_check", "sign_in", "sign_in_tickets", "totp", "trusted_sender_service"],
-           PREFS: ["activity_routes", "address_routes", "api_router", "app", "classify_routes", "limit_routes", "policy_routes", "preference_routes", "request_routes"],
+           PREFS: ["activity_routes", "address_routes", "agent_routes", "api_router", "app", "classify_routes", "limit_routes", "policy_routes", "preference_routes", "request_routes"],
            GATE: ["applier_app", "mailmanager_policy_adapter"]}
 # What sent_archive imports. Its two libraries are pure Python, so one folder runs on either architecture; dkimpy is
 # published as source only, so pip builds it here.

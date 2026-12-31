@@ -75,6 +75,7 @@ class Deps:
     limits: object | None = None       # limits.Limits; None = not configured
     registry: object | None = None     # registry.Registry, with the key that hashes addresses; None = not configured
     owner: str | None = None           # whose installation this is: the only Entity with a mail policy here; None = not configured
+    agents: object | None = None       # agents.Agents; None = not configured
     addresses: object | None = None    # registered_addresses.RegisteredAddresses; None = not configured
 
 

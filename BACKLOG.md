@@ -516,6 +516,9 @@ the owner.
     - Only the Host's Entity has a mail policy here (`api_router.only_the_owners`, and the applier checks it again). Before, a TrustedSender
       with the scope `policy:write` could have replaced the Host's.
     - A TrustedSender has no way yet to get a sign-in (56). Until then none of this reaches them.
+    - Agents: `agents.py`, `agent_routes.py`. A person approves one by its public key, to read or to manage, changes that, and removes it at
+      once; the Host in person does the same for its own. Left: what an agent has to hand over is a key that somebody pastes. Its agent card
+      (`agentEndpoint` in the registration form) could carry it, once we fetch one safely.
     - Registering and leaving with an agent: the endpoints exist for the forms, and the agent calls the same ones.
     - Declare, correct and remove an address; say which of their own senders may write to the Host (90); who acts for them.
     - What became of each of their messages and why, in general terms; which of the Host's rules concern them.
