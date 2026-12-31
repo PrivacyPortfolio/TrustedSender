@@ -51,6 +51,9 @@ REASONS = {
     "own-domain-unauthenticated": "own domain but not authenticated",
     "not-on-allow-list": "sender not on allow list",
     "no-usable-from": "no usable From address",
+    "virus-check": "the virus check failed",                                     # these three: classify_step
+    "virus-check-unfinished": "there is no result from the virus check",
+    "unreadable": "not all of it could be read: encrypted, damaged or too large",
 }
 
 _LABEL = re.compile(r"^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$")

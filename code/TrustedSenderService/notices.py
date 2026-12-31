@@ -71,7 +71,7 @@ class Notices:
 
     def _waits(self, entity) -> bool:
         """Whether a message of theirs is held that they can still say something about."""
-        return any(self._states.now(m) == ms.HOLD and not self._states.complaint(m) for m in self._states.mail_of(entity, None, LOOK_BACK))
+        return any(self._states.now(m) == ms.HOLD and not self._states.complaint(m) and not self._states.looks(m) for m in self._states.mail_of(entity, None, LOOK_BACK))
 
     def _note(self, entity, **row):
         self._items.put((f"NOTICED#{entity}", "-", row))

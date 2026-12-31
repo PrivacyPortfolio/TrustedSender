@@ -1,6 +1,7 @@
 """A held message: a person looks at it, says that it was theirs, and it is through. Or that it was not. Whose word counts, and when it does not."""
 import hashlib
 import json
+import re
 import unittest
 
 import boto3
@@ -36,7 +37,7 @@ class World(test_messages.World):
         self.agent = (self.client(), "agent", self.sender)
         self.reps.add(self.agent[0], self.sender, "manager", s.NOW - 1)
 
-    def comes(self, action="hold", raw=RAW, whose=None, **evidence):
+    def comes(self, action="hold", raw=RAW, whose=None, marks=None, **evidence):
         self.n += 1
         key = f"raw/{self.n}"
         self.s3.put_object(Bucket="mail", Key=key, Body=raw)
@@ -44,7 +45,7 @@ class World(test_messages.World):
         decided = self.service.process_event({"type": "MessageClassified", "idempotency_key": f"c{self.n}", "actor_type": "system", "actor": self.system, "acted_for": self.system,
                                               "evidence": {"emailReceivedEventId": m, "action": action, "reasonCode": "good-standing-unauthenticated", "senderClass": "TrustedSender"}},
                                              principal=s.tss.Principal(self.system, "system"))["event_id"]
-        self.states.decided(m, 1, decided, action, "rules", "hash", True)
+        self.states.decided(m, 1, decided, action, "rules", "hash", True, **(marks or {}))
         return m
 
     def copy(self, who, m, **query):
@@ -110,6 +111,44 @@ class Looking(Base):
             messages.MAX_COPY = large
         self.w.mail._s3 = None
         self.assertEqual(self.w.copy("sender", self.w.comes()), (503, "copy_unavailable"))
+
+
+class ForTheOwnerOnly(Base):
+    def all_they_see(self, m, w):
+        """Everything that a TrustedSender can ask about a message, before and after they say that it was theirs, with the ids and times taken out."""
+        def seen():
+            said = json.dumps([w.read("sender", f"{PATH}/{m}"), w.copy("sender", m)])
+            return re.sub(r"[0-9a-f]{8}-[0-9a-f-]{27}|<\d+@|\d{4}-\d\d-\d\dT[^\"]+", "", said)
+        def asked():
+            r = w.ask("sender", "ReleaseMessage", event_id=m)
+            return r.status, {k: v for k, v in r.body.items() if k in ("status", "outcome", "code", "message")}
+        return [seen(), asked(), seen(), asked(), re.sub(r"\d+", "", str(sorted(w.read("sender", f"{PATH}/{m}"))))]
+
+    def test_they_cannot_tell_that_a_word_was_found(self):
+        for action in ("hold", "allow"):
+            plain = self.w.comes(action)
+            marked = self.w.comes("restrict" if action == "allow" else action, marks={"owner_only": True})
+            self.assertEqual(self.all_they_see(plain, self.w), self.all_they_see(marked, self.w), action)
+            self.assertEqual((self.w.states.for_agents(plain), self.w.states.for_agents(marked)), (True, False))
+        self.assertNotIn("ownerOnly", json.dumps(self.w.read("sender")))
+        self.assertNotIn("ownerOnly", json.dumps(self.w.req("sender", "GET", "/trusted-sender/activity").body))
+
+    def test_the_host_lets_one_in_and_it_stays_closed_to_agents(self):
+        m = self.w.comes(marks={"owner_only": True, "look": True})
+        self.assertEqual(self.w.ours("owner", m), "done")
+        self.assertEqual((self.w.states.now(m), self.w.states.for_agents(m), self.w.read("sender", f"{PATH}/{m}")["status"]), ("released", False, "released"))
+
+    def test_one_that_somebody_has_to_look_at_is_not_theirs_to_let_in(self):
+        for verdict in ("PASS", "FAIL"):                                                     # unreadable, or a virus: the same words for both
+            m = self.w.comes(marks={"look": True}, virusVerdict=verdict)
+            self.assertEqual(self.w.read("sender", f"{PATH}/{m}")["reason"], "needs-a-look")
+            for who in ("sender", self.w.agent):
+                self.assertEqual(self.w.ours(who, m), (409, "needs_a_look"))
+            self.assertEqual(self.w.states.now(m), "hold")
+        self.assertEqual(self.w.ours("owner", m), (409, "virus_found"))
+        with self.assertRaises(carry_out.NotDone):                                              # and if something got past the first check
+            carry_out.Releases(self.w.service, self.w.store, self.w.states, self.w.org, self.w.system).run(
+                "ReleaseMessage", {"event_id": self.w.comes(marks={"look": True})}, "r", s.tss.Principal(self.w.sender, "human"))
 
 
 class ThatWasUs(Base):

@@ -38,7 +38,7 @@ class Chain(tcs.StepBase):
         env = {"OWN_DOMAINS": "host.example", "OWNER_ENTITY_ID": self.owner, "SYSTEM_ENTITY_ID": self.entity,
                "RAW_BUCKET": tcs.BUCKET, "RAW_PREFIX": tcs.PREFIX, "RULES_BUCKET": RULES}
         self.chain = chain.build(self.service, self.store, self.s3, self.registry, self.heads, self.specs, env,
-                                 log=self.lines.append, dnsfunc=ttc.dns)
+                                 log=self.lines.append, dnsfunc=ttc.dns, stop_words=lambda: self.stop)
 
     def policy(self, **kw):
         p = pa.AddressPolicy(**kw)
@@ -77,6 +77,11 @@ class Chain(tcs.StepBase):
         self.assertIn(self.registry.list_value("@blocked.test")[1:], body.decode())     # the archive holds the entries, and no address that can be read
         for private in ("blocked.test", ALLOWED):
             self.assertNotIn(private, body.decode() + json.dumps(self.decision()))
+
+    def test_the_message_and_the_list_meet(self):
+        self.policy(allow=(ALLOWED,))
+        self.send(ttc.signed(f"A <{ALLOWED}>", "example.org", body="the biopsy"))
+        self.assertEqual((self.decision()["action"], self.decision()["ownerOnly"]), ("restrict", True))
 
     def test_no_policy_holds_everything_it_cannot_block(self):
         self.send(ttc.signed(f"A <{ALLOWED}>", "example.org"))

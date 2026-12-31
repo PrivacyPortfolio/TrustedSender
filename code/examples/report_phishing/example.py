@@ -32,6 +32,7 @@ import request_desk
 import request_routes
 import sent_log
 import stops
+import stop_words
 import transport_adapter
 import trust_classifier
 import trusted_sender_service as tss
@@ -71,7 +72,7 @@ class Installation:
         self.adapter = transport_adapter.SesAdapter("us-east-1", "tls", transport_adapter.InMemoryStore(), client=self, capture_bcc="copy@host.example")
         self.classify = classify_step.ClassifyStep(self.service, self.log, self.bucket, people,
                                                    allow_list, ["host.example"], self.system, lambda sha, rules: None,
-                                                   log=lambda line: None, states=self.states)
+                                                   log=lambda line: None, states=self.states, stop_words=lambda: stop_words.parse("biopsy"))
         desk = request_desk.RequestDesk(self.service, items, self.host, self.system, dictionary["requests"]["statuses"],
                                         offers=event_actions.EventActions(dictionary, self.log, self.host, self.system),
                                         complaints=complaints.Complaints(self.log, self.states), clock_ms=self.service._clock)
@@ -84,7 +85,7 @@ class Installation:
         self.bucket.objects[key] = raw
         received = self.service.process_event({
             "type": "EmailReceived", "idempotency_key": key, "actor_type": "system", "actor": self.system, "acted_for": self.system,
-            "evidence": {"s3Bucket": "made-up", "s3Key": key, "sha256": key, "pointerStatus": "ok"}},
+            "evidence": {"s3Bucket": "made-up", "s3Key": key, "sha256": key, "pointerStatus": "ok", "virusVerdict": "PASS"}},
             principal=tss.Principal(self.system, "system"))["event_id"]
         signed, trust_classifier.authenticate = trust_classifier.authenticate, lambda *a, **k: (True, "pass")
         try:

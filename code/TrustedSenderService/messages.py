@@ -7,10 +7,12 @@ as a mailing service's, shows nothing to anybody.
     waiting    nothing was decided yet
     received   it was let in
     held       not-confirmed: we could not confirm that it came from them | under-complaint: a complaint about it is being looked at
+               | needs-a-look: somebody at the Host has to look at it
     released   it was held, and then let in
     closed     it was not accepted
 
-It says no more than that: no list, no rule, no word that was looked for, nobody who complained, and not that only the owner reads it. A message
+It says no more than that: no list, no rule, no word that was looked for, nobody who complained, and not that only the owner reads it. needs-a-look
+says neither that the virus check failed nor that the message could not be read, and they cannot let such a message in. A message
 in the list was sent in their name, which does not mean that they sent it.
 
 While a message is held, a person can look at a safe copy of it (copy, safe_copy.py): whoever holds release-message, for a TrustedSender the
@@ -65,7 +67,7 @@ class Messages:
         status = STATUS.get(self._states.now(received_id), "waiting")          # a decision that this code does not know is not explained
         out = {"messageEventId": received_id, "receivedAt": tss._iso(uuid.UUID(received_id).int >> 80), "status": status}
         if status == "held":
-            out["reason"] = "under-complaint" if self._states.complaint(received_id) else "not-confirmed"
+            out["reason"] = "under-complaint" if self._states.complaint(received_id) else "needs-a-look" if self._states.looks(received_id) else "not-confirmed"
         received = self._events.get(received_id)
         name = received["evidence"].get("rfcMessageId") if received else None
         return {**out, **({"messageId": name[:998]} if isinstance(name, str) else {})}
@@ -113,6 +115,8 @@ class Messages:
             raise Refused(404, "unknown_message", "no such message among those sent from your confirmed addresses")
         if self._states.now(received_id) not in (ms.HOLD, ms.RELEASED):
             raise Refused(409, "not_held", "this message is not held")
+        if self._states.now(received_id) == ms.HOLD and self._states.looks(received_id):
+            raise Refused(409, "needs_a_look", "somebody has to look at this message first")
 
     def may_confirm(self, principal, entity: str) -> bool:
         """Whether this caller's word is enough to let a message of this TrustedSender's through."""

@@ -22,6 +22,7 @@ try:
     import message_state
     import registry as reg
     import sns_intake as si
+    import stop_words
     import test_sns_intake as tsi
     import test_trust_classifier as ttc
     import trust_classifier as tc
@@ -49,7 +50,7 @@ class StepBase(unittest.TestCase):
         self.service = tss.TrustedSenderService(self.dictionary, self.store, None)
         self.registry = reg.Registry(reg.MemoryItems(), key=b"k" * 32)
         self.lists = ttc.lists(("allow", "address", ALLOWED), ("block", "domain", "blocked.test"))
-        self.own = ["host.example"]
+        self.own, self.stop = ["host.example"], stop_words.parse("biopsy")
         self.n = 0
 
     def tearDown(self):
@@ -71,7 +72,7 @@ class StepBase(unittest.TestCase):
             self.kept[sha] = body
         return cs.ClassifyStep(self.service, self.store, self.s3, self.registry, lambda: lists or self.lists,
                                own if own is not None else self.own, self.entity, archive or keep,
-                               log=self.lines.append, dnsfunc=ttc.dns)
+                               log=self.lines.append, dnsfunc=ttc.dns, stop_words=lambda: self.stop)
 
     def classified(self, receipt):
         return self.store.get(receipt["event_id"])
@@ -195,6 +196,85 @@ class DecisionTests(StepBase):
         ev = self.classified(self.step().process(eid))["evidence"]
         self.assertEqual(ev["senderClass"], "UnTrustedSender")
         self.assertEqual(ev["action"], "hold")  # not on the lists: the registry does not feed them yet (BACKLOG 19)
+
+
+class OwnerOnlyTests(StepBase):
+    """What no list and no good standing gets past: the virus check, a message that cannot be read, and the stop words."""
+
+    def judged(self, body="hello", sender=ALLOWED, raw=None, verdict="PASS"):
+        """-> (action, reason, ownerOnly), the state, whether an agent may read it now, and after a release"""
+        states = message_state.MessageStates(reg.MemoryItems())
+        eid, _ = self.receive(raw or ttc.signed(sender, sender.rpartition("@")[2], subject="s", body=body))
+        evidence = self.store._events[eid]["evidence"]
+        evidence.pop("virusVerdict")
+        if verdict:
+            evidence["virusVerdict"] = verdict
+        step = self.step()
+        step._states = states
+        ev = self.classified(step.process(eid))["evidence"]
+        self.states, self.eid = states, eid
+        now = states.for_agents(eid)
+        states.released(eid, "x")
+        return (ev["action"], ev["reasonCode"], ev.get("ownerOnly")), now, states.for_agents(eid)
+
+    def test_a_stop_word_makes_it_the_owners_only_also_after_a_release(self):
+        self.assertEqual(self.judged(), (("allow", "allowed", None), True, True))
+        self.assertEqual(self.judged("the biopsy"), (("restrict", "allowed", True), False, False))
+        self.assertEqual(self.judged(sender=UNKNOWN), (("hold", "not-on-allow-list", None), False, True))
+        self.assertEqual(self.judged("the biopsy", sender=UNKNOWN), (("hold", "not-on-allow-list", True), False, False))
+        self.assertEqual(self.states.now(self.eid), "released")
+
+    def test_a_sender_in_good_standing_is_searched_too_and_never_blocked(self):
+        tsid = self.registry.add_trusted_sender("accepted")
+        self.registry.bind(UNKNOWN, tsid, added_by="contact", confirmed=True)
+        sealed = ttc.signed(UNKNOWN, "unknown.test").replace(b"\r\n\r\n", b"\r\nContent-Type: application/pkcs7-mime\r\n\r\n", 1)
+        for kw, want in (({"body": "the biopsy"}, ("restrict", "good-standing", True)), ({"verdict": "FAIL"}, ("hold", "virus-check", None)),
+                         ({"raw": sealed}, ("hold", "unreadable", True))):
+            self.assertEqual(self.judged(sender=UNKNOWN, **kw)[0], want)
+
+    def test_no_list_means_nothing_is_for_agents(self):
+        self.stop = None
+        self.assertEqual(self.judged(), (("restrict", "allowed", True), False, False))
+        self.assertEqual(self.judged(sender=UNKNOWN), (("hold", "not-on-allow-list", True), False, False))
+
+    def test_a_list_that_cannot_be_fetched_decides_nothing(self):
+        eid, _ = self.receive(ttc.signed(ALLOWED, "example.org"))
+        step = self.step()
+        def down():
+            raise RuntimeError("down")
+        step._stop_words = down
+        with self.assertRaises(RuntimeError):
+            step.process(eid)
+        self.assertEqual([r for r in self.store._events.values() if r["type"] == "MessageClassified"], [])
+
+    def test_only_a_virus_check_that_passed_lets_anything_in(self):
+        for verdict, reason in (("FAIL", "virus-check"), ("PROCESSING_FAILED", "virus-check-unfinished"), ("GRAY", "virus-check-unfinished"), (None, "virus-check-unfinished")):
+            self.assertEqual(self.judged(verdict=verdict)[0], ("hold", reason, None), verdict)
+            self.assertTrue(self.states.looks(self.eid))
+        self.assertEqual(self.judged(raw=ttc.msg("x@blocked.test"), verdict="FAIL")[0][:2], ("block", "blocked"))
+
+    def test_what_cannot_be_read_is_held_for_the_owner(self):
+        for name, head in (("encrypted", b"Content-Type: multipart/encrypted; boundary=b"), ("damaged", b"Content-Type: multipart/mixed"), ("odd", b"Content-Transfer-Encoding: x-odd")):
+            raw = b"From: " + ALLOWED.encode() + b"\r\n" + head + b"\r\n\r\nhello\r\n"
+            self.assertEqual(self.judged(raw=raw), (("hold", "unreadable", True), False, False), name)
+
+    def test_the_rules_name_the_list_and_never_its_words(self):
+        eid, _ = self.receive(ttc.signed(ALLOWED, "example.org", body="the biopsy"))
+        found = []
+        for words in ("biopsy", "biopsy\nzebra", None):
+            self.stop = words and stop_words.parse(words)
+            found.append(self.classified(self.step().process(eid))["evidence"]["rulesSha256"])
+        self.assertEqual(len(set(found)), 3)                                         # another list, another decision
+        kept = b"".join(self.kept.values()).decode() + json.dumps(self.lines) + json.dumps(list(self.store._events.values()))
+        for word in ("biopsy", "zebra"):
+            self.assertNotIn(word, kept)
+
+    def test_nobody_is_told_of_a_message_that_they_can_say_nothing_about(self):
+        tsid = self.registry.add_trusted_sender("accepted")
+        self.registry.bind(UNKNOWN, tsid, added_by="contact", confirmed=True)
+        for kw, told in (({"raw": ttc.msg(UNKNOWN)}, 1), ({"raw": ttc.msg(UNKNOWN), "verdict": "FAIL"}, 0)):
+            self.judged(**kw)
+            self.assertEqual(len(self.states._items.query("NOTICE", "ent_")), told)
 
 
 class WhoseMailTests(StepBase):

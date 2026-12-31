@@ -265,10 +265,10 @@ with and cultivates senders and does not isolate them; the Mom Rule: some sender
 the owner.
 
 74. **Fourth outcome: delivered, restricted to the owner (the Mom Rule).** In the dictionary: `MessageClassified.action` has the value
-    `restrict`, and a reader that does not know a value must treat the message as not for agents. Open: nothing produces
-    `restrict` (the classifier returns allow, hold and block). The agent read path is `code/EmailAnalysis/intake/message_reader.py`, which refuses
+    `restrict`, and a reader that does not know a value must treat the message as not for agents. Built, not deployed: the
+    classify step makes a message `restrict` if it has a stop word (101). The agent read path is `code/EmailAnalysis/intake/message_reader.py`, which refuses
     it; it is built, has no endpoint, and is not deployed. The delivery step is not built. An endpoint needs the maintainer's decision: it would hand
-    out message content over the API, and needs access to the stored mail and the address-hash key. Decide which senders are restricted and where that rule lives.
+    out message content over the API, and needs access to the stored mail and the address-hash key. Left: whether some senders are restricted whatever they write.
 75. **Sender classes: names decided, the rest open.** The dictionary lists TrustedSender, InvitedSender,
     VisitingSender, UnknownSender and UnTrustedSender in the meaning of `MessageClassified`. Open: what each class means, an
     invitation date and a deadline for the owner's rules (block an invited sender who does not register by a deadline;
@@ -453,8 +453,15 @@ the owner.
     dictionary 8.1.0), its check (`event_actions.py`), and the report of what the code does (`coverage.py`). Left:
     - Step 4, asking a preference. The first action that needs it is an agent reading a message; `message_reader.py` asks `agents-read-body` by
       itself today. The values to add are a default and "ask": me, or us together (maintainer). It needs an order from strict to loose (98).
-    - A check for stop words, health information among them, that makes a message `restrict` (74). It comes first (maintainer). A match has to be
-      remembered when the message is held, because a release opens it to agents. No match proves nothing.
+    - Stop words, health information among them (maintainer, 2026-12-31). Built, not deployed: `stop_words.py`. Only a sample is in the repository; the
+      list is in the private folder, and an encrypted copy goes to `POLICY_BUCKET` with `stop_words.py put`. A match makes a message `restrict`, or stays
+      with a held one as `ownerOnly`, so a release does not open it to agents. Who sent it cannot tell. No list: nothing is for agents. No match
+      proves nothing. In the same step: a message that cannot be read in full, or whose virus check did not pass, is held also for a TrustedSender
+      in good standing, and only the Host's side lets it in; one that failed the virus check nobody does. Left:
+      - Nothing tells the Host that such a message waits. A TrustedSender who always encrypts waits every time (maintainer: held, at least for now).
+      - Before deploying, see in a real notification that the gate gives `virusVerdict`: PASS. Without it every message is held.
+      - The classify step needs `s3:GetObject` on `stop-words/*` and `s3:ListBucket`. Its own stack does not exist yet.
+      - A new list counts for what an agent reads from then on. The recorded decision changes only when a message is classified again.
     - Which analysis of a message runs by itself, and for which senders: not decided (maintainer). The more a check reveals, and to more people,
       the less it should run by itself.
     - Due dates: nothing acts when one passes, and nothing tells a TrustedSender that something waits for them.

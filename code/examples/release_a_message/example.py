@@ -27,6 +27,7 @@ import message_state
 import registry
 import request_desk
 import request_routes
+import stop_words
 import trust_classifier
 import trusted_sender_service as tss
 from api_router import Deps, Router
@@ -56,7 +57,7 @@ class Installation:
         self.states = message_state.MessageStates(items)
         self.classify = classify_step.ClassifyStep(self.service, self.log, self.bucket, registry.Registry(registry.MemoryItems(), b"demo-key"),
                                                    trust_classifier.TrustLists, ["host.example"], self.system, lambda sha, rules: None,
-                                                   log=lambda line: None, states=self.states)
+                                                   log=lambda line: None, states=self.states, stop_words=lambda: stop_words.parse("biopsy"))
         releases = carry_out.Releases(self.service, self.log, self.states, self.owner, self.system)
         desk = request_desk.RequestDesk(self.service, items, self.owner, self.system, dictionary["requests"]["statuses"],
                                         carriers={"ReleaseMessage": releases}, clock_ms=self.service._clock)

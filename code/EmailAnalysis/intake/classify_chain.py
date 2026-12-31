@@ -15,6 +15,7 @@ and so ends in the dead-letter queue, unless actedFor is this deployment's owner
 Environment: TABLE_NAME (events), SYSTEM_ENTITY_ID, OWNER_ENTITY_ID (whose policy decides), RAW_BUCKET, RAW_PREFIX,
 STATE_TABLE and POLICY_BUCKET (and POLICY_KMS_KEY_ARN) as the Preferences API uses them, REGISTRY_TABLE, REQUESTS_TABLE (the API's, where decisions are noted), HASH_KEY,
 OWN_DOMAINS (comma separated), RULES_BUCKET, RULES_PREFIX (default rules/), DICTIONARY_PATH.
+The list of stop words is read from POLICY_BUCKET (stop_words.py put). While there is none, no message is for agents.
 HASH_KEY follows confirm_handler: load it from Secrets Manager or KMS before real use.
 """
 from __future__ import annotations
@@ -32,6 +33,7 @@ import classify_step as cs  # noqa: E402
 import policy_lists as pl  # noqa: E402
 import rules_archive as ra  # noqa: E402
 import sns_intake as si  # noqa: E402
+import stop_words as sw  # noqa: E402
 import trusted_sender_service as tss  # noqa: E402
 
 _chain = None
@@ -72,13 +74,13 @@ class ChainIntake(si.Intake):
         return self._reclassify(event_id)
 
 
-def build(service, store, s3, registry, heads, specs, env: dict, *, log=None, dnsfunc=None, states=None) -> si.Intake:
+def build(service, store, s3, registry, heads, specs, env: dict, *, log=None, dnsfunc=None, states=None, stop_words=lambda: None) -> si.Intake:
     """The wiring, apart from AWS clients, so a test can supply fakes."""
     own = [d.strip() for d in env["OWN_DOMAINS"].split(",") if d.strip()]
     step = cs.ClassifyStep(
         service, store, s3, registry, pl.PolicyLists(heads, specs, env["OWNER_ENTITY_ID"], registry.list_value, log=log), own,
         env["SYSTEM_ENTITY_ID"], ra.S3RulesArchive(s3, env["RULES_BUCKET"], env.get("RULES_PREFIX", "rules/")),
-        log=log, dnsfunc=dnsfunc, states=states)
+        log=log, dnsfunc=dnsfunc, states=states, stop_words=stop_words)
     return ChainIntake(service, s3, env["RAW_BUCKET"], env.get("RAW_PREFIX", "raw/inbound/"), env["SYSTEM_ENTITY_ID"],
                        log=log, then=step.process).reclassify_with(step.process, env["OWNER_ENTITY_ID"])
 
@@ -98,7 +100,7 @@ def build_from_env() -> si.Intake:
     heads = ps.DynamoPolicyHeads(ddb, os.environ["STATE_TABLE"])
     specs = ps.S3SpecStore(s3, os.environ["POLICY_BUCKET"], os.environ.get("POLICY_KMS_KEY_ARN"))
     states = message_state.MessageStates(registry.DynamoItems(ddb, os.environ["REQUESTS_TABLE"]))     # the table the API keeps requests in
-    return build(service, store, s3, reg, heads, specs, dict(os.environ), states=states)
+    return build(service, store, s3, reg, heads, specs, dict(os.environ), states=states, stop_words=sw.S3StopWords(s3, os.environ["POLICY_BUCKET"]))
 
 
 def handler(event, context=None):

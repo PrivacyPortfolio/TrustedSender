@@ -114,6 +114,14 @@ class Pages(base.Base):
         self.assertTrue(any("<script>words</script>" in w and "Attachments: 2" in w for w in got["shown"]))
         self.assertEqual(self.lines(got).count("That was us"), 1)
 
+    def test_one_that_the_host_has_to_look_at_has_no_answer_to_give(self):
+        begin, device = self.post("/sign-in/start")[1], base.Device()
+        device.user = "AAAA"
+        held = {"messageEventId": "01a2c000-0000-7000-8000-000000000001", "receivedAt": "2026-12-31T00:00:00Z", "status": "held", "reason": "needs-a-look"}
+        got = self.page([ok(begin), ok({"access_token": "T", "expires_in": 600}), ok({"addresses": []}), ok({"items": []}), ok({"items": [held]})], {"get": device.answer(begin)})
+        self.assertIn("Held: somebody has to look at it", self.lines(got))
+        self.assertNotIn("That was us", self.lines(got))
+
     def test_a_correction_is_asked_for(self):
         begin, device = self.post("/sign-in/start")[1], base.Device()
         device.user = "AAAA"
