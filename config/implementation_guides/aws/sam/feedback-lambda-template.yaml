@@ -33,7 +33,7 @@ Parameters:
     Type: String
     Default: ""
     AllowedPattern: '^(arn:\S+)?$'
-    Description: AddressHashKeyArn, an output of the registration stack
+    Description: AddressHashKeyArn, an output of the API stack
   LogRetentionDays:
     Type: Number
     Default: 90

@@ -14,6 +14,7 @@ import idmint  # noqa: E402
 import policy_adapter as pa  # noqa: E402
 import policy_routes  # noqa: E402
 import policy_stores as ps  # noqa: E402
+import registry as rg  # noqa: E402
 import trusted_sender_service as tss  # noqa: E402
 from api_router import Deps, Router  # noqa: E402
 
@@ -57,9 +58,11 @@ class World:
         self.reps, self.store = tss.MemoryRepresentations(), tss.MemoryStore()
         self.service = tss.TrustedSenderService(DICTIONARY, self.store, None, self.reps, clock=self.clock)
         self.specs, self.heads, self.logs = pa.MemorySpecStore(), ps.MemoryPolicyHeads(), []
-        self.deps = Deps(self.service, self.specs, self.heads, log=self.logs.append)
+        self.registry = rg.Registry(rg.MemoryItems(), b"k")
+        self.deps = Deps(self.service, self.specs, self.heads, log=self.logs.append, registry=self.registry)
         self.router = Router([*policy_routes.OPERATIONS, *extra_operations], self.deps)
         self.org = idmint.mint_entity_id()
+        self.deps.owner = self.org
         self._keys = 0
 
     def client(self, role=None):
@@ -89,6 +92,10 @@ class World:
 
     def get(self, client, kind, **kw) -> Resp:
         return self.call("GET", f"/trusted-sender/policy/{kind}", client=client, query={"acted_for": self.org}, **kw)
+
+    def listed(self, *values):
+        """How the lists write these."""
+        return sorted(self.registry.list_value(v) for v in values)
 
     def events(self, event_type):
         return sorted((e for e in self.store._events.values() if e["type"] == event_type), key=lambda e: e["event_id"])

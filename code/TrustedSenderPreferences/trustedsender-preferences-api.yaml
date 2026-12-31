@@ -188,7 +188,8 @@ paths:
         Host does not list is 400 not_listed. A FileComplaint names the event that it is about. One about phishing in a message holds
         all mail from the same address at once. It opens again if the Host refuses the complaint or whoever complained takes it back.
         If the Host says that it is done, mail from that address stays closed to everyone. An agent of the Host decides neither.
-        If the address is that of a TrustedSender in good standing, only that one message is held or closed.
+        If the address is that of a TrustedSender in good standing, only that one message is held or closed. A BlockAddress for such an
+        address is 409 in_good_standing, and so is a list that blocks one.
       parameters:
         - {name: Idempotency-Key, in: header, required: true, schema: {type: string, minLength: 1, maxLength: 200, pattern: "^[\\x21-\\x7e]+$"}}
         - {name: X-Context-Id, in: header, required: false, description: "The workflow this belongs to.", schema: {type: string, format: uuid}}
@@ -296,6 +297,44 @@ paths:
                       - {$ref: "#/components/schemas/Limit"}
                       - {type: "null"}
                   listed: {type: array, items: {type: string}}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+        "503": {$ref: "#/components/responses/Error"}
+
+  /trusted-sender/addresses:
+    get:
+      operationId: getAddresses
+      summary: Read the addresses a TrustedSender registered
+      description: >
+        A TrustedSender gets its own; your sign-in decides whose. The Host's side names one with trusted_sender. Needs the decision
+        declare-sender. Every reading is logged as RecordAccessed. These are not the allow and block lists: those cannot be read.
+      security:
+        - clientAssertionOAuth: ["preferences:read"]
+      parameters:
+        - {name: trusted_sender, in: query, schema: {type: string}, description: "A trusted-sender-id. For the Host's side, which has to give it."}
+      responses:
+        "200":
+          description: The addresses linked now, the oldest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [trustedSender, addresses]
+                properties:
+                  trustedSender: {type: string}
+                  addresses:
+                    type: array
+                    items:
+                      type: object
+                      required: [address, use, linkStatus, addedBy, since]
+                      properties:
+                        address: {type: [string, "null"], description: "null where no copy was kept"}
+                        use: {type: string}
+                        linkStatus: {type: string, enum: [found, declared, confirmed], description: "found is shown to the Host's side only"}
+                        addedBy: {type: string, enum: [registration-form, contact, maintainer, system, representative]}
+                        since: {type: string, format: date-time}
         "400": {$ref: "#/components/responses/Error"}
         "401": {$ref: "#/components/responses/Error"}
         "403": {$ref: "#/components/responses/Error"}
@@ -611,7 +650,7 @@ components:
       properties:
         allow: {type: array, items: {type: string}}
         hold: {type: array, items: {type: string}}
-        block: {type: array, items: {type: string}, description: "Dropped at the edge, after the message is copied."}
+        block: {type: array, items: {type: string}, description: "Judged when a message is classified. Never applied to a TrustedSender in good standing."}
         entries:
           type: array
           maxItems: 2000
@@ -624,7 +663,7 @@ components:
             required: [action, value, reason]
             properties:
               action: {type: string, enum: [allow, hold, block]}
-              value: {type: string, description: "An address, or a domain as @example.org."}
+              value: {type: string, description: "An address, or a domain as @example.org. It is kept and given back as a keyed hash, which can be sent again as it is."}
               includeSubdomains: {type: boolean, default: false, description: "Domain entries only."}
               expiresAt: {type: string, format: date-time, description: "Stored as UTC."}
               reason: {type: string, maxLength: 120}

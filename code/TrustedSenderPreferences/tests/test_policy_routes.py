@@ -238,7 +238,8 @@ class GetTests(unittest.TestCase):
         put = w.put(owner, "addresses", {"block": ["B@x.example", "a@x.example"], "allow": ["c@x.example"]})
         r = w.get(owner, "addresses")
         self.assertEqual(r.status, 200)
-        self.assertEqual(r.body["policy"], {"allow": ["c@x.example"], "hold": [], "block": ["a@x.example", "b@x.example"]})
+        self.assertEqual(r.body["policy"], {"allow": w.listed("c@x.example"), "hold": [], "block": w.listed("a@x.example", "b@x.example")})
+        self.assertNotIn("x.example", json.dumps([list(w.specs._specs.values()), w.registry.items.items], default=str))
         self.assertEqual((r.body["etag"], r.headers["ETag"], r.body["event_id"]), (put.body["etag"], f'"{put.body["etag"]}"', put.body["event_id"]))
 
     def test_a_missing_spec_is_a_clear_server_error(self):
@@ -304,13 +305,13 @@ class PipelineTests(unittest.TestCase):
                 return pa.ApplyResult("applied")
 
         gateway = Gateway()
-        applier = pa.PolicyApplier(w.service, gateway, w.specs, pa.MemoryAppliedStore(), system)
+        applier = pa.PolicyApplier(w.service, gateway, w.specs, pa.MemoryAppliedStore(), system, w.org)
         first = w.put(owner, "addresses", ADDRESSES)
         second = w.put(owner, "addresses", {"block": ["spam@example.net", "x@example.net"]}, if_match=f'"{first.body["etag"]}"')
         for event_id in (first.body["event_id"], second.body["event_id"]):
             w.clock.ms += 10                                   # the applier calls the processor directly: tick like a real clock
             applier.handle(w.store.get(event_id))
-        self.assertEqual([p.block for p in gateway.seen], [("spam@example.net",), ("spam@example.net", "x@example.net")])
+        self.assertEqual([p.block for p in gateway.seen], [tuple(w.listed("spam@example.net")), tuple(w.listed("spam@example.net", "x@example.net"))])
         applied = w.events(pa.APPLIED)
         self.assertEqual([e["evidence"]["outcome"] for e in applied], ["applied", "applied"])
         self.assertEqual(applied[1]["evidence"]["appliedSha256"], second.body["etag"])

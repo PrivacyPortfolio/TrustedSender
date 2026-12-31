@@ -15,6 +15,8 @@ Rules, in the order they are checked:
     'change-mail-policy' for the Entity (the owner role by default). A viewer or manager gets 403, and reading needs the
     same decision, because the dictionary has no separate read decision for policy yet (readDecisions holds only
     view-activity).
+  * Only the Host's Entity has a policy here (403 not_your_installation). A TrustedSender holds the owner role for its own Entity, and
+    what it saved would otherwise be taken for the Host's.
   * An agent never replaces the `addresses` policy, whatever its role: it makes a request to allow or block an address
     (POST /trusted-sender/action), which somebody else decides. 403 request_needed.
   * Lost updates are refused. A PUT must say what it replaces: If-Match: "<sha256>" for a change, If-None-Match: * for
@@ -33,7 +35,7 @@ import re
 
 import policy_adapter as pa
 import trusted_sender_service as tss
-from api_router import ApiError, Deps, Operation, Request, Response
+from api_router import ApiError, Deps, Operation, Request, Response, only_the_owners
 
 DECISION = "change-mail-policy"
 KINDS = ("connection", "handling", "addresses")
@@ -58,6 +60,7 @@ def _entity(value, field="acted_for") -> str:
 def _require_decision(deps: Deps, req: Request, entity: str) -> None:
     if DECISION not in deps.service.held_decisions(req.principal, entity):
         raise ApiError(403, "forbidden", "no role held for this Entity may change or read its mail policy")
+    only_the_owners(deps, entity)
 
 
 def _etag_value(raw: str) -> str:
@@ -89,6 +92,18 @@ def get_policy(req: Request, deps: Deps) -> Response:
                           "event_id": head["event_id"], "policy": policy.to_spec()}, _etag_header(head["sha256"]))
 
 
+def _hashed(registry, policy):
+    """No list keeps an address that can be read. One that can never be blocked is refused here, while it still can."""
+    if registry is None:
+        raise ApiError(503, "registry_unavailable", "this deployment has no key for its address lists")
+    blocked = [*policy.block, *(e["value"] for e in policy.entry_dicts() if e["action"] == "block")]
+    never = [v for v in blocked if not v.startswith("@") and not pa.HASHED.fullmatch(v) and registry.in_good_standing(v)]
+    if never:
+        raise ApiError(409, "in_good_standing", f"{len(never)} of the blocked addresses belong to a TrustedSender in good standing, whose mail is never "
+                       "blocked. To end that, a person of the Host's suspends the registration")
+    return pa.hashed(policy, registry.list_value)
+
+
 def put_policy(req: Request, deps: Deps) -> Response:
     kind = _kind(req)
     body = req.body
@@ -106,6 +121,8 @@ def put_policy(req: Request, deps: Deps) -> Response:
         policy = pa.policy_from_spec(kind, body["policy"])
     except pa.PolicyError as exc:
         raise ApiError(400, "invalid_policy", str(exc)[:300])
+    if kind == "addresses":
+        policy = _hashed(deps.registry, policy)
     sha = pa.digest(policy)
     head = deps.heads.get(entity, kind)
 
@@ -131,6 +148,8 @@ def put_policy(req: Request, deps: Deps) -> Response:
     if head is not None:
         text = deps.specs.get(kind, head["sha256"])
         previous = pa.parse_canonical(text) if text else None
+        if previous and kind == "addresses":
+            previous = pa.hashed(previous, deps.registry.list_value)
     deps.specs.put(policy)                                                 # the spec exists before the log refers to it
     evidence = pa.changed_evidence(policy, previous_sha256=head["sha256"] if head else None,
                                    spec_uri=deps.specs.uri(kind, sha), previous=previous)

@@ -68,15 +68,17 @@ class AppliedWorld:
         oauth_clients.create_table(self.ddb, "state")
         self.s3.create_bucket(Bucket="specs")
         self.clock, self.logs = s.Clock(), []
-        self.deps = api.build_deps(ddb=self.ddb, s3=self.s3, events_table="events", state_table="state", bucket="specs",
+        s.rg.DynamoItems.create_table(self.ddb, "registry")
+        self.deps = api.build_deps(registry=s.rg.Registry(s.rg.DynamoItems(self.ddb, "registry"), b"k"), ddb=self.ddb, s3=self.s3, events_table="events", state_table="state", bucket="specs",
                                    dictionary=s.DICTIONARY, clock=self.clock, log=self.logs.append)
-        self.router = api.build_router(self.deps)
         self.org, self.owner, self.system = (s.idmint.mint_entity_id() for _ in range(3))
+        self.deps.owner = self.org
+        self.router = api.build_router(self.deps)
         rs.DynamoRepresentations(self.ddb, "state").add(self.owner, self.org, "owner", s.NOW - 1)
-        self.fake, self.applier_logs, self.seq = FakeMM(existing_lists=[CFG.block_list_name]), [], 0
+        self.fake, self.applier_logs, self.seq = FakeMM(existing_lists=[CFG.block_list_name], members=["old@x.example"]), [], 0      # from an earlier version
         self.applier, self.store = applier_app.build_applier(
             ddb=self.ddb, s3=self.s3, mailmanager=self.fake, events_table="events", state_table="state", policy_bucket="specs",
-            dictionary=s.DICTIONARY, config=CFG, system_entity_id=self.system, clock=self.clock, log=self.applier_logs.append)
+            dictionary=s.DICTIONARY, config=CFG, system_entity_id=self.system, owner=self.org, clock=self.clock, log=self.applier_logs.append)
 
     def tearDown(self):
         self.mock.stop()
@@ -112,7 +114,7 @@ class StreamToGatewayTests(AppliedWorld, unittest.TestCase):
         body = self.put(["a@x.example"], "k1", **{"If-None-Match": "*"})
         event = self.stream_event(body["event_id"])
         self.assertEqual(self.applier_handler(event), {"batchItemFailures": []})
-        self.assertEqual(self.fake.members, ["a@x.example"])
+        self.assertEqual(self.fake.members, [])                    # the gate drops nobody by address
         (applied,) = self.applied_events()
         self.assertEqual((applied["actor_type"], applied["actor"], applied["evidence"]["outcome"], applied["evidence"]["appliedSha256"]),
                          ("system", self.system, "applied", body["etag"]))
@@ -120,7 +122,7 @@ class StreamToGatewayTests(AppliedWorld, unittest.TestCase):
         # the stream delivers at least once: the same record again changes nothing and logs nothing new
         calls = len(self.fake.calls)
         self.assertEqual(self.applier_handler(event), {"batchItemFailures": []})
-        self.assertEqual((len(self.applied_events()), self.fake.members), (1, ["a@x.example"]))
+        self.assertEqual((len(self.applied_events()), self.fake.members), (1, []))
         self.assertTrue(set(self.fake.calls[calls:]) <= {"list_address_lists", "list_members_of_address_list", "get_address_list"})
 
     def test_an_older_change_arriving_late_is_superseded_not_applied(self):
@@ -128,7 +130,7 @@ class StreamToGatewayTests(AppliedWorld, unittest.TestCase):
         second = self.put(["b@x.example"], "k2", **{"If-Match": f'"{first["etag"]}"'})
         self.applier_handler(self.stream_event(second["event_id"]))
         self.applier_handler(self.stream_event(first["event_id"]))
-        self.assertEqual(self.fake.members, ["b@x.example"])
+        self.assertEqual(self.fake.members, [])
         self.assertEqual(sorted(e["evidence"]["outcome"] for e in self.applied_events()), ["applied", "superseded"])
 
     def test_other_events_are_ignored(self):
@@ -142,7 +144,7 @@ class StreamToGatewayTests(AppliedWorld, unittest.TestCase):
         self.assertEqual(self.applier_handler(self.stream_event(body["event_id"])), {"batchItemFailures": []})
         (applied,) = self.applied_events()
         self.assertEqual((applied["evidence"]["outcome"], applied["evidence"]["reasonCode"]), ("failed", "spec_not_found"))
-        self.assertEqual(self.fake.members, [])
+        self.assertEqual(self.fake.members, ["old@x.example"])
 
     def test_a_throttled_gateway_asks_the_stream_to_retry_from_that_record(self):
         body = self.put(["a@x.example"], "k1", **{"If-None-Match": "*"})
@@ -153,7 +155,7 @@ class StreamToGatewayTests(AppliedWorld, unittest.TestCase):
         self.assertEqual(self.applied_events(), [])                 # nothing logged, nothing remembered: the retry starts clean
         self.fake.fail = None
         self.assertEqual(self.applier_handler(event), {"batchItemFailures": []})
-        self.assertEqual((len(self.applied_events()), self.fake.members), (1, ["a@x.example"]))
+        self.assertEqual((len(self.applied_events()), self.fake.members), (1, []))
 
     def test_no_address_reaches_the_applier_logs(self):
         body = self.put(["secret.person@example.com"], "k1", **{"If-None-Match": "*"})

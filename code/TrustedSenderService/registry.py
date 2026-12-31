@@ -5,7 +5,8 @@
 
 One Registry, two stores: MemoryItems for tests and examples, DynamoItems for one DynamoDB table
 (partition key `pk`, sort key `sk`). This table is separate from the event log: it changes over time and holds
-personal data. Phone numbers (+ and the country code) are kept only so that a request to stop can be honored; senders are looked
+personal data. An address is found by its keyed hash. The form its contact sent in can be read, because the Host has to be able to write to
+them; what else is linked to a TrustedSender has an encrypted copy beside the registration, for them and for the Host (registered_addresses.py). Phone numbers (+ and the country code) are kept only so that a request to stop can be honored; senders are looked
 up by email address. Changes are not yet recorded as events.
 """
 from __future__ import annotations
@@ -26,6 +27,7 @@ NEXT = {"pending": ("accepted", "revoked"), "accepted": ("suspended", "revoked")
         "suspended": ("accepted", "revoked"), "revoked": ()}
 # how sure the link between an address and a TrustedSender is (identifier.linkStatuses in the dictionary), weakest first
 LINK_STATUSES = ("found", "declared", "confirmed")
+_ADDED_BY = ("registration-form", "contact", "maintainer", "system")          # shown as they are; anybody else is a representative
 _ADDR = re.compile(r"^[^@\s<>,;\"()\[\]\\:]+@[^@\s<>,;\"()\[\]\\:]+$")
 
 
@@ -42,6 +44,7 @@ def normalize_email(address: str) -> str:
     return local + "@" + domain.encode("idna").decode("ascii")
 
 
+HASHED = re.compile(r"@?k\w*#[0-9a-f]{64}")          # what list_value() makes
 _PHONE = re.compile(r"\+[1-9][0-9]{6,14}")
 
 
@@ -170,14 +173,23 @@ class Directory:
 
 
 class Registry:
-    def __init__(self, items, key: bytes, key_id: str = "k1"):
-        self.items, self.key, self.key_id = items, key, key_id  # the key belongs in KMS or Secrets Manager
+    def __init__(self, items, key: bytes, key_id: str = "k1", seal=None):
+        """seal: registered_addresses.KmsSeal, for the parts that link an address or show it. Without one, no copy is kept."""
+        self.items, self.key, self.key_id, self.seal = items, key, key_id, seal  # the key belongs in KMS or Secrets Manager
 
     # -- addresses
     def _lookup_key(self, address):
-        kind, value = normalize(address)
-        digest = hmac.new(self.key, kind.encode() + b"\0" + value.encode(), hashlib.sha256).hexdigest()
-        return f"LOOKUP#{self.key_id}#{digest}"
+        return "LOOKUP#" + self._hash(*normalize(address))
+
+    def _hash(self, kind, value):
+        return f"{self.key_id}#" + hmac.new(self.key, kind.encode() + b"\0" + value.encode(), hashlib.sha256).hexdigest()
+
+    def list_value(self, value: str) -> str:
+        """An address or an @domain as a list keeps it: the keyed hash, with the @ in front for a domain. A hash stays as it is. A domain name is
+        easier to guess than an address, but without the key a guess cannot be tried."""
+        if HASHED.fullmatch(value):
+            return value
+        return "@" + self._hash("domain", value[1:].lower()) if value.startswith("@") else self.sender_key(value)
 
     def sender_key(self, address) -> str:
         """The same for every message from an address, and useless without the key. Unlike an identifier it needs no row, so asking for it
@@ -193,10 +205,10 @@ class Registry:
         if found:
             return found
         identifier_id = "idn_" + idmint._b32(secrets.token_bytes(16))
-        kind, value = normalize(address)
+        kind, _ = normalize(address)
         try:
             self.items.put((self._lookup_key(address), "-", {"identifier_id": identifier_id}),
-                           (f"IDN#{identifier_id}", "-", {"kind": kind, "value": value, "blocked": False}), new=True)
+                           (f"IDN#{identifier_id}", "-", {"kind": kind, "blocked": False}), new=True)
         except Exists:  # someone else created it first
             return self.find(address)
         return identifier_id
@@ -276,9 +288,32 @@ class Registry:
             raise ValueError("unknown link status")
         identifier_id = self.resolve_or_create(address)
         entity_id, at = self._root(tsid)["entity_id"], at or now()
+        self._keep_copy(address, tsid, identifier_id)                  # first, so that a link never lacks its row
         self.items.put((f"IDN#{identifier_id}", f"BIND#{entity_id}#{use}#{at}#{secrets.token_hex(4)}",  # two links can share a time
                         {"entity_id": entity_id, "use": use, "valid_from": at, "added_by": added_by,
                          "link_status": link_status}), new=True)
+
+    def _keep_copy(self, address, tsid, identifier_id):
+        pk, sk = f"TS#{tsid}", f"ADDR#{identifier_id}"
+        if not (self.items.get(pk, sk) or {}).get("sealed"):
+            self.items.put((pk, sk, {"sealed": self.seal.seal(normalize(address)[1], tsid) if self.seal else None}))
+
+    def addresses(self, tsid) -> list[dict]:
+        """What is linked to a TrustedSender now. address is None where no copy was kept."""
+        if self.seal is None:
+            raise RuntimeError("this registry cannot open addresses")
+        entity_id, out = self._root(tsid)["entity_id"], []
+        for row in self.items.query(f"TS#{tsid}", "ADDR#"):
+            links = [b for b in self._current(row["sk"].removeprefix("ADDR#"), now()) if b["entity_id"] == entity_id]
+            address = self.seal.open(row["sealed"], tsid) if links and row.get("sealed") else None
+            out += [{"address": address, "use": b["use"], "linkStatus": _link_status(b), "since": b["valid_from"],
+                     "addedBy": b["added_by"] if b["added_by"] in _ADDED_BY else "representative"} for b in links]
+        return sorted(out, key=lambda a: (a["since"], a["address"] or ""))
+
+    def _forget_copy(self, address, tsid):
+        identifier_id = self.find(address)
+        if identifier_id and self.items.get(f"TS#{tsid}", f"ADDR#{identifier_id}"):
+            self.items.put((f"TS#{tsid}", f"ADDR#{identifier_id}", {"sealed": None}))
 
     def add_found(self, address, tsid):
         """Link an address the system found. It carries no trust until a representative declares it. Returns False, and changes
@@ -310,9 +345,11 @@ class Registry:
     def reject(self, address, tsid):
         """The contact said the address is not theirs. The link is closed, and add_found will not make it again."""
         self._change_bindings(address, tsid, valid_to=now(), rejected=True)
+        self._forget_copy(address, tsid)
 
     def unbind(self, address, tsid):
         self._change_bindings(address, tsid, valid_to=now())
+        self._forget_copy(address, tsid)
 
     def linked(self, address) -> list[str]:
         """The Entities this address is linked to in any way, a found address included. For a rule that protects them: when in doubt it

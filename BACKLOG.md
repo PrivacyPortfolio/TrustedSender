@@ -378,8 +378,8 @@ the owner.
     in `artifacts/pages`, `registration_handler.py` and `confirm_handler.py`, and the email in `artifacts/templates`. A test takes it from
     the page to the accepted TrustedSender. It has its own stack, `registration-template.yaml`, with
     `registration_setup.py` for the parameters and the Host's own pages: a public API with two routes, two Lambdas, the registry's hash
-    key in Secrets Manager, and two limits (posts an hour for a visitor, emails a day in all). Not deployed yet. The main API does not
-    use the registry yet; when it does it needs this same key (output `AddressHashKeyArn`). Left: a receipt with the registration's id and an unsubscribe link, which the old page
+    key in Secrets Manager, and two limits (posts an hour for a visitor, emails a day in all). Not deployed yet. The main API reads the
+    registry with the same key, which the API stack makes (output `AddressHashKeyArn`). Left: a receipt with the registration's id and an unsubscribe link, which the old page
     promised and nothing sends. Universal unsubscribe has a set without its handler and send template.
     Decided (maintainer): only generic pages, forms and templates are in the repo, named by pattern (request, response, notice, report) and
     not by subject; a Host's own versions stay in its private folder, and it may publish them itself. `artifact_id` replaces
@@ -461,8 +461,8 @@ the owner.
     all mail from that From address at once. Refused by a person of the Host's, or withdrawn by the TrustedSender or Recipient who complained, it opens
     again. Done, it stays closed to everyone, whoever complained (maintainer): new mail is classified `block`, reason `closed-by-complaint`, and
     neither a release nor `AllowAddress` opens it. Any other complaint is recorded and answered. Left:
-    - An investigation, audit or assessment is a process of its own, to be added on (maintainer). It is the only thing that could open an
-      address again, apart from registering and confirming it (103).
+    - An investigation, audit or assessment is a process of its own, to be added on (maintainer). Until then a person of the Host's can open an
+      address again that was closed by mistake: `address_list.py reopen`.
     - Whoever complained is reached through another channel or an intermediary, not at the closed address (maintainer). The System sends nothing
       there (104); there is no other channel yet.
     - To deploy: the classify step has to be updated with the API, because it notes who sent a message. One that was classified before has to be
@@ -476,29 +476,53 @@ the owner.
 103. **No lock-out: a TrustedSender in good standing always gets through** (maintainer: anything else is a catastrophic failure). Good standing =
     the registration is accepted and the address confirmed. Built, not deployed: `registry.in_good_standing`, the classify step, `complaints.py`,
     and `standing.py`, with which the Host suspends a registration and gives it back. Left, and until then the promise is not kept:
-    - A plain `block` entry in the addresses policy is enforced by the mail gate, before the classify step can know better. The gate must not be
-      told to drop anybody by address, or not without this check. (The applier that tells it is off by default.)
-    - `BlockAddress` for such an address is accepted and says `done`, and has no effect on real mail: the API cannot look an address up.
     - Mail sent for a TrustedSender by a service that signs with its own domain is held, because it looks like a forgery (67).
     - Nobody is told that a message was held. The registered contact has to hear of it, not at the address that may be forged, and be able to see
       a safe copy (maintainer).
     - Whoever registers and confirms an address is in good standing under the `open` admission policy. An address that a complaint closed gets no
-      confirm link (104), so its holder cannot register at all, not even if the complaint was a mistake: nothing opens it again yet (102).
+      confirm link (104), so its holder cannot register until a person of the Host's reopens it (102).
 104. **One door out** (maintainer: matters most). Built, not deployed: `stops.Stops.allowed` checks every message for closed addresses, stops and
     limits, and `transport_adapter.py`, the only code that calls the mail provider, refuses a recipient that was not checked. Left:
     - It cannot see what the Host sends with its own mail program. The provider's own suppression list would cover more, and is not filled.
     - The preferences for outgoing mail (`channels`, `replies`, `phi-to-baa-holders`) are not asked here yet (98, 101).
     - To deploy: `ts-registration` has a new parameter, `RequestsTableName`; `registration_setup.py` fills it in.
 105. **Spam reports and bounces stop the mail** (maintainer: whoever marks a message as spam gets nothing more, the messages of the Program included,
-    until they contact the Host or register again). Built, not deployed: `feedback_log.py` puts the address on the stop list, `stop_list.py` shows,
+    until they contact the Host or register again). Built, not deployed: `feedback_log.py` puts the address on the stop list, `address_list.py` shows,
     stops and resumes one by hand. An address that does not exist is treated the same. Left:
-    - To deploy: `ts-feedback-log` runs an older version. Deploy it again with `--api-stack` and `--registration-stack`, once `ts-registration` exists.
+    - To deploy: `ts-feedback-log` runs an older version. Deploy `ts-api` first, which makes the key, and then this again with `--api-stack`.
       Until then a report is logged and stops nothing, with `not_stopped` in the log; no alarm watches for that word.
     - Not every provider passes spam reports on, Gmail among them. The one-click link is what works there.
     - A report on a message to several people at one provider can name all of them, and then all are stopped.
     - The one message that can still go to such an address is the link that somebody asks for on a page, which anybody can type an address into.
       It is limited to one an hour.
     - Nothing tells the Host that somebody was stopped, or a TrustedSender why the mail ended (103).
+106. **One address list, and no address in it that can be read** (maintainer). Built, not deployed: allow, hold and block entries, complaints and the
+    registry find an address by one keyed hash (`registry.list_value`), whole domains included; `address_list.py` shows everything that counts for
+    one address in both directions, and stops, resumes and reopens it. The gate drops nobody by address any more. An older list is read, and is put
+    right with the next change. Left:
+    - Where an address can still be read, apart from the encrypted copy that a TrustedSender and the Host can open (107), because somebody has to write to it or decide about it: the registration form (`SUB#` in the registry), the
+      `parameters` of a request such as `BlockAddress` (requests table), the stored mail, and what the mail provider keeps. Decide how long each stays,
+      and whether a request forgets its address once it is done.
+    - The hash is keyed (HMAC-SHA-256), which protects better than a plain one. A list from elsewhere that holds plain SHA-256 hashes, as DROP's does,
+      cannot be compared with it; that would need the addresses, or a second hash.
+    - Nobody can print the list. Whoever has to check it needs to know the address. A Host that wants more has to keep its own notes.
+    - The API can now try whether an address is known, because it has the key. Only the Host's side can make it do so.
+    - `hold` entries are still skipped by the classifier (19).
+    - A changed key would lose every list, stop and closed address at once. There is no way yet to change it.
+
+107. **What a TrustedSender can configure and monitor** (maintainer: the options the System gives the Host are extended to them; that is the
+    incentive to register). Built, not deployed: activity, preferences, requests, limits, and their registered addresses
+    (`registered_addresses.py`, `address_routes.py`), which the Host's side reads too and every reading of which is logged. Left:
+    - Only the Host's Entity has a mail policy here (`api_router.only_the_owners`, and the applier checks it again). Before, a TrustedSender
+      with the scope `policy:write` could have replaced the Host's.
+    - A TrustedSender has no way yet to get a sign-in (56). Until then none of this reaches them.
+    - Registering and leaving with an agent: the endpoints exist for the forms, and the agent calls the same ones.
+    - Declare, correct and remove an address; say which of their own senders may write to the Host (90); who acts for them.
+    - What became of each of their messages and why, in general terms; which of the Host's rules concern them.
+    - The bundler: datasets put together ahead of time for whoever is signed in, also as an answer to a request for information. The parts
+      that read (activity, preferences, limits, addresses) all take (caller, Entity, TrustedSender), so that it can call them.
+    - `RecordAccessed` does not mention `registered-addresses` as a `recordKind`, and has no public evidence: a TrustedSender sees that a record
+      was read, and not which, or whether by the Host. Needs a dictionary change.
 
 ## API, authentication and policy
 

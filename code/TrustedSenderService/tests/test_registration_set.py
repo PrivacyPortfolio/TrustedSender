@@ -253,6 +253,7 @@ class Registration(unittest.TestCase):
                "KNOWN_ARTIFACTS": self.artifact, "HOST_VALUES": json.dumps(vf.MADE_UP_HOST), "SENDER": "trustedsender@host.example", "CAPTURE_BCC": "capture@host.example"}
         with mock_aws(), mock.patch.dict(os.environ, env), mock.patch.object(rh, "_parts", None), mock.patch.object(boto3, "DEFAULT_SESSION", None):
             db, ses = boto3.client("dynamodb"), boto3.client("sesv2")
+            os.environ["ADDRESS_COPY_KEY"] = boto3.client("kms").create_key()["KeyMetadata"]["Arn"]
             dynamodb_store.create_table(db, "events")
             registry.DynamoItems.create_table(db, "registry")
             registry.DynamoItems.create_table(db, "requests")

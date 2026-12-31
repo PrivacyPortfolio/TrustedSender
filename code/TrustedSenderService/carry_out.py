@@ -2,7 +2,7 @@
 
 A carrier has
   needs                  the decision (representation.decisions) that whoever carries the action out must hold for the owner
-  check(params)          raises NotDone if this can never be carried out, before anything is recorded
+  check(action, params)  raises NotDone if this can never be carried out, before anything is recorded
   run(action, params, request_id, principal) -> the event-id of the change, or None if it was so already
 
 run() can be called again for the same request: after a crash it finishes what was begun and does not do it twice.
@@ -25,7 +25,7 @@ class NotDone(Exception):
 class AddressLists:
     """AllowAddress and BlockAddress: an entry in the owner's current `addresses` policy, which is what the classifier reads.
 
-    An address is on one list only, so blocking an allowed address moves it. The entry says which request put it there and who
+    The lists hold keyed hashes (registry.list_value). An address is on one list only, so blocking an allowed address moves it. The entry says which request put it there and who
     decided. A message from the address is still received, kept and logged; what changes is how the next one is classified."""
     ACTIONS = {"AllowAddress": "allow", "BlockAddress": "block"}
     needs = "change-mail-policy"
@@ -34,10 +34,15 @@ class AddressLists:
         self._sleep = sleep
         self._svc, self._heads, self._specs, self._owner, self._registry = service, heads, specs, owner, registry
 
-    def check(self, params: dict) -> None:
+    def check(self, action: str, params: dict) -> None:
         if params.get("permissions"):
             raise NotDone(400, "not_supported", "an address is allowed or blocked as a whole; 'permissions' cannot be carried out yet")
-        self._address(params)
+        address = self._address(params)
+        if self._registry is None:
+            raise NotDone(503, "registry_unavailable", "this deployment has no key for its address lists")
+        if action == "BlockAddress" and self._registry.in_good_standing(address):
+            raise NotDone(409, "in_good_standing", "this address belongs to a TrustedSender in good standing, whose mail is never blocked. "
+                          "To end that, a person of the Host's suspends the registration")
 
     @staticmethod
     def _address(params):
@@ -57,10 +62,12 @@ class AddressLists:
         policy = pa.parse_canonical(text) if text else None
         if policy is None or pa.digest(policy) != head["sha256"]:     # changing what cannot be read would empty the lists
             raise NotDone(503, "policy_unreadable", "the current address lists cannot be read, so they were not changed")
-        return head, policy
+        return head, pa.hashed(policy, self._registry.list_value)     # a list from before the hashes is put right with the first change
 
     def run(self, action: str, params: dict, request_id: str, principal):
-        address, want = self._address(params), self.ACTIONS[action]
+        self.check(action, params)                                    # they may have come into good standing while it waited
+        plain, want = self._address(params), self.ACTIONS[action]
+        address = self._registry.list_value(plain)
         for attempt in range(1, TRIES + 1):
             head, old = self._current()
             was = _where(old, address)
@@ -70,8 +77,8 @@ class AddressLists:
             sha = self._specs.put(new)                                # the spec exists before the log refers to it
             evidence = pa.changed_evidence(new, previous_sha256=head["sha256"] if head else None,
                                            spec_uri=self._specs.uri("addresses", sha), previous=old)
-            if self._registry:
-                who = self._registry.resolve_or_create(address)
+            who = self._registry.find(plain)                          # None: nobody has an id for it, and this makes none
+            if who:
                 evidence["identifierChanges"] = [{"identifier": who, "list": name, "change": "removed"} for name, _ in was if name != want] + [
                     {"identifier": who, "list": want, "change": "added"}]
             before = head["event_id"] if head else None
@@ -98,7 +105,7 @@ class Releases:
         self._svc, self._events, self._states, self._ours = service, events, states, (owner, system)
         self._owner = owner
 
-    def check(self, params: dict) -> None:
+    def check(self, action: str, params: dict) -> None:
         self._releasable(params["event_id"])
 
     def _releasable(self, received_id):

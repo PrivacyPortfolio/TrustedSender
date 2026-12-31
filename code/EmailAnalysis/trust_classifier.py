@@ -91,20 +91,38 @@ class Entry:
         when = datetime.fromisoformat(self.expires_at)
         return (when if when.tzinfo else when.replace(tzinfo=timezone.utc)) <= now
 
-    def matches(self, address: str, domain: str) -> bool:
+    def matches(self, address: str, domain: str, above=()) -> bool:
+        """All three as the lists write them. above: the domains that this one is under."""
         if self.kind == "address":
             return self.value == address
-        return domain == self.value or (self.include_subdomains and domain.endswith("." + self.value))
+        return domain == self.value or (self.include_subdomains and self.value in above)
 
 
 class TrustLists:
     """The allow and block entries. sha256() identifies exactly what a decision was made with."""
 
-    def __init__(self):
+    def __init__(self, written=None):
+        """written(kind, value): how a list writes an address or a domain. The real ones keep keyed hashes (policy_lists.py), so an entry can be
+        found for a message and not be read. Without it they are written as they are."""
         self._entries: dict[tuple, Entry] = {}
+        self._written = written or (lambda kind, value: value)
+
+    def add_written(self, action: str, kind: str, value: str, **more) -> Entry:
+        """An entry that is written that way already."""
+        return self._add(action, kind, value, **more)
+
+    def matching(self, address: str, domain: str) -> list[Entry]:
+        labels = domain.split(".")
+        above = {self._written("domain", ".".join(labels[n:])) for n in range(1, len(labels) - 1)}
+        names = self._written("address", address), self._written("domain", domain), above
+        return [e for e in self.entries() if e.matches(*names)]
 
     def add(self, action: str, kind: str, value: str, *, reason: str, added_by: str,
             include_subdomains: bool = False, expires_at: str | None = None) -> Entry:
+        return self._add(action, kind, self._written(kind, normalize(kind, value)), reason=reason, added_by=added_by,
+                         include_subdomains=include_subdomains, expires_at=expires_at)
+
+    def _add(self, action, kind, value, *, reason, added_by, include_subdomains=False, expires_at=None) -> Entry:
         if action not in ACTIONS:
             raise ValueError(f"action must be one of {ACTIONS}")
         if not reason or not added_by:
@@ -113,7 +131,7 @@ class TrustLists:
             raise ValueError("include_subdomains applies to domain entries only")
         if expires_at:
             datetime.fromisoformat(expires_at)
-        entry = Entry(action, kind, normalize(kind, value), reason, added_by, bool(include_subdomains), expires_at or None)
+        entry = Entry(action, kind, value, reason, added_by, bool(include_subdomains), expires_at or None)
         self._entries[(action, kind, entry.value)] = entry
         return entry
 
@@ -204,7 +222,7 @@ def authenticate(raw: bytes, from_domain: str, dnsfunc=None) -> tuple[bool, str]
 
 
 def _listed(lists: TrustLists, address: str, domain: str, now: datetime) -> Entry | None:
-    live = [e for e in lists.entries() if not e.expired(now) and e.matches(address, domain)]
+    live = [e for e in lists.matching(address, domain) if not e.expired(now)]
     for level in ("address", "domain"):
         at_level = [e for e in live if e.kind == level]
         if at_level:

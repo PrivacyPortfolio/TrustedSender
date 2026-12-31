@@ -112,8 +112,19 @@ class ApplierTests(unittest.TestCase):
         self.svc = tss.TrustedSenderService(D, self.store, None, self.reps, clock=lambda: Clock.ms)
         self.specs, self.state, self.adapter = pa.MemorySpecStore(), pa.MemoryAppliedStore(), FakeAdapter()
         self.logs = []
-        self.applier = pa.PolicyApplier(self.svc, self.adapter, self.specs, self.state, SYSTEM, log=self.logs.append)
+        self.applier = pa.PolicyApplier(self.svc, self.adapter, self.specs, self.state, SYSTEM, ORG, log=self.logs.append)
         self.n = 0
+
+    def test_a_policy_of_anybody_but_the_owner_never_reaches_the_gateway(self):
+        """A TrustedSender holds the owner role for its own Entity, so the log takes its decision. It is not one about this gateway."""
+        policy, somebody = pa.AddressPolicy(block=["friend@example.net"]), idmint.mint_entity_id()
+        sha = self.specs.put(policy)
+        receipt = self.svc.process_event({"type": pa.CHANGED, "idempotency_key": "theirs", "actor_type": "human", "actor": somebody, "acted_for": somebody,
+                                          "evidence": pa.changed_evidence(policy, previous_sha256=None, spec_uri=f"mem://{sha}")},
+                                         principal=tss.Principal(somebody, "human"))
+        self.assertIsNone(self.applier.handle(self.store.get(receipt["event_id"])))
+        self.assertEqual((self.adapter.applied, self.state.last(self.adapter.implementation, "addresses")), ([], None))
+        self.assertEqual([line["msg"] for line in self.logs], ["policy_not_the_owners"])
 
     def change(self, policy, previous=None, **over):
         """Log a MailPolicyChanged as the owner and return the stored record."""
@@ -240,7 +251,7 @@ class ApplierTests(unittest.TestCase):
             def apply(self, policy):
                 return pa.ApplyResult()
         with self.assertRaises(ValueError):
-            pa.PolicyApplier(self.svc, Nameless(), self.specs, self.state, SYSTEM)
+            pa.PolicyApplier(self.svc, Nameless(), self.specs, self.state, SYSTEM, ORG)
 
 
 if __name__ == "__main__":

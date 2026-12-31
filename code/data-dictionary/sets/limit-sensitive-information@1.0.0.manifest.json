@@ -58,14 +58,14 @@
     "limits": {
       "version": "1.0.0",
       "path": "code/TrustedSenderService/limits.py",
-      "artifact_id": "01a2c4fe-16f0-76f5-beb2-903cf5c66b30",
-      "sha256": "6cef5966c3b65bbb359be318ddc6b51480b890c63411e9af8f960e423e6e880f"
+      "artifact_id": "01a2c918-7092-7d56-b9b9-fc89d4ae4968",
+      "sha256": "a68a064d879f4a2247a35be70e4fe56911f3d00cfb3bd4b33afb0a7184905ded"
     },
     "dictionary": {
-      "version": "8.5.0",
+      "version": "8.6.0",
       "path": "code/data-dictionary/dictionary.source.json",
       "artifact_id": "01a2bef5-bb74-787e-89d2-74bb40907a9c",
-      "sha256": "f74b68742075c026d15087b0106bac0db92fda99514e7c68395500cd4d1a6f4a"
+      "sha256": "41e216687f5db6e5ec4791fc6810464ea7186aa5501e4f6c48bef994be6b7df1"
     }
   }
 }

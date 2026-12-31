@@ -47,6 +47,9 @@ The dictionary lint reports 0 errors. Keep it that way, and do not silence the l
 - A TrustedSender in good standing is never locked out (maintainer): the registration is accepted and the address confirmed. Mail that is
   really theirs is let in, mail that may be forged in their name is held and not blocked, and no list, complaint or agent changes that. Only a
   person of the Host's ends it, by suspending the registration (`standing.py`). A change that could lock one out is wrong, whatever else it does.
+- The caller's sign-in determines which datasets are bundled (maintainer). What the Host can configure and monitor about the relationship, a
+  TrustedSender can too, for its own side, through the same endpoint; a form for people and an agent call the same one. Whose data comes back
+  never depends on something typed into the request, except that the Host's side names the TrustedSender it asks about.
 - The repository names no Host: use `host.example` for a domain, `person@host.example` for a mailbox, and `trustedsender-` as the prefix of
   a resource. A real value comes from the environment or a deploy parameter.
 - `x-endpoint`, `x-schema-ref` and `x-agent-card` are set by whoever generates an artifact, so it can be traced

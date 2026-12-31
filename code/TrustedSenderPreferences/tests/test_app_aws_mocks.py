@@ -28,11 +28,13 @@ class FullStackTests(unittest.TestCase):
         oauth_clients.create_table(self.ddb, "state")
         self.s3.create_bucket(Bucket="specs")
         self.clock = s.Clock()
-        self.logs = []
+        s.rg.DynamoItems.create_table(self.ddb, "registry")
+        self.people = s.rg.Registry(s.rg.DynamoItems(self.ddb, "registry"), b"k")
+        self.logs, org = [], s.idmint.mint_entity_id()
         self.deps = app.build_deps(ddb=self.ddb, s3=self.s3, events_table="events", state_table="state", bucket="specs",
-                                   dictionary=s.DICTIONARY, clock=self.clock, log=self.logs.append)
+                                   dictionary=s.DICTIONARY, clock=self.clock, log=self.logs.append, registry=self.people, owner=org)
         self.router = app.build_router(self.deps)
-        self.org, self.owner, self.viewer = (s.idmint.mint_entity_id() for _ in range(3))
+        self.org, self.owner, self.viewer = org, s.idmint.mint_entity_id(), s.idmint.mint_entity_id()
         self.reps = rs.DynamoRepresentations(self.ddb, "state")
         self.reps.add(self.owner, self.org, "owner", s.NOW - 1)
         self.reps.add(self.viewer, self.org, "viewer", s.NOW - 1)
@@ -56,17 +58,18 @@ class FullStackTests(unittest.TestCase):
         status, headers, body = self.put(self.owner, {"block": ["a@x.example"]}, "k1", **{"If-None-Match": "*"})
         self.assertEqual((status, body["status"]), (202, "logged"))
         sha = body["etag"]
-        # in S3, in the table, readable
+        # in S3, in the table, and without an address in it
+        hashed = [self.people.list_value("a@x.example")]
         self.assertEqual(self.s3.get_object(Bucket="specs", Key=f"policies/addresses/{sha}.json")["Body"].read().decode(),
-                         pa.canonical_json(pa.AddressPolicy(block=["a@x.example"])))
+                         pa.canonical_json(pa.AddressPolicy(block=hashed)))
         self.assertEqual(self.deps.heads.get(self.org, "addresses")["sha256"], sha)
         status, _, got = self.get(self.owner)
-        self.assertEqual((status, got["policy"]["block"], got["event_id"]), (200, ["a@x.example"], body["event_id"]))
+        self.assertEqual((status, got["policy"]["block"], got["event_id"]), (200, hashed, body["event_id"]))
         # the event is in the event table as the processor wrote it
         record = self.deps.service._store.get(body["event_id"])
         self.assertEqual((record["type"], record["evidence"]["toSha256"]), (pa.CHANGED, sha))
         # change it, then retry the change: same event
-        status, _, second = self.put(self.owner, {"block": ["a@x.example", "b@x.example"]}, "k2", **{"If-Match": f'"{sha}"'})
+        status, _, second = self.put(self.owner, {"block": [*got["policy"]["block"], "b@x.example"]}, "k2", **{"If-Match": f'"{sha}"'})   # what was read can be sent back
         self.assertEqual(status, 202)
         status, _, again = self.put(self.owner, {"block": ["a@x.example", "b@x.example"]}, "k2", **{"If-Match": f'"{sha}"'})
         self.assertEqual((status, again["event_id"]), (200, second["event_id"]))

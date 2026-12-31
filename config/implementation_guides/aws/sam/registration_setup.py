@@ -30,7 +30,8 @@ QUESTIONS = {"CP_org_name": "The name people know you by: ", "CP_domain": "Your 
 PAGES = {"registration": "RegistrationEndpoint", "registration-confirm": "ConfirmEndpoint"}
 SCRIPT = os.path.join(REPO, "code", "TransFormeR", "generic_form_submission_handler.js")
 # parameter: (stack option, 0 = its parameters or 1 = its outputs, the name there)
-SOURCES = {"RegistryTableName": ("api", 1, "RegistryTableName"), "RequestsTableName": ("api", 1, "RequestsTableName"), "EventsTableName": ("events", 1, "EventsTableName"),
+SOURCES = {"RegistryTableName": ("api", 1, "RegistryTableName"), "RequestsTableName": ("api", 1, "RequestsTableName"), "AddressHashKeyArn": ("api", 1, "AddressHashKeyArn"),
+           "AddressCopyKeyArn": ("api", 1, "AddressCopyKeyArn"), "EventsTableName": ("events", 1, "EventsTableName"),
            "SendStoreTableName": ("send_store", 1, "SendStoreTableName"), "SystemEntityId": ("archive", 0, "SystemEntityId"),
            "CaptureAddress": ("capture", 0, "CaptureAddress"), "ConfigurationSetName": ("feedback", 0, "ConfigurationSetName")}
 

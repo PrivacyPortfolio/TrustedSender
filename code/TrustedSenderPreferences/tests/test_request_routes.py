@@ -28,7 +28,6 @@ class Desk(s.World):
 
     def __init__(self, decider=None, days=None):
         super().__init__(extra_operations=request_routes.OPERATIONS)
-        self.registry = rg.Registry(rg.MemoryItems(), b"k")
         self.items, self.system = NEW_ITEMS(), idmint.mint_entity_id()
         self.deps.desk = self.desk = request_desk.RequestDesk(
             self.service, self.items, self.org, self.system, s.DICTIONARY["requests"]["statuses"], decider=decider,

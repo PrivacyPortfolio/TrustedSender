@@ -52,6 +52,7 @@ OUTCOMES = ("applied", "unchanged", "superseded", "failed")
 CHANGED, APPLIED = "MailPolicyChanged", "MailPolicyApplied"
 _ADDRESS = re.compile(r"^[a-z0-9._%+'-]+@[a-z0-9-]+(\.[a-z0-9-]+)+$")
 _DOMAIN = re.compile(r"^@[a-z0-9-]+(\.[a-z0-9-]+)+$")
+HASHED = re.compile(r"@?k\w*#[0-9a-f]{64}")          # an address or a domain as registry.list_value() makes it
 
 
 class PolicyError(ValueError):
@@ -73,7 +74,7 @@ class PermanentError(Exception):
 # ------------------------------------------------------------------ the policy
 def _address(value: str) -> str:
     v = str(value).strip().lower()
-    if not (_ADDRESS.match(v) or _DOMAIN.match(v)):
+    if not (_ADDRESS.match(v) or _DOMAIN.match(v) or HASHED.fullmatch(v)):
         raise PolicyError(f"not an address or @domain: {value!r}")
     return v
 
@@ -256,6 +257,13 @@ def parse_canonical(text: str):
         raise PolicyError(f"not a policy spec: {exc}") from exc
 
 
+def hashed(policy: AddressPolicy, list_value) -> AddressPolicy:
+    """The same lists with every address and domain as its keyed hash. list_value: registry.Registry.list_value. What is a hash already stays."""
+    spec = policy.to_spec()
+    return policy_from_spec("addresses", {**{name: [list_value(v) for v in spec[name]] for name in ("allow", "hold", "block")},
+                                          "entries": [{**e, "value": list_value(e["value"])} for e in spec.get("entries", [])]})
+
+
 def summarize(old, new) -> str:
     """One line for the MailPolicyChanged 'summary' evidence. Counts only: it never lists addresses."""
     if new.kind == "addresses":
@@ -355,16 +363,19 @@ class PolicyApplier:
     (applied the first time, unchanged the second), as a conflict that we read as 'already logged'."""
 
     def __init__(self, service: tss.TrustedSenderService, adapter: PolicyAdapter, specs: SpecStore, applied: AppliedStore,
-                 system_entity_id: str, log: Callable[[dict], None] | None = None):
+                 system_entity_id: str, owner: str, log: Callable[[dict], None] | None = None):
         if not adapter.implementation:
             raise ValueError("adapter.implementation must be set")
         self._svc, self._adapter, self._specs, self._applied = service, adapter, specs, applied
-        self._entity, self._log = system_entity_id, log or (lambda line: None)
+        self._entity, self._owner, self._log = system_entity_id, owner, log or (lambda line: None)
 
     def handle(self, record: dict) -> dict | None:
         """record: a stored MailPolicyChanged event (event_store.get). Returns the processor's receipt, or None if it
-        is some other event. Raises TransientError to ask for a retry."""
+        is some other event or the policy of anybody but the owner, whose gateway this is. Raises TransientError to ask for a retry."""
         if record.get("type") != CHANGED:
+            return None
+        if record.get("acted_for") != self._owner:
+            self._log({"level": "warn", "msg": "policy_not_the_owners", "event_id": record.get("event_id")})
             return None
         evidence = record.get("evidence", {})
         kind, sha, changed_id = evidence.get("policyKind"), evidence.get("toSha256"), record["event_id"]

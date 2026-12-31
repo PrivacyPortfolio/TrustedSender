@@ -112,6 +112,11 @@ class Limits:
         """The limit on using this TrustedSender's sensitive information, or None."""
         return self._rows(entity).get(SENSITIVE)
 
+    def in_force(self, entity: str) -> list[str]:
+        """What this TrustedSender limited, in words for the Host."""
+        words = {"CHANNEL": "no {}", "VIA": "not through {}", "USE": "no use of {} information"}
+        return [words[kind].format("any intermediary" if name == ALL else name) for kind, name in (sk.split("#", 1) for sk in self._rows(entity))]
+
     def times_lifted(self, entity: str) -> int:
         return len(self._items.query(f"LIMIT#{entity}", "LIFTED#"))
 

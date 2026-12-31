@@ -154,6 +154,7 @@ Rules:
     RuleCondition: !Equals [!Ref EnableApplier, "true"]
     Assertions:
       - {Assert: !Not [!Equals [!Ref SystemEntityId, ""]], AssertDescription: "EnableApplier needs SystemEntityId"}
+      - {Assert: !Not [!Equals [!Ref OwnerEntityId, ""]], AssertDescription: "EnableApplier needs OwnerEntityId"}
       - {Assert: !Not [!Equals [!Ref EventsTableStreamArn, ""]], AssertDescription: "EnableApplier needs EventsTableStreamArn"}
       - {Assert: !Not [!Equals [!Ref GateTrafficPolicyId, ""]], AssertDescription: "EnableApplier needs GateTrafficPolicyId"}
       - {Assert: !Not [!Equals [!Ref GateRuleSetId, ""]], AssertDescription: "EnableApplier needs GateRuleSetId"}
@@ -211,8 +212,33 @@ Resources:
         - {AttributeName: pk, KeyType: HASH}
         - {AttributeName: sk, KeyType: RANGE}
 
+  # Made by AWS and never shown. Every part that reads the registry or a list needs this same key. Without it no address can be found again.
+  AddressHashKey:
+    Type: AWS::SecretsManager::Secret
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      Description: The key TrustedSender hashes addresses with. Do not change or delete it.
+      GenerateSecretString: {PasswordLength: 64, ExcludePunctuation: true}
+
+  AddressCopyKey:                   # what a TrustedSender registered, readable for them and the Host: registered_addresses.py
+    Type: AWS::KMS::Key             # without it the copies are lost. The lists and the registry's own look-ups do not use it.
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      Description: TrustedSender registered addresses. Registration encrypts, the API decrypts.
+      EnableKeyRotation: true
+      KeyPolicy:                    # IAM policies on the roles grant the use; the account root manages the key
+        Version: "2012-10-17"
+        Statement:
+          - Sid: AccountAdministration
+            Effect: Allow
+            Principal: {AWS: !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:root"}
+            Action: "kms:*"
+            Resource: "*"
+
   RegistryTable:                    # who is behind an address and what class it has: registry.py, BACKLOG 40
-    Type: AWS::DynamoDB::Table      # Registration writes to it; the API only looks up a trusted-sender-id.
+    Type: AWS::DynamoDB::Table      # Registration writes to it; the API only reads it.
     DeletionPolicy: Retain
     UpdateReplacePolicy: Retain
     Properties:
@@ -342,6 +368,8 @@ Resources:
           POLICY_KMS_KEY_ARN: !If [HasPolicyKey, !Ref PolicyKmsKeyArn, !Ref "AWS::NoValue"]
           REQUESTS_TABLE: !Ref RequestsTable
           REGISTRY_TABLE: !Ref RegistryTable
+          HASH_KEY_SECRET: !Ref AddressHashKey
+          ADDRESS_COPY_KEY: !GetAtt AddressCopyKey.Arn
           OWNER_ENTITY_ID: !Ref OwnerEntityId
           SYSTEM_ENTITY_ID: !Ref SystemEntityId
           INTERMEDIARIES: !Ref Intermediaries
@@ -371,11 +399,20 @@ Resources:
               Effect: Allow
               Action: [dynamodb:PutItem, dynamodb:GetItem, dynamodb:Query]
               Resource: !GetAtt RequestsTable.Arn
-            - Sid: WhichTrustedSender            # only trusted-sender-id to entity and back; an address can be neither read nor listed
+            - Sid: WhoIsBehindAnAddress          # reads only. An address can be read only in SUB#, the forms, which it cannot read
               Effect: Allow
-              Action: dynamodb:GetItem
+              Action: [dynamodb:GetItem, dynamodb:Query]
               Resource: !GetAtt RegistryTable.Arn
-              Condition: {"ForAllValues:StringLike": {"dynamodb:LeadingKeys": ["TS#*", "ENT#*"]}, "Null": {"dynamodb:LeadingKeys": "false"}}
+              Condition: {"ForAllValues:StringLike": {"dynamodb:LeadingKeys": ["TS#*", "ENT#*", "LOOKUP#*", "IDN#*"]}, "Null": {"dynamodb:LeadingKeys": "false"}}
+            - Sid: HashKey                       # to hash what goes on a list, and to know a TrustedSender in good standing
+              Effect: Allow
+              Action: secretsmanager:GetSecretValue
+              Resource: !Ref AddressHashKey
+            - Sid: OpenRegisteredAddresses       # it cannot make a copy. Each one opens only for the TrustedSender it was made for
+              Effect: Allow
+              Action: kms:Decrypt
+              Resource: !GetAtt AddressCopyKey.Arn
+              Condition: {"Null": {"kms:EncryptionContext:trusted-sender": "false"}}
             - Sid: PolicySpecs
               Effect: Allow
               Action: [s3:PutObject, s3:GetObject]
@@ -503,6 +540,7 @@ Resources:
           POLICY_BUCKET: !Ref PolicyBucket
           POLICY_KMS_KEY_ARN: !If [HasPolicyKey, !Ref PolicyKmsKeyArn, !Ref "AWS::NoValue"]
           SYSTEM_ENTITY_ID: !Ref SystemEntityId
+          OWNER_ENTITY_ID: !Ref OwnerEntityId
           GATE_TRAFFIC_POLICY_ID: !Ref GateTrafficPolicyId
           GATE_RULE_SET_ID: !Ref GateRuleSetId
           GATE_ROLE_ARN: !Ref GateRoleArn
@@ -609,6 +647,8 @@ Outputs:
   PolicyBucketName: {Value: !Ref PolicyBucket}
   TokenSigningKeyId: {Value: !Ref TokenSigningKey}
   RegistryTableName: {Value: !Ref RegistryTable}
+  AddressHashKeyArn: {Value: !Ref AddressHashKey}
+  AddressCopyKeyArn: {Value: !GetAtt AddressCopyKey.Arn}
   ApplierFunctionName:
     Condition: ApplierEnabled
     Value: !Ref ApplierFunction

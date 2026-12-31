@@ -18,7 +18,7 @@ import json
 import re
 
 import trusted_sender_service as tss
-from api_router import ApiError, Deps, Operation, Request, Response
+from api_router import ApiError, Deps, Operation, Request, Response, only_the_owners
 
 DECISION = "change-mail-policy"
 _BODY_KEYS = {"acted_for"}
@@ -47,6 +47,7 @@ def post_classify(req: Request, deps: Deps) -> Response:
         raise ApiError(400, "invalid_request", "'acted_for' must be an Entity ID")
     if DECISION not in deps.service.held_decisions(req.principal, entity):          # before anything else is revealed
         raise ApiError(403, "forbidden", "no role held for this Entity may ask for a message to be classified again")
+    only_the_owners(deps, entity)
     event_id = req.params.get("event_id", "")
     if not re.fullmatch(tss.FORMATS["event-id"], event_id):
         raise ApiError(400, "invalid_request", "the path must end with the EmailReceived event's id")

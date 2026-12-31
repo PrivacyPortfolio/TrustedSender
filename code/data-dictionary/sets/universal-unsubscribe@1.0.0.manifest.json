@@ -58,13 +58,13 @@
     "stops": {
       "version": "1.0.0",
       "path": "code/TrustedSenderService/stops.py",
-      "artifact_id": "01a2c8e9-8523-7f26-9f6a-0459724d0509",
-      "sha256": "e0985e4f873eb6748ff6e99d2528726ace2fd9e00b11794d8361a8399aa17021"
+      "artifact_id": "01a2c918-705d-723a-9015-ff4e87857ccb",
+      "sha256": "3d1cbce1e310d481dc03e0fedd92607d1407d10fca368ab29aa409a74d6dd8cf"
     },
     "dictionary": {
-      "version": "8.5.0",
+      "version": "8.6.0",
       "path": "code/data-dictionary/dictionary.source.json",
-      "sha256": "f74b68742075c026d15087b0106bac0db92fda99514e7c68395500cd4d1a6f4a",
+      "sha256": "41e216687f5db6e5ec4791fc6810464ea7186aa5501e4f6c48bef994be6b7df1",
       "artifact_id": "01a2bef5-bb74-787e-89d2-74bb40907a9c"
     }
   }

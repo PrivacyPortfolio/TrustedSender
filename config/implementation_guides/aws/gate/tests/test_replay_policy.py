@@ -55,8 +55,8 @@ class ReplayTests(AppliedWorld, unittest.TestCase):
 
     def test_apply_does_what_the_stream_would_have_done(self):
         self.assertEqual(self.run_main("--apply"), 0)
-        self.assertEqual(self.outcomes(), ["applied"] * 3)                  # oldest first: each change gets its own outcome
-        self.assertEqual(self.fake.members, ["c@x.example"])
+        self.assertEqual(self.outcomes(), ["applied", "unchanged", "unchanged"])                  # oldest first: each change gets its own outcome
+        self.assertEqual(self.fake.members, [])
         self.assertEqual(replay_policy.find_unapplied(self.ddb, "events"), [])
         self.lines.clear()
         self.assertEqual(self.run_main("--apply"), 0)
@@ -72,14 +72,14 @@ class ReplayTests(AppliedWorld, unittest.TestCase):
         self.assertIn("2 left", self.lines[0])
         self.fake.fail = None
         self.assertEqual(self.run_main("--apply"), 0)
-        self.assertEqual(self.fake.members, ["c@x.example"])
+        self.assertEqual(self.fake.members, [])
 
     def test_a_change_that_cannot_be_applied_is_reported_and_the_run_goes_on(self):
         self.s3.delete_object(Bucket="specs", Key=f"policies/addresses/{self.b['etag']}.json")
         self.assertEqual(self.run_main("--apply"), 3)
         self.assertIn(f"{self.ids[1]} (addresses): failed, spec_not_found", self.lines)
-        self.assertEqual(self.outcomes(), ["applied", "failed", "applied"])
-        self.assertEqual(self.fake.members, ["c@x.example"])
+        self.assertEqual(self.outcomes(), ["applied", "failed", "unchanged"])
+        self.assertEqual(self.fake.members, [])
 
     def test_one_named_change_can_be_replayed_and_only_a_changed_event_will_do(self):
         self.assertEqual(self.run_main("--apply", "--event-id", self.ids[0]), 0)

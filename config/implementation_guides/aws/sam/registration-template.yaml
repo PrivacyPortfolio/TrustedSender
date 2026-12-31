@@ -31,6 +31,8 @@ Parameters:
     AllowedPattern: '^[A-Za-z0-9_-]{1,64}$'
     Description: The SES configuration set that requires TLS
   RegistryTableName: {Type: String, Description: "RegistryTableName, an output of the API stack"}
+  AddressHashKeyArn: {Type: String, AllowedPattern: '^arn:\S+$', Description: "AddressHashKeyArn, an output of the API stack"}
+  AddressCopyKeyArn: {Type: String, AllowedPattern: '^arn:\S+$', Description: "AddressCopyKeyArn, an output of the API stack"}
   RequestsTableName: {Type: String, Description: "RequestsTableName, an output of the API stack"}
   EventsTableName: {Type: String, Description: "EventsTableName, an output of the events-table stack"}
   SendStoreTableName: {Type: String, Description: "SendStoreTableName, an output of the send-store stack"}
@@ -54,14 +56,6 @@ Conditions:
   HasTopic: !Not [!Equals [!Ref AlarmTopicArn, ""]]
 
 Resources:
-  AddressHashKey:                          # made by AWS and never shown. Without it no address in the registry can be found again.
-    Type: AWS::SecretsManager::Secret
-    DeletionPolicy: Retain
-    UpdateReplacePolicy: Retain
-    Properties:
-      Description: The key TrustedSender hashes addresses with in its registry. Do not change or delete it.
-      GenerateSecretString: {PasswordLength: 64, ExcludePunctuation: true}
-
   LimitsTable:                             # counters only; every item expires by itself
     Type: AWS::DynamoDB::Table
     DeletionPolicy: Delete
@@ -118,7 +112,12 @@ Resources:
               - Sid: HashKey
                 Effect: Allow
                 Action: secretsmanager:GetSecretValue
-                Resource: !Ref AddressHashKey
+                Resource: !Ref AddressHashKeyArn
+              - Sid: KeepACopyOfTheAddress       # it cannot open one
+                Effect: Allow
+                Action: kms:Encrypt
+                Resource: !Ref AddressCopyKeyArn
+                Condition: {"Null": {"kms:EncryptionContext:trusted-sender": "false"}}
               - Sid: SendAsTheHostOnly           # SES also checks the recipient's identity if it is one of ours, so not only the sender's
                 Effect: Allow
                 Action: ses:SendEmail
@@ -156,7 +155,7 @@ Resources:
               - Sid: HashKey
                 Effect: Allow
                 Action: secretsmanager:GetSecretValue
-                Resource: !Ref AddressHashKey
+                Resource: !Ref AddressHashKeyArn
               - Sid: WriteItsOwnLog
                 Effect: Allow
                 Action: [logs:CreateLogStream, logs:PutLogEvents]
@@ -183,7 +182,8 @@ Resources:
           SEND_STORE_TABLE: !Ref SendStoreTableName
           LIMITS_TABLE: !Ref LimitsTable
           SYSTEM_ENTITY_ID: !Ref SystemEntityId
-          HASH_KEY_SECRET: !Ref AddressHashKey
+          HASH_KEY_SECRET: !Ref AddressHashKeyArn
+          ADDRESS_COPY_KEY: !Ref AddressCopyKeyArn
           ALLOWED_ORIGIN: !Ref SiteOrigin
           CONFIRM_URL: !Ref ConfirmUrl
           HOST_VALUES: !Ref HostValues
@@ -211,7 +211,7 @@ Resources:
           REGISTRY_TABLE: !Ref RegistryTableName
           EVENTS_TABLE: !Ref EventsTableName
           SYSTEM_ENTITY_ID: !Ref SystemEntityId
-          HASH_KEY_SECRET: !Ref AddressHashKey
+          HASH_KEY_SECRET: !Ref AddressHashKeyArn
           ALLOWED_ORIGIN: !Ref SiteOrigin
 
   PublicApi:
@@ -332,4 +332,3 @@ Resources:
 Outputs:
   RegistrationEndpoint: {Value: !Sub "${PublicApi.ApiEndpoint}/registrations", Description: For the registration page}
   ConfirmEndpoint: {Value: !Sub "${PublicApi.ApiEndpoint}/registrations/confirm", Description: For the confirm page}
-  AddressHashKeyArn: {Value: !Ref AddressHashKey, Description: Every part that reads the registry needs this same key}
