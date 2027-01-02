@@ -3,8 +3,9 @@
     python first_request.py --stack ts-api --key-stack ts-capture
 
 A made-up TrustedSender asks the Host to correct a record; it waits on the Host; the Host accepts it and finishes it; the
-TrustedSender reads the answer. Then every step is looked for in the event log. The TrustedSender is created for this and
-revoked at the end, whatever happens. Its request and events stay, because the log is append-only."""
+TrustedSender reads the answer. Then every step is looked for in the event log. It also sets a preference, gives a limit and takes it back, and reads
+its own activity. The TrustedSender is created for this and
+revoked at the end, whatever happens. Its requests, its preference and the events stay, because the log is append-only."""
 import argparse
 import base64
 import getpass
@@ -16,6 +17,10 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import api_client  # noqa: E402
 import sign_ins  # noqa: E402
 import totp  # noqa: E402
+
+
+TRIES, WAIT_S = 10, 2            # for the index behind the activity list, which is a moment behind the log
+PREFERENCE = "message-notices"
 
 
 class Failed(Exception):
@@ -58,6 +63,34 @@ class TestSender:
         self._inst.log_client(self.client_id, "removed")
 
 
+def _preference(theirs) -> None:
+    status, before = theirs.call("GET", "/trusted-sender/preferences")
+    _check("its preferences can be read", status == 200 and PREFERENCE in str(before), (status, before))
+    status, answer = theirs.call("PUT", f"/trusted-sender/preferences/{PREFERENCE}", {"value": "no"})
+    _check("it sets one", status == 200, (status, answer))
+    status, after = theirs.call("GET", "/trusted-sender/preferences")
+    _check("and it is kept", status == 200 and after != before, (status, after))
+
+
+def _limit(theirs) -> None:
+    status, made = theirs.call("POST", "/trusted-sender/action", {"action": "LimitProcessing", "parameters": {"channels": ["sms"]}})
+    _check("it asks for a limit and it is in force at once", status == 200 and made.get("outcome") == "applied", (status, made))
+    status, held = theirs.call("GET", "/trusted-sender/limits")
+    _check("the limit is in force", status == 200 and made["requestId"] in str(held), (status, held))
+    status, answer = theirs.call("POST", f"/trusted-sender/requests/{made['requestId']}/status", {"status": "withdrawn"})
+    status_after, left = theirs.call("GET", "/trusted-sender/limits")
+    _check("it takes the limit back", status == 200 and status_after == 200 and made["requestId"] not in str(left), (status, answer, left))
+
+
+def _activity(theirs) -> None:
+    for attempt in range(TRIES):
+        status, seen = theirs.call("GET", "/trusted-sender/activity")
+        if status != 200 or any(e.get("type") == "PreferencesChanged" for e in seen.get("items", [])):
+            break
+        time.sleep(WAIT_S)
+    _check("it reads what was logged about it", status == 200 and any(e.get("type") == "PreferencesChanged" for e in seen.get("items", [])), (status, seen))
+
+
 def run(inst, host) -> None:
     sender = None
     try:
@@ -84,6 +117,9 @@ def run(inst, host) -> None:
         _check("every step is in the event log", [e and (e["type"], e["evidence"].get("toStatus")) for e in logged] == [
             ("RequestRecorded", None), ("RequestStatusChanged", "accepted"), ("RequestStatusChanged", "done")], "an event is missing")
         _check("the log does not hold the wording", "chapter" not in str(logged))
+        _preference(theirs)
+        _limit(theirs)
+        _activity(theirs)
     finally:
         if sender:
             sender.revoke()

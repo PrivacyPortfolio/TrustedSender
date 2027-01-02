@@ -96,7 +96,7 @@ class Gateway(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
-    do_GET = do_POST = _do
+    do_GET = do_POST = do_PUT = _do
 
     def log_message(self, *a):
         pass
@@ -242,6 +242,37 @@ class Parameters(World):
         for wrong in (["http://www.host.example"], ["https://www.host.example/page"], [*sites, sites[0]]):
             with self.assertRaisesRegex(SystemExit, "--site is the https address"):
                 self.parameters("--site", *wrong)
+
+    def test_the_passkeys_belong_to_what_was_said_and_it_is_kept(self):
+        site = ["--site", "https://app.host.example"]
+        self.assertNotIn("PasskeyDomain", self.parameters(*site))
+        self.assertIn("Passkeys belong to app.host.example.", self.screen.getvalue())
+        self.assertEqual(self.parameters("--passkey-domain", "host.example")["PasskeyDomain"], "host.example")
+        self.stack.deploy(self.parameters())
+        self.assertEqual(self.parameters()["PasskeyDomain"], "host.example", "before and after the first deploy")
+        self.stack.deploy(self.parameters())
+        said = len(self.screen.getvalue())
+        self.parameters()
+        self.assertNotIn("CAREFUL", self.screen.getvalue()[said:])
+        self.parameters("--passkey-domain", "app.host.example")
+        self.assertIn("CAREFUL: they belonged to host.example.", self.screen.getvalue()[said:])
+
+    def test_a_domain_that_would_let_nobody_in_is_refused_and_nothing_is_written(self):
+        kept = self.parameters("--site", "https://app.host.example")
+        for domain, words in (("other.example", "is not other.example or below it"), ("st.example", "is not st.example or below it"),
+                              ("https://host.example", "without https://"), ("example", "without https://")):
+            with self.assertRaisesRegex(SystemExit, words):
+                self.parameters("--passkey-domain", domain)
+        with self.assertRaisesRegex(SystemExit, "other.example is not"):
+            self.parameters("--passkey-domain", "host.example", "--site", "https://app.host.example", "https://www.other.example")
+        self.assertEqual(self.parameters(), kept)
+
+    def test_it_says_what_the_sign_in_does(self):
+        import sign_in
+        for params in ({"SiteOrigin": "https://www.host.example"}, {"SiteOrigin": "https://app.host.example"}, {"SiteOrigin": "https://app.host.example", "PasskeyDomain": "host.example"}):
+            made = sign_in.SignIns(None, mock.Mock(), None, None, "ent_1", [params["SiteOrigin"]], domain=params.get("PasskeyDomain"))
+            self.assertEqual(api_parameters.passkeys_belong_to(params), made._site)
+        self.assertIsNone(api_parameters.passkeys_belong_to({}))
 
     def test_a_missing_stack_is_named(self):
         for name in ("ev", "arch"):
@@ -389,7 +420,8 @@ class FirstRequest(World):
         self.run_it(self.host())
         self.assertIn("The first end-to-end test passed.", self.screen.getvalue())
         self.assertNotIn("FAIL", self.screen.getvalue())
-        self.assertEqual(len(self.events("RequestRecorded")), 1)
+        self.assertEqual(sorted(e["evidence"]["kind"] for e in self.events("RequestRecorded")), ["CorrectRecord", "LimitProcessing"])
+        self.assertEqual(len(self.events("PreferencesChanged")), 1)
         self.assertEqual(sorted(e["evidence"]["change"] for e in self.events("ClientChanged")), ["onboarded", "onboarded", "removed"])
         self.assertEqual(sorted(c["status"] for c in self.clients().values()), ["active", "revoked"])
 
@@ -412,6 +444,34 @@ class FirstRequest(World):
         self.stack.auth["jwks"] = []
         with self.assertRaises(first_request.Failed):
             self.run_it(host)
+
+    def test_it_notices_what_does_not_work(self):
+        host, desk = self.host(), self.stack.router._deps
+        for part, words in (("preferences", "can be read"), ("limits", "asks for a limit|limit is in force"), ("activity", "what was logged")):
+            kept = getattr(desk, part)
+            setattr(desk, part, None)
+            with self.assertRaisesRegex(first_request.Failed, words):
+                self.run_it(host)
+            setattr(desk, part, kept)
+
+    def test_it_notices_what_says_yes_and_does_nothing(self):
+        host, deps = self.host(), self.stack.router._deps
+        with mock.patch.object(deps.preferences, "set", lambda *a, **k: {"value": "no"}), self.assertRaisesRegex(first_request.Failed, "it is kept"):
+            self.run_it(host)
+        with mock.patch.object(deps.limits, "read", lambda *a, **k: {}), self.assertRaisesRegex(first_request.Failed, "limit is in force"):
+            self.run_it(host)
+
+    def test_an_index_that_is_behind_is_waited_for_and_not_for_ever(self):
+        host, real, calls = self.host(), self.stack.router._deps.activity.read, []
+
+        def behind(*a, **k):
+            calls.append(1)
+            return real(*a, **k) if len(calls) > 2 else {"items": []}
+        with mock.patch.object(first_request, "WAIT_S", 0):
+            with mock.patch.object(self.stack.router._deps.activity, "read", behind):
+                self.run_it(host)
+            with mock.patch.object(self.stack.router._deps.activity, "read", lambda *a, **k: {"items": []}), self.assertRaisesRegex(first_request.Failed, "what was logged"):
+                self.run_it(host)
 
     def test_a_wrong_key_gets_no_token(self):
         host = self.host()

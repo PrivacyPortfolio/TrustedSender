@@ -344,7 +344,8 @@ the owner.
     answers. How they are deployed: `template.yaml` with `api_parameters.py` (two deploys: the second needs the first one's address and key),
     then `sign_ins.py` for the Host's own sign-in, then `first_request.py`, which sends one request and one response through the API
     and looks for them in the event log. The API was deployed on 2026-12-28 as stack `ts-api`; the Host's sign-in and the first request
-    passed there on 2026-12-29. They record and track. `AllowAddress`, `BlockAddress`
+    passed there on 2026-12-29. The next deploy updates it: `ts-events` first (99), then `ts-api`, then `first_request.py` again, which now also tries a
+    preference, a limit and the activity. They record and track. `AllowAddress`, `BlockAddress`
     and `ReleaseMessage` are also carried out (`carry_out.py`), and `done` is logged only after that worked. That is not in the deployed
     stack yet. The three ways to unsubscribe are built too (96). So are preferences (98), activity (99) and limits (100). Each comes with a folder in `code/examples`. Also: `answer_days`
     from the owner's settings, and a timer that logs `WorkflowTimedOut` and expires what is overdue; `Connected` or `Permissions` wired in `app.from_env` (it uses `Default`); the registry, without
@@ -546,7 +547,7 @@ the owner.
       dictionary (8.7.0), so that they see who read what and who can sign in, and the passkey: `sign_in.py` and `SignInFunction` on the
       server, `passkey_sign_in.js` in the browser, tried with a made-up device only. No screen is part of it (maintainer: no portal, and
       signing in is not tied to one): the confirmation page offers to set it up, `sign-in.html` is an example, and any other screen on a site
-      of the Host's needs the script alone. To deploy: `--site` in `api_parameters.py`, and settle the passkeys' domain first, because a change
+      of the Host's needs the script alone. To deploy: `--site` and `--passkey-domain` in `api_parameters.py`. Settle the domain first, because a change
       makes everybody set up again.
       A lost sign-in: `sign_in_link.py`, and the hold in `oauth_clients.HOLD_MS`. Left:
       - Whatever changes an address or who the contact is has to ask `held_until_ms` first, as `agents.py` does.
