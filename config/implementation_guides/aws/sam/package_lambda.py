@@ -47,6 +47,8 @@ REGISTRATION_FILES = ["code/data-dictionary/manifests/template-registration-conf
                       "code/data-dictionary/manifests/template-sign-in-link-request@1.0.0.manifest.json", "artifacts/templates/sign-in-link-request.html",
                       "code/data-dictionary/manifests/template-message-held-notice@1.0.0.manifest.json", "artifacts/templates/message-held-notice.html"]
 PLATFORM = {"x86_64": "manylinux2014_x86_64", "arm64": "manylinux2014_aarch64"}
+# --no-input: with --quiet, a question would wait for an answer that nobody knows is asked for. The time limits are for each try
+PIP = [sys.executable, "-m", "pip", "install", "--quiet", "--no-input", "--disable-pip-version-check", "--timeout", "20", "--retries", "3"]
 SKIP_REQUIREMENTS = {"boto3", "confluent-kafka", "segno"}
 
 
@@ -99,7 +101,8 @@ def main(argv=None) -> int:
         print(f"{args.out}: {len(os.listdir(args.out))} entries")
         return 0
     shutil.copy2(REQUEST_SCHEMA, args.out)
-    subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--target", args.out,
+    print("Downloading the libraries. This can take a few minutes.", flush=True)
+    subprocess.run([*PIP, "--target", args.out,
                     "--platform", PLATFORM[args.arch], "--implementation", "cp", "--python-version", args.python_version,
                     "--only-binary=:all:", "--upgrade", *requirements()], check=True)
     print(f"{args.out}: {len(os.listdir(args.out))} entries for {args.arch}, Python {args.python_version}")

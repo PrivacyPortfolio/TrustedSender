@@ -345,7 +345,8 @@ the owner.
     then `sign_ins.py` for the Host's own sign-in, then `first_request.py`, which sends one request and one response through the API
     and looks for them in the event log. The API was deployed on 2026-12-28 as stack `ts-api`; the Host's sign-in and the first request
     passed there on 2026-12-29. The next deploy updates it: `ts-events` first (99), then `ts-api`, then `first_request.py` again, which now also tries a
-    preference, a limit and the activity. They record and track. `AllowAddress`, `BlockAddress`
+    preference, a limit and the activity. `what_is_here.py`, beside the templates, shows what is in the account and whether a waiting change is
+    safe to apply. `update_api.py` does a whole update of `ts-api` and asks once. They record and track. `AllowAddress`, `BlockAddress`
     and `ReleaseMessage` are also carried out (`carry_out.py`), and `done` is logged only after that worked. That is not in the deployed
     stack yet. The three ways to unsubscribe are built too (96). So are preferences (98), activity (99) and limits (100). Each comes with a folder in `code/examples`. Also: `answer_days`
     from the owner's settings, and a timer that logs `WorkflowTimedOut` and expires what is overdue; `Connected` or `Permissions` wired in `app.from_env` (it uses `Default`); the registry, without
