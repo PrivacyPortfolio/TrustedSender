@@ -112,8 +112,11 @@ class Account:
         if not ready:
             return None, []
         name = max(ready, key=lambda c: c["CreationTime"])["ChangeSetName"]
+        return name, self.changes(stack, name)
+
+    def changes(self, stack: str, name: str) -> list:
         rows = _all(self._cfn.describe_change_set, "Changes", StackName=stack, ChangeSetName=name)
-        return name, [(r["Action"], r["LogicalResourceId"], KINDS.get(r["ResourceType"]), r.get("Replacement", "False")) for r in (c["ResourceChange"] for c in rows)]
+        return [(r["Action"], r["LogicalResourceId"], KINDS.get(r["ResourceType"]), r.get("Replacement", "False")) for r in (c["ResourceChange"] for c in rows)]
 
 
 def wrong_with(changes: list) -> list:
@@ -161,8 +164,7 @@ def _parts(account, parts) -> list:
     return building
 
 
-def _change(stack, name, changes, building, busy):
-    _say("A change is waiting. Nothing of it has happened yet. It would:", "  ")
+def would(changes):
     for action, verb in (("Add", "add"), ("Modify", "change"), ("Remove", "REMOVE")):
         rows = [(n, kind) for a, n, kind, _ in changes if a == action]
         for n, _ in sorted(r for r in rows if r[1]):
@@ -170,8 +172,17 @@ def _change(stack, name, changes, building, busy):
         small = sum(1 for r in rows if not r[1])
         if small:
             _say(f"{verb} {small} small part{'s' if small > 1 else ''}", "    ")
-    problems = wrong_with(changes) + [f"the index {i} is not ready yet: wait a few minutes and run this again" for i in building]
-    problems += [f"the stack {s} is not at rest: see above" for s in busy]
+
+
+def problems_with(changes, building, busy) -> list:
+    return wrong_with(changes) + [f"the index {i} is not ready yet: wait a few minutes and run this again" for i in building] \
+        + [f"the stack {s} is not at rest: another change is running, or one failed" for s in busy]
+
+
+def _change(stack, name, changes, building, busy):
+    _say("A change is waiting. Nothing of it has happened yet. It would:", "  ")
+    would(changes)
+    problems = problems_with(changes, building, busy)
     if problems:
         _say("STOP, do not apply it:", "  ")
         for p in problems:
@@ -205,7 +216,7 @@ def show(account, only=None) -> int:
             print(f"\n{name}")
             _change(name, change, changes, building, busy)
     if not any(change for _, change, _ in waiting):
-        print("\nNo change is waiting.")
+        print(f"\nNo change is waiting{' for ' + only if only else ''}. To update the API, run update_api.py: it prepares one and asks before it applies it.")
     here = {_what(s["Description"]) for s in stacks}
     missing = [f"{what} ({file})" for what, file in known.items() if what not in here]
     if missing and not only:
